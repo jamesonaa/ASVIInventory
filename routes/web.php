@@ -1,0 +1,134 @@
+<?php
+
+use App\Http\Controllers\AdminSettingsController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\IssueReleaseController;
+use App\Http\Controllers\ItemController;
+use App\Http\Controllers\MaterialRequestController;
+use App\Http\Controllers\PhysicalCountController;
+use App\Http\Controllers\PortalController;
+use App\Http\Controllers\ReceiveStockController;
+use App\Http\Controllers\ReturnAdjustmentController;
+use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\TransactionHistoryController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('guest')->group(function (): void {
+    Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
+    Route::post('/login', [LoginController::class, 'login'])->name('login.attempt');
+});
+
+Route::middleware(['auth', 'active'])->group(function (): void {
+    Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
+
+    Route::get('/', [PortalController::class, 'index'])->name('portal.index');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    Route::get('/account/password', [PasswordController::class, 'edit'])->name('account.password.edit');
+    Route::put('/account/password', [PasswordController::class, 'update'])->name('account.password.update');
+
+    // Item Catalog (Admin & Staff can CRUD; Crew Lead can view only)
+    Route::get('/items', [ItemController::class, 'index'])
+        ->middleware('role:admin,staff,crew_lead')
+        ->name('items.index');
+
+    // Material Requests (Admin, Staff [read-only], Crew Lead [scoped])
+    Route::get('/material-requests', [MaterialRequestController::class, 'index'])
+        ->middleware('role:admin,staff,crew_lead')
+        ->name('material-requests.index');
+
+    Route::post('/material-requests', [MaterialRequestController::class, 'store'])
+        ->middleware('role:admin,crew_lead')
+        ->name('material-requests.store');
+
+    Route::get('/material-requests/{materialRequest}', [MaterialRequestController::class, 'show'])
+        ->middleware('role:admin,staff,crew_lead')
+        ->name('material-requests.show');
+
+    Route::post('/material-requests/{materialRequest}/cancel', [MaterialRequestController::class, 'cancel'])
+        ->middleware('role:admin,crew_lead')
+        ->name('material-requests.cancel');
+
+    Route::middleware('role:admin')->group(function (): void {
+        Route::post('/material-requests/{materialRequest}/approve', [MaterialRequestController::class, 'approve'])
+            ->name('material-requests.approve');
+        Route::post('/material-requests/{materialRequest}/reject', [MaterialRequestController::class, 'reject'])
+            ->name('material-requests.reject');
+    });
+
+    Route::middleware('role:admin,staff')->group(function (): void {
+        Route::post('/items', [ItemController::class, 'store'])->name('items.store');
+        Route::put('/items/{item}', [ItemController::class, 'update'])->name('items.update');
+        Route::patch('/items/{item}/toggle-active', [ItemController::class, 'toggleActive'])->name('items.toggle-active');
+        Route::patch('/items/{itemId}/restore', [ItemController::class, 'restore'])->name('items.restore');
+        Route::delete('/items/{item}', [ItemController::class, 'destroy'])->name('items.destroy');
+
+        Route::resource('categories', CategoryController::class)->except(['show', 'create', 'edit']);
+        Route::post('/subcategories', [CategoryController::class, 'storeSubcategory'])->name('subcategories.store');
+        Route::delete('/subcategories/{subcategory}', [CategoryController::class, 'destroySubcategory'])->name('subcategories.destroy');
+        Route::resource('suppliers', SupplierController::class)->except(['show', 'create', 'edit']);
+
+        // Receive Stock
+        Route::get('/receive-stock', [ReceiveStockController::class, 'index'])->name('receive-stock.index');
+        Route::post('/receive-stock/delivery', [ReceiveStockController::class, 'storeDelivery'])->name('receive-stock.delivery.store');
+        Route::post('/receive-stock/opening', [ReceiveStockController::class, 'storeOpeningBalance'])->name('receive-stock.opening.store');
+
+        // Issue / Release
+        Route::get('/issue-release', [IssueReleaseController::class, 'index'])->name('issue-release.index');
+        Route::post('/issue-release', [IssueReleaseController::class, 'store'])->name('issue-release.store');
+        Route::post('/issue-release/pending/{issueDraft}/cancel', [IssueReleaseController::class, 'cancelDraft'])->name('issue-release.pending.cancel');
+        Route::get('/issue-release/receipts/{deliveryReceipt}', [IssueReleaseController::class, 'show'])->name('issue-release.show');
+
+        // Return & Adjustment
+        Route::get('/return-adjustment', [ReturnAdjustmentController::class, 'index'])->name('return-adjustment.index');
+        Route::post('/return-adjustment/returns', [ReturnAdjustmentController::class, 'storeReturn'])->name('return-adjustment.return.store');
+        Route::post('/return-adjustment/corrections', [ReturnAdjustmentController::class, 'storeCorrection'])->name('return-adjustment.correction.store');
+
+        // Physical Count
+        Route::get('/physical-count', [PhysicalCountController::class, 'index'])->name('physical-count.index');
+        Route::post('/physical-count', [PhysicalCountController::class, 'store'])->name('physical-count.store');
+        Route::get('/physical-count/sessions/{session}', [PhysicalCountController::class, 'show'])->name('physical-count.show');
+
+        // Transaction History
+        Route::get('/transaction-history', [TransactionHistoryController::class, 'index'])->name('transaction-history.index');
+        Route::get('/transaction-history/export', [TransactionHistoryController::class, 'exportCsv'])->name('transaction-history.export');
+    });
+
+    // Admin-only Issue Draft Approvals, Void DR, Stock Correction Approvals, Physical Count Approvals, Transaction Reversals & Admin Settings
+    Route::middleware('role:admin')->group(function (): void {
+        Route::post('/issue-release/pending/{issueDraft}/approve', [IssueReleaseController::class, 'approveDraft'])->name('issue-release.pending.approve');
+        Route::post('/issue-release/pending/{issueDraft}/reject', [IssueReleaseController::class, 'rejectDraft'])->name('issue-release.pending.reject');
+        Route::post('/issue-release/receipts/{deliveryReceipt}/void', [IssueReleaseController::class, 'void'])->name('issue-release.void');
+        Route::post('/return-adjustment/corrections/{correction}/approve', [ReturnAdjustmentController::class, 'approveCorrection'])->name('return-adjustment.correction.approve');
+        Route::post('/return-adjustment/corrections/{correction}/reject', [ReturnAdjustmentController::class, 'rejectCorrection'])->name('return-adjustment.correction.reject');
+        Route::post('/physical-count/counts/{physicalCount}/approve', [PhysicalCountController::class, 'approve'])->name('physical-count.counts.approve');
+        Route::post('/physical-count/counts/{physicalCount}/reject', [PhysicalCountController::class, 'reject'])->name('physical-count.counts.reject');
+        Route::post('/transaction-history/{stockTransaction}/reverse', [TransactionHistoryController::class, 'reverse'])->name('transaction-history.reverse');
+
+        Route::get('/admin', [AdminSettingsController::class, 'index'])->name('admin.index');
+        Route::post('/admin/users', [AdminSettingsController::class, 'storeUser'])->name('admin.users.store');
+        Route::put('/admin/users/{user}', [AdminSettingsController::class, 'updateUser'])->name('admin.users.update');
+        Route::post('/admin/projects', [AdminSettingsController::class, 'storeProject'])->name('admin.projects.store');
+        Route::put('/admin/projects/{project}', [AdminSettingsController::class, 'updateProject'])->name('admin.projects.update');
+        Route::delete('/admin/projects/{project}', [AdminSettingsController::class, 'destroyProject'])->name('admin.projects.destroy');
+        Route::get('/admin/import/template/{type}', [AdminSettingsController::class, 'downloadImportTemplate'])->name('admin.import.template');
+        Route::post('/admin/import/preview', [AdminSettingsController::class, 'previewImport'])->name('admin.import.preview');
+        Route::post('/admin/import/commit', [AdminSettingsController::class, 'commitImport'])->name('admin.import.commit');
+    });
+
+    Route::get('/items/{item}', [ItemController::class, 'show'])
+        ->middleware('role:admin,staff,crew_lead')
+        ->name('items.show');
+
+    // Upcoming module placeholders (protected by role middleware + Gate)
+    Route::get('/coming-soon/admin-settings', [PortalController::class, 'comingSoon'])
+        ->defaults('module', 'admin-settings')
+        ->middleware('role:admin')
+        ->name('portal.coming-soon.admin-settings');
+
+    Route::get('/coming-soon/{module}', [PortalController::class, 'comingSoon'])
+        ->name('portal.coming-soon');
+});

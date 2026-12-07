@@ -1,0 +1,184 @@
+@extends('layouts.app')
+
+@section('title', $item->name)
+@section('page-title', $item->name)
+@section('page-subtitle', 'Code: ' . $item->sku)
+
+@section('content')
+    <div class="mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <a href="{{ route('items.index') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>Back to Item Catalog
+        </a>
+
+        @can('update', $item)
+            <a href="{{ route('items.index', ['q' => $item->sku]) }}" class="btn btn-asvi-primary btn-sm">
+                <i class="bi bi-pencil me-1"></i>Edit in Catalog
+            </a>
+        @endcan
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-7">
+            <div class="asvi-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                    <div>
+                        <span class="font-monospace small text-muted">{{ $item->sku }}</span>
+                        <h2 class="h5 fw-bold mb-0">{{ $item->name }}</h2>
+                    </div>
+                    <div>
+                        @php
+                            $badgeClass = match ($item->stock_status) {
+                                'In stock' => 'text-bg-success',
+                                'Below minimum' => 'text-bg-warning',
+                                default => 'text-bg-danger',
+                            };
+                        @endphp
+                        <span class="badge {{ $badgeClass }}">{{ $item->stock_status }}</span>
+                        @unless($item->is_active)
+                            <span class="badge text-bg-secondary ms-1">Inactive</span>
+                        @endunless
+                    </div>
+                </div>
+
+                <p class="text-muted mb-3">
+                    {{ $item->description ?: 'No description provided.' }}
+                </p>
+
+                <div class="row g-3 small">
+                    <div class="col-6 col-sm-4">
+                        <div class="text-muted">Category</div>
+                        <div class="fw-semibold">
+                            {{ $item->category->name ?? 'Uncategorized' }}
+                            @if($item->subcategory)
+                                <span class="text-muted fw-normal">/ {{ $item->subcategory->name }}</span>
+                            @endif
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <div class="text-muted">Unit</div>
+                        <div class="fw-semibold font-monospace">{{ $item->unit }}</div>
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <div class="text-muted">Min / Reorder Qty</div>
+                        <div class="fw-semibold">
+                            {{ (float) $item->min_stock_level > 0 ? \App\Models\Item::formatQuantity($item->min_stock_level, $item->unit) : '—' }}
+                            /
+                            {{ $item->reorder_qty !== null ? \App\Models\Item::formatQuantity($item->reorder_qty, $item->unit) : '—' }}
+                            {{ $item->unit }}
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <div class="text-muted">Brand / Model</div>
+                        <div class="fw-semibold">{{ collect([$item->brand, $item->model])->filter()->implode(' · ') ?: '—' }}</div>
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <div class="text-muted">Spec</div>
+                        <div class="fw-semibold">{{ $item->spec ?: '—' }}</div>
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <div class="text-muted">Default Supplier / Old Name</div>
+                        <div class="fw-semibold">
+                            {{ $item->defaultSupplier->name ?? '—' }}
+                            @if($item->old_name)
+                                <div class="small text-muted fw-normal">Old: {{ $item->old_name }}</div>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-5">
+            <div class="asvi-card p-4 h-100 d-flex flex-column justify-content-center">
+                <div class="row g-3">
+                    <div class="col-6">
+                        <div class="small text-muted text-uppercase fw-semibold">On Hand</div>
+                        <div class="h3 fw-bold mb-0" style="color: var(--asvi-navy);">
+                            {{ \App\Models\Item::formatQuantity($item->current_stock, $item->unit) }}
+                            <span class="fs-6 fw-normal text-muted">{{ $item->unit }}</span>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="small text-muted text-uppercase fw-semibold">Available</div>
+                        <div class="h3 fw-bold mb-0 text-success">
+                            {{ \App\Models\Item::formatQuantity($item->available_stock, $item->unit) }}
+                            <span class="fs-6 fw-normal text-muted">{{ $item->unit }}</span>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="small text-muted text-uppercase fw-semibold">Reserved</div>
+                        <div class="h5 fw-semibold mb-0">
+                            {{ \App\Models\Item::formatQuantity($item->reserved_stock, $item->unit) }} {{ $item->unit }}
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="small text-muted text-uppercase fw-semibold">Quarantine</div>
+                        <div class="h5 fw-semibold mb-0 text-warning">
+                            {{ \App\Models\Item::formatQuantity($item->quarantine_stock, $item->unit) }} {{ $item->unit }}
+                        </div>
+                    </div>
+                </div>
+                <div class="small text-muted mt-3 pt-2 border-top">
+                    Stock balances update only through recorded stock transactions.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="asvi-card p-3 p-md-4">
+        <h3 class="h6 fw-bold mb-3">Stock Transaction History</h3>
+
+        @if($transactions->isEmpty())
+            <p class="small text-muted mb-0">No stock transactions recorded for this item.</p>
+        @else
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th class="text-end">Qty</th>
+                            <th class="text-end">Balance After</th>
+                            <th>Project / Supplier</th>
+                            <th>Reference</th>
+                            <th>Recorded By</th>
+                            <th>Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($transactions as $tx)
+                            <tr>
+                                <td class="small text-nowrap">{{ ($tx->transaction_date ?? $tx->created_at)?->format('Y-m-d') }}</td>
+                                <td class="text-nowrap">
+                                    <span class="badge text-bg-light border text-dark text-uppercase">{{ $tx->type }}</span>
+                                    @if($tx->is_opening_balance)
+                                        <span class="badge asvi-role-badge ms-1">Opening</span>
+                                    @endif
+                                    @if($tx->is_quarantine)
+                                        <span class="badge text-bg-warning ms-1">Quarantine</span>
+                                    @endif
+                                </td>
+                                <td class="text-end fw-semibold text-nowrap">
+                                    {{ \App\Models\Item::formatQuantity($tx->quantity, $item->unit) }}
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    {{ \App\Models\Item::formatQuantity($tx->balance_after, $item->unit) }}
+                                </td>
+                                <td class="small">
+                                    {{ $tx->project->name ?? $tx->supplier->name ?? '—' }}
+                                </td>
+                                <td class="small font-monospace">{{ $tx->reference ?? '—' }}</td>
+                                <td class="small">{{ $tx->user->name ?? 'System' }}</td>
+                                <td class="small text-muted">{{ $tx->notes ?? '—' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+
+            @if($transactions->hasPages())
+                <div class="mt-3">{{ $transactions->links() }}</div>
+            @endif
+        @endif
+    </div>
+@endsection

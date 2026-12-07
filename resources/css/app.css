@@ -1,0 +1,566 @@
+@import "bootstrap/dist/css/bootstrap.min.css";
+@import "bootstrap-icons/font/bootstrap-icons.css";
+
+:root {
+    /* Colors */
+    --asvi-navy: #0B2D50;
+    --asvi-navy-secondary: #123B63;
+    --asvi-gold: #F5B820;
+    --asvi-gold-hover: #E0A412;
+    --asvi-bg: #F5F3EA;
+    --asvi-white: #FFFFFF;
+    --asvi-surface: #FFFFFF;
+    --asvi-surface-muted: #FAF9F4;
+    --asvi-text: #263445;
+    --asvi-text-muted: #5A6B7C;
+    --asvi-border: #DCD8CE;
+    --asvi-border-subtle: #EAE7DF;
+
+    /* Spacing Scale (4 / 8 / 12 / 16 / 24) */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+
+    /* Radius & Elevation */
+    --asvi-radius: 6px;
+    --asvi-radius-sm: 4px;
+    --asvi-shadow: none;
+    --asvi-shadow-overlay: 0 4px 16px rgba(11, 45, 80, 0.12);
+
+    /* Typography */
+    --asvi-font-body: 14px;
+    --asvi-font-label: 12px;
+    --asvi-font-h1: 1.25rem;
+    --asvi-font-h2: 1rem;
+
+    /* Shell Dimensions */
+    --asvi-sidebar-width: 240px;
+    --asvi-topbar-height: 54px;
+}
+
+html,
+body {
+    height: 100%;
+    background-color: var(--asvi-bg);
+    color: var(--asvi-text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: var(--asvi-font-body);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, .h1 { font-size: var(--asvi-font-h1); font-weight: 700; }
+h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
+
+/* App Shell Layout */
+.asvi-shell {
+    display: flex;
+    min-height: 100vh;
+}
+
+.asvi-sidebar {
+    width: var(--asvi-sidebar-width);
+    background-color: var(--asvi-navy);
+    color: var(--asvi-white);
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.asvi-sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    min-height: var(--asvi-topbar-height);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    text-decoration: none;
+    color: var(--asvi-white);
+}
+
+.asvi-sidebar-brand:hover {
+    color: var(--asvi-white);
+}
+
+.asvi-brand-logo {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.asvi-brand-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.asvi-brand-subtitle {
+    font-size: 0.7rem;
+    color: rgba(255, 255, 255, 0.7);
+    line-height: 1.2;
+}
+
+.asvi-nav-section {
+    padding: var(--space-3) var(--space-3) var(--space-1);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.asvi-nav-link {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 7px var(--space-3);
+    margin: 1px var(--space-2);
+    border-radius: var(--asvi-radius);
+    color: rgba(255, 255, 255, 0.84);
+    text-decoration: none;
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.asvi-nav-link i {
+    font-size: 0.95rem;
+    width: 1.15rem;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.72);
+}
+
+.asvi-nav-link:hover {
+    background-color: var(--asvi-navy-secondary);
+    color: var(--asvi-white);
+}
+
+.asvi-nav-link.active {
+    background-color: var(--asvi-navy-secondary);
+    color: var(--asvi-white);
+    border-left: 3px solid var(--asvi-gold);
+    padding-left: calc(var(--space-3) - 3px);
+}
+
+.asvi-nav-link.active i {
+    color: var(--asvi-gold);
+}
+
+.asvi-nav-link.is-restricted {
+    opacity: 0.65;
+}
+
+.asvi-sidebar-footer {
+    margin-top: auto;
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: var(--asvi-font-label);
+    color: rgba(255, 255, 255, 0.65);
+}
+
+/* Main Content Area */
+.asvi-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.asvi-topbar {
+    min-height: var(--asvi-topbar-height);
+    background-color: var(--asvi-surface);
+    border-bottom: 1px solid var(--asvi-border);
+    padding: var(--space-2) var(--space-6);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+}
+
+.asvi-content {
+    flex: 1;
+    padding: var(--space-4) var(--space-6);
+}
+
+.asvi-offcanvas-sidebar {
+    background-color: var(--asvi-navy);
+    color: var(--asvi-white);
+    max-width: 260px;
+}
+
+.asvi-offcanvas-sidebar .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+/* Flat Surfaces & Cards */
+.asvi-card {
+    background-color: var(--asvi-surface);
+    border: 1px solid var(--asvi-border);
+    border-radius: var(--asvi-radius);
+    box-shadow: var(--asvi-shadow);
+}
+
+.asvi-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+
+.asvi-page-context {
+    font-size: var(--asvi-font-label);
+    color: var(--asvi-text-muted);
+    margin-bottom: 2px;
+}
+
+/* Compact Tables */
+.asvi-table {
+    font-size: 0.84rem;
+    margin-bottom: 0;
+}
+
+.asvi-table thead th {
+    background-color: var(--asvi-surface-muted);
+    color: var(--asvi-text-muted);
+    font-size: var(--asvi-font-label);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border-bottom: 1px solid var(--asvi-border);
+    padding: 8px 10px;
+    white-space: nowrap;
+}
+
+.asvi-table tbody td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--asvi-border-subtle);
+    vertical-align: middle;
+}
+
+.asvi-table tbody tr:hover {
+    background-color: rgba(11, 45, 80, 0.025);
+}
+
+.asvi-num {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* Status Dots & Minimal Badges */
+.asvi-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--asvi-font-label);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.asvi-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.asvi-dot-success { background-color: #198754; }
+.asvi-dot-warning { background-color: #d97706; }
+.asvi-dot-danger { background-color: #dc3545; }
+.asvi-dot-muted { background-color: #6c757d; }
+.asvi-dot-info { background-color: #0d6efd; }
+
+/* Portal Module Grid (Plain & Even) */
+.asvi-module-card {
+    background-color: var(--asvi-surface);
+    border: 1px solid var(--asvi-border);
+    border-radius: var(--asvi-radius);
+    text-decoration: none;
+    color: var(--asvi-text);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: var(--space-4);
+}
+
+.asvi-module-card:hover {
+    border-color: var(--asvi-navy);
+    color: var(--asvi-navy);
+}
+
+.asvi-module-card.is-restricted {
+    background-color: var(--asvi-surface-muted);
+    border-style: dashed;
+    opacity: 0.78;
+}
+
+.asvi-module-card.is-restricted:hover {
+    border-color: var(--asvi-border);
+    color: var(--asvi-text);
+}
+
+.asvi-badge-restricted {
+    background-color: rgba(38, 52, 69, 0.08);
+    color: var(--asvi-text-muted);
+    border: 1px solid var(--asvi-border);
+    font-size: 0.7rem;
+    font-weight: 600;
+    border-radius: var(--asvi-radius-sm);
+}
+
+/* Buttons & Forms */
+.btn,
+.form-control,
+.form-select,
+.input-group-text,
+.nav-link,
+.alert {
+    border-radius: var(--asvi-radius);
+}
+
+.form-label {
+    font-size: var(--asvi-font-label);
+    font-weight: 600;
+    color: var(--asvi-text);
+    margin-bottom: var(--space-1);
+}
+
+.form-text {
+    font-size: var(--asvi-font-label);
+    color: var(--asvi-text-muted);
+}
+
+.btn-asvi-primary {
+    background-color: var(--asvi-navy);
+    border-color: var(--asvi-navy);
+    color: var(--asvi-white);
+    font-weight: 600;
+}
+
+.btn-asvi-primary:hover,
+.btn-asvi-primary:focus {
+    background-color: var(--asvi-navy-secondary);
+    border-color: var(--asvi-navy-secondary);
+    color: var(--asvi-white);
+}
+
+.btn-asvi-gold {
+    background-color: var(--asvi-gold);
+    border-color: var(--asvi-gold);
+    color: var(--asvi-navy);
+    font-weight: 600;
+}
+
+.btn-asvi-gold:hover,
+.btn-asvi-gold:focus {
+    background-color: var(--asvi-gold-hover);
+    border-color: var(--asvi-gold-hover);
+    color: var(--asvi-navy);
+}
+
+.asvi-role-badge {
+    background-color: rgba(245, 184, 32, 0.16);
+    color: var(--asvi-navy);
+    border: 1px solid rgba(245, 184, 32, 0.45);
+    font-weight: 600;
+    font-size: var(--asvi-font-label);
+    border-radius: var(--asvi-radius-sm);
+}
+
+.asvi-welcome-banner {
+    background-color: var(--asvi-surface);
+    border: 1px solid var(--asvi-border);
+    border-left: 4px solid var(--asvi-navy);
+    border-radius: var(--asvi-radius);
+}
+
+.asvi-footer {
+    border-top: 1px solid var(--asvi-border);
+    padding: var(--space-3) var(--space-6);
+    font-size: var(--asvi-font-label);
+    color: var(--asvi-text-muted);
+    background-color: var(--asvi-surface);
+}
+
+/* Dashboard Summary Strip & Month Calendar */
+.asvi-stat-strip {
+    background-color: var(--asvi-surface);
+    border: 1px solid var(--asvi-border);
+    border-radius: var(--asvi-radius);
+}
+
+.asvi-stat-cell {
+    padding: var(--space-3) var(--space-4);
+}
+
+.asvi-cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-top: 1px solid var(--asvi-border);
+    border-left: 1px solid var(--asvi-border);
+}
+
+.asvi-cal-head {
+    background-color: var(--asvi-surface-muted);
+    border-right: 1px solid var(--asvi-border);
+    border-bottom: 1px solid var(--asvi-border);
+    padding: 5px 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-align: center;
+    color: var(--asvi-text-muted);
+}
+
+.asvi-cal-cell {
+    min-height: 78px;
+    border-right: 1px solid var(--asvi-border);
+    border-bottom: 1px solid var(--asvi-border);
+    padding: 4px;
+    background-color: var(--asvi-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.asvi-cal-cell.is-outside {
+    background-color: var(--asvi-surface-muted);
+    color: var(--asvi-text-muted);
+}
+
+.asvi-cal-cell.is-today {
+    background-color: rgba(245, 184, 32, 0.08);
+}
+
+.asvi-cal-event {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: 0;
+    border-radius: 3px;
+    padding: 2px 5px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.asvi-cal-delivery {
+    background-color: rgba(11, 45, 80, 0.1);
+    color: var(--asvi-navy);
+    border-left: 3px solid var(--asvi-navy);
+}
+
+.asvi-cal-pending {
+    background-color: rgba(245, 184, 32, 0.2);
+    color: #7A5800;
+    border-left: 3px solid var(--asvi-gold);
+}
+
+.asvi-cal-ongoing {
+    background-color: rgba(13, 110, 253, 0.12);
+    color: #084298;
+    border-left: 3px solid #0d6efd;
+}
+
+.asvi-cal-finished {
+    background-color: rgba(25, 135, 84, 0.12);
+    color: #0f5132;
+    border-left: 3px solid #198754;
+}
+
+/* Modal Radius */
+.modal-content {
+    border-radius: var(--asvi-radius);
+    border: 1px solid var(--asvi-border);
+    box-shadow: var(--asvi-shadow-overlay);
+}
+
+/* Business Document Delivery Receipt */
+.asvi-dr-doc {
+    background-color: #ffffff;
+    border: 1px solid var(--asvi-border);
+    border-radius: var(--asvi-radius);
+    padding: var(--space-6);
+    position: relative;
+}
+
+.asvi-dr-void-watermark {
+    position: absolute;
+    top: 42%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-24deg);
+    font-size: 4.5rem;
+    font-weight: 800;
+    letter-spacing: 0.15em;
+    color: rgba(220, 53, 69, 0.16);
+    border: 6px solid rgba(220, 53, 69, 0.16);
+    padding: 6px 24px;
+    pointer-events: none;
+    text-transform: uppercase;
+    z-index: 1;
+}
+
+@media (max-width: 767.98px) {
+    .asvi-topbar {
+        padding: var(--space-2) var(--space-4);
+    }
+
+    .asvi-content {
+        padding: var(--space-3) var(--space-4);
+    }
+
+    .asvi-cal-scroll {
+        overflow-x: auto;
+    }
+
+    .asvi-cal-grid {
+        min-width: 600px;
+    }
+}
+
+@page {
+    size: A4 portrait;
+    margin: 14mm;
+}
+
+@media print {
+    .asvi-sidebar,
+    .asvi-topbar,
+    .asvi-footer,
+    .no-print {
+        display: none !important;
+    }
+
+    body,
+    .asvi-main,
+    .asvi-content {
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-size: 12pt !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .asvi-dr-doc {
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        border-radius: 0 !important;
+    }
+
+    .asvi-dr-doc table th,
+    .asvi-dr-doc table td {
+        border-color: #000000 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+}

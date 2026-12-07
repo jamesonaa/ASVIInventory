@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
+
+class PortalController extends Controller
+{
+    /**
+     * Shared metadata for the portal modules and upcoming pages.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function modules(): array
+    {
+        return [
+            [
+                'key' => 'item-catalog',
+                'title' => 'Item Catalog',
+                'description' => 'Browse solar hardware, SKUs, categories, and current warehouse stock.',
+                'icon' => 'bi-box-seam',
+                'roles' => ['Admin', 'Staff', 'Crew Lead'],
+                'phase' => 'Active',
+                'route_name' => 'items.index',
+            ],
+            [
+                'key' => 'receive-stock',
+                'title' => 'Receive Stock',
+                'description' => 'Log incoming deliveries from suppliers into main store inventory.',
+                'icon' => 'bi-box-arrow-in-down',
+                'roles' => ['Admin', 'Staff'],
+                'phase' => 'Active',
+                'route_name' => 'receive-stock.index',
+            ],
+            [
+                'key' => 'material-request',
+                'title' => 'Material Request',
+                'description' => 'Submit and track site material requests for solar installations.',
+                'icon' => 'bi-clipboard-check',
+                'roles' => ['Admin', 'Staff', 'Crew Lead'],
+                'phase' => 'Active',
+                'route_name' => 'material-requests.index',
+            ],
+            [
+                'key' => 'issue-release',
+                'title' => 'Issue / Release',
+                'description' => 'Release approved materials from the main store to field crews.',
+                'icon' => 'bi-box-arrow-up-right',
+                'roles' => ['Admin', 'Staff'],
+                'phase' => 'Active',
+                'route_name' => 'issue-release.index',
+            ],
+            [
+                'key' => 'return-adjustment',
+                'title' => 'Return & Adjustment',
+                'description' => 'Record unused site returns, damaged units, and stock adjustments.',
+                'icon' => 'bi-arrow-left-right',
+                'roles' => ['Admin', 'Staff'],
+                'phase' => 'Active',
+                'route_name' => 'return-adjustment.index',
+            ],
+            [
+                'key' => 'physical-count',
+                'title' => 'Physical Count',
+                'description' => 'Reconcile physical warehouse counts against system balances.',
+                'icon' => 'bi-clipboard2-data',
+                'roles' => ['Admin', 'Staff'],
+                'phase' => 'Active',
+                'route_name' => 'physical-count.index',
+            ],
+            [
+                'key' => 'transaction-history',
+                'title' => 'Transaction History',
+                'description' => 'Audit stock movements with user, supplier, and reference logs.',
+                'icon' => 'bi-clock-history',
+                'roles' => ['Admin', 'Staff'],
+                'phase' => 'Active',
+                'route_name' => 'transaction-history.index',
+            ],
+            [
+                'key' => 'admin-settings',
+                'title' => 'Admin Settings',
+                'description' => 'Manage user accounts, role assignments, and system settings.',
+                'icon' => 'bi-gear',
+                'roles' => ['Admin'],
+                'phase' => 'Active',
+                'route_name' => 'admin.index',
+            ],
+        ];
+    }
+
+    /**
+     * Return all 8 portal modules annotated with whether the given user can access each one.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function modulesForUser(?User $user): array
+    {
+        return array_map(function (array $module) use ($user): array {
+            $allowed = $user !== null && $user->hasRole($module['roles']);
+
+            return [
+                ...$module,
+                'allowed' => $allowed,
+                'url' => $module['route_name']
+                    ? route($module['route_name'])
+                    : route('portal.coming-soon', $module['key']),
+            ];
+        }, self::modules());
+    }
+
+    /**
+     * Display the Staff Portal landing page.
+     */
+    public function index(): View
+    {
+        return view('portal.index', [
+            'modules' => self::modulesForUser(auth()->user()),
+        ]);
+    }
+
+    /**
+     * Display an honest "Coming Soon" page for modules not yet built.
+     */
+    public function comingSoon(string $module): View
+    {
+        $specialPages = [
+            'dashboard' => [
+                'key' => 'dashboard',
+                'title' => 'Inventory Dashboard',
+                'description' => 'Summary metrics, low-stock alerts, and recent stock movements will appear here once built.',
+                'icon' => 'bi-speedometer2',
+                'roles' => ['Admin', 'Staff', 'Crew Lead'],
+                'phase' => 'Phase 5',
+            ],
+        ];
+
+        $modulesByKey = collect(self::modules())->keyBy('key')->all();
+        $selected = $modulesByKey[$module] ?? $specialPages[$module] ?? null;
+
+        abort_if($selected === null, 404);
+
+        if (! Gate::allows('access-module', [$selected])) {
+            $roleName = auth()->user()?->role?->name ?? 'Unassigned';
+
+            abort(403, "Your role ({$roleName}) does not have access to this module. Contact an Admin if you need access.");
+        }
+
+        return view('portal.coming-soon', [
+            'module' => $selected,
+        ]);
+    }
+}

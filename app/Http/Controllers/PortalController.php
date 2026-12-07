@@ -18,7 +18,7 @@ class PortalController extends Controller
         return [
             [
                 'key' => 'item-catalog',
-                'title' => 'Item Catalog',
+                'title' => 'Inventory List',
                 'description' => 'Browse solar hardware, SKUs, categories, and current warehouse stock.',
                 'icon' => 'bi-box-seam',
                 'roles' => ['Admin', 'Staff', 'Crew Lead'],

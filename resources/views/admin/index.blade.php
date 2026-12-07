@@ -255,12 +255,12 @@
                         'Can void Delivery Receipts, reverse Stock Transactions, enter historical dates, and run CSV Historical Imports.',
                     ],
                     'staff' => [
-                        'Full CRUD on Item Catalog, Categories, Subcategories, and Suppliers.',
+                        'Full CRUD on Inventory List, Categories, Subcategories, and Suppliers.',
                         'Can Receive Stock, Issue / Release approved or manual DRs, record Site Returns, submit Stock Corrections, and submit Blind Physical Counts.',
                         'Read-only access to Material Requests and Transaction History (with CSV export). Cannot approve, reverse, void, or open Admin Settings.',
                     ],
                     'crew_lead' => [
-                        'Read-only access to Item Catalog.',
+                        'Read-only access to Inventory List.',
                         'Can create Material Requests and cancel own pending requests; scoped to own requests and requests assigned to them.',
                         'Cannot access store receiving, issuing, returns, physical counts, transaction history, or Admin Settings.',
                     ],

@@ -8,6 +8,8 @@ use App\Models\Role;
 use App\Models\User;
 use App\Policies\ItemPolicy;
 use App\Policies\MaterialRequestPolicy;
+use App\Services\Ledger\GoogleSheetsLedgerSource;
+use App\Services\Ledger\LedgerSource;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -19,7 +21,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(LedgerSource::class, fn () => new GoogleSheetsLedgerSource(
+            (string) config('google_sheets.spreadsheet_id'),
+            (string) config('google_sheets.credentials_path'),
+            (array) config('google_sheets.tabs'),
+            (int) config('google_sheets.timeout_seconds', 30),
+        ));
     }
 
     /**

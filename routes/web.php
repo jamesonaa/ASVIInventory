@@ -21,7 +21,7 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/login', [LoginController::class, 'login'])->name('login.attempt');
 });
 
-Route::middleware(['auth', 'active'])->group(function (): void {
+Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void {
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
     Route::get('/', [PortalController::class, 'index'])->name('portal.index');
@@ -109,6 +109,7 @@ Route::middleware(['auth', 'active'])->group(function (): void {
         Route::post('/transaction-history/{stockTransaction}/reverse', [TransactionHistoryController::class, 'reverse'])->name('transaction-history.reverse');
 
         Route::get('/admin', [AdminSettingsController::class, 'index'])->name('admin.index');
+        Route::post('/admin/sheet-sync', [AdminSettingsController::class, 'runSheetSync'])->name('admin.sheet-sync.run');
         Route::post('/admin/users', [AdminSettingsController::class, 'storeUser'])->name('admin.users.store');
         Route::put('/admin/users/{user}', [AdminSettingsController::class, 'updateUser'])->name('admin.users.update');
         Route::post('/admin/projects', [AdminSettingsController::class, 'storeProject'])->name('admin.projects.store');

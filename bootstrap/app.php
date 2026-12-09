@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureSheetIsNotMaster;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Foundation\Application;
@@ -16,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
             'role' => EnsureUserHasRole::class,
+            'sheet.editable' => EnsureSheetIsNotMaster::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

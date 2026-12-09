@@ -33,6 +33,7 @@
             'users' => 'Users',
             'roles' => 'Roles',
             'projects' => 'Projects',
+            'sync' => 'Google Sheet Sync',
             'import' => 'Historical Import',
             'system' => 'System Info',
         ] as $tabKey => $tabLabel)
@@ -637,6 +638,87 @@
                 </div>
             </div>
         </x-form-modal>
+
+    @elseif($tab === 'sync')
+        @php $lastRun = $syncRuns->first(); @endphp
+        <div class="asvi-page-header">
+            <div>
+                <h2>Google Sheet Sync</h2>
+                <p>The ASVI Inventory Ledger Google Sheet is the master copy. The database updates from it every {{ config('google_sheets.sync_every_minutes') }} minutes.</p>
+            </div>
+            <form method="POST" action="{{ route('admin.sheet-sync.run') }}">
+                @csrf
+                <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-repeat me-1"></i>Sync now</button>
+            </form>
+        </div>
+
+        <div class="asvi-card p-3 mb-3" style="max-width: 760px;">
+            <dl class="row small mb-0">
+                <dt class="col-sm-4 text-muted">Sheet</dt>
+                <dd class="col-sm-8"><a href="https://docs.google.com/spreadsheets/d/{{ config('google_sheets.spreadsheet_id') }}/edit" target="_blank" rel="noopener">ASVI Inventory Ledger</a></dd>
+                <dt class="col-sm-4 text-muted">App edits locked</dt>
+                <dd class="col-sm-8">{{ config('inventory.sheet_is_master') ? 'Yes: stock and catalog changes are made in the sheet' : 'No (INVENTORY_SHEET_IS_MASTER=false)' }}</dd>
+                <dt class="col-sm-4 text-muted">Last successful sync</dt>
+                <dd class="col-sm-8 mb-0">{{ optional(\App\Models\SheetSyncRun::latestSuccessful())->finished_at?->format('M j, Y H:i:s') ?? 'Never' }}</dd>
+            </dl>
+        </div>
+
+        @if($lastRun && ($lastRun->errors || $lastRun->mismatches))
+            <div class="asvi-card p-3 mb-3">
+                @if($lastRun->errors)
+                    <h6 class="fw-semibold">Sheet rows skipped in the latest run ({{ count($lastRun->errors) }})</h6>
+                    <ul class="small mb-3">
+                        @foreach(array_slice($lastRun->errors, 0, 50) as $e)
+                            <li><strong>{{ $e['tab'] }} row {{ $e['row'] }}:</strong> {{ $e['message'] }}</li>
+                        @endforeach
+                    </ul>
+                @endif
+                @if($lastRun->mismatches)
+                    <h6 class="fw-semibold">Items whose On Hand differs from the sheet's Stock On Hand tab ({{ count($lastRun->mismatches) }})</h6>
+                    <p class="small text-muted mb-1">Usually caused by rows marked SAMPLE (they are skipped) or rows listed above.</p>
+                    <ul class="small mb-0">
+                        @foreach(array_slice($lastRun->mismatches, 0, 50) as $m)
+                            <li><span class="font-monospace">{{ $m['item_code'] }}</span>: sheet {{ $m['sheet_on_hand'] }}, database {{ $m['db_on_hand'] }}</li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+        @endif
+
+        <div class="asvi-card">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Started</th>
+                            <th>Trigger</th>
+                            <th>Status</th>
+                            <th class="text-end">Items new / changed</th>
+                            <th class="text-end">Rows new / changed / removed</th>
+                            <th class="text-end">Skipped rows</th>
+                            <th>Message</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($syncRuns as $run)
+                            <tr>
+                                <td class="text-nowrap">{{ $run->started_at?->format('M j, Y H:i:s') }}</td>
+                                <td class="text-capitalize">{{ $run->trigger }}</td>
+                                <td>
+                                    <span class="badge {{ $run->status === 'success' ? 'bg-success' : ($run->status === 'failed' ? 'bg-danger' : 'bg-secondary') }}">{{ ucfirst($run->status) }}</span>
+                                </td>
+                                <td class="asvi-num">{{ ($run->counts['items_created'] ?? 0) }} / {{ ($run->counts['items_updated'] ?? 0) }}</td>
+                                <td class="asvi-num">{{ ($run->counts['movements_created'] ?? 0) }} / {{ ($run->counts['movements_updated'] ?? 0) }} / {{ ($run->counts['movements_deleted'] ?? 0) }}</td>
+                                <td class="asvi-num">{{ count($run->errors ?? []) }}</td>
+                                <td class="small">{{ $run->message }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="7" class="text-center text-muted py-4">No sync has run yet. Press Sync now.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
 
     @else
         <div class="asvi-page-header">

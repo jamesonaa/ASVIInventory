@@ -103,4 +103,30 @@ class InventoryLedgerViewTest extends TestCase
     {
         $this->assertSame(7, StockTransaction::query()->where('source', 'sheet')->count());
     }
+
+    public function test_stock_on_hand_layout_is_paginated(): void
+    {
+        $this->actingAs($this->staff)
+            ->get(route('items.index', ['per_page' => 25]))
+            ->assertOk()
+            ->assertSee('ASVI-025')
+            ->assertDontSee('ASVI-026')
+            ->assertSee('Showing 1–25 of 483 items')
+            ->assertSee('page=2', false);
+
+        $this->actingAs($this->staff)
+            ->get(route('items.index', ['per_page' => 25, 'page' => 2]))
+            ->assertOk()
+            ->assertSee('ASVI-026')
+            ->assertDontSee('ASVI-025')
+            ->assertSee('Showing 26–50 of 483 items');
+    }
+
+    public function test_filters_are_kept_when_changing_page(): void
+    {
+        $this->actingAs($this->staff)
+            ->get(route('items.index', ['boq_part' => 'C. PROTECTION DEVICES', 'per_page' => 10]))
+            ->assertOk()
+            ->assertSee('boq_part=C.%20PROTECTION%20DEVICES', false);
+    }
 }

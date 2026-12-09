@@ -316,16 +316,18 @@
                 </table>
             </div>
 
-            @if($items->hasPages())
-                <div class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <div class="small text-muted">
-                        Showing {{ $items->firstItem() }}–{{ $items->lastItem() }} of {{ $items->total() }} items
-                    </div>
-                    <div>
-                        {{ $items->links() }}
-                    </div>
+        @endif
+
+        {{-- Page links, shared by the Stock On Hand layout and the classic layout --}}
+        @if($items->hasPages())
+            <div class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="small text-muted">
+                    Showing {{ $items->firstItem() }}–{{ $items->lastItem() }} of {{ $items->total() }} items
                 </div>
-            @endif
+                <div>
+                    {{ $items->links() }}
+                </div>
+            </div>
         @endif
     </div>
 

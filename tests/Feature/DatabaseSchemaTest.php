@@ -101,4 +101,12 @@ class DatabaseSchemaTest extends TestCase
             'user_id' => $admin->id,
         ]);
     }
+
+    public function test_ledger_columns_exist(): void
+    {
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasColumns('stock_transactions', ['source', 'sheet_tab', 'sheet_row', 'handled_by', 'reason']));
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasColumn('categories', 'boq_part'));
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable('lookup_values'));
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable('sheet_sync_runs'));
+    }
 }

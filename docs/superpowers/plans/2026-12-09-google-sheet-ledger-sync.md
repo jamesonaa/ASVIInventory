@@ -98,7 +98,7 @@ Item code resolution on transaction tabs: use the `Item Code` column. If it is e
 - [ ] Step 1: Tests on the fixture:
   - `test_parses_all_483_items` → `count($s->items) === 483`, `$s->items['ASVI-001']['boq_part'] === 'A. MAIN COMPONENTS'`, `['category'] === 'Solar Panels'`, `['supplier'] === 'IAN SOLAR'`
   - `test_skips_sample_rows` → `$s->movements === []` (every movement row in the fixture is SAMPLE)
-  - `test_lists` → 14 projects incl. `'Dr. Jhiao'`; units `['pc','unit','set','pair','m','roll','box','pack','tube','lot']`; 6 reasons
+  - `test_lists` → 15 projects incl. `'Dr. Jhiao'`; units `['pc','unit','set','pair','m','roll','box','pack','tube','lot']`; 6 reasons
   - `test_parses_non_sample_movement`: fixture with the Remarks of Adjustments row 2 cleared → one movement, quantity `-1.0`, type `adjustment`, reason `'Damaged'`, date `2026-12-04`
   - `test_rejects_missing_header`: rename `Qty Issued` → `LedgerHeaderException` whose message contains `Issued` and `Qty Issued`
   - `test_label_fallback_when_code_blank`: blank Item Code, label `ASVI-380 | JOCA …` → itemCode `ASVI-380`
@@ -123,7 +123,7 @@ Item code resolution on transaction tabs: use the `Item Code` column. If it is e
 Order inside one `DB::transaction`: lookups → categories → suppliers (from items and deliveries) → projects → items (upsert by sku; codes not in sheet → inactive) → movements (upsert by sheet_tab+sheet_row, `user_id` = sync user, `source='sheet'`, `balance_after` = running balance per item ordered by (transaction_date, sheet_tab order Beginning/Deliveries/Issued/Adjustments, sheet_row)) → delete sheet movements not in the snapshot → set `items.current_stock` = sum of signed quantities per item → compare against `stockOnHand` for items whose sheet row has no SAMPLE-only contribution. The comparison is skipped when the snapshot has no Stock On Hand tab.
 
 - [ ] Step 1: Tests (seed roles, users and sync user, then run `sync()` on snapshots built from the fixture):
-  - `test_first_sync_creates_catalog`: 483 items, 12 categories, 4 suppliers, 14 projects. `Item::where('sku','ASVI-151')->first()->category->boq_part === 'B. MOUNTING SYSTEM'`
+  - `test_first_sync_creates_catalog`: 483 items, 12 categories, 4 suppliers, 15 projects. `Item::where('sku','ASVI-151')->first()->category->boq_part === 'B. MOUNTING SYSTEM'`
   - `test_sync_is_idempotent`: second sync gives the same row counts, and `counts.items_created === 0`
   - `test_item_removed_from_sheet_is_deactivated_not_deleted`
   - `test_movements_compute_on_hand`: snapshot with opening 40, delivery 60, issue 60, adjustment −1 for ASVI-001 → `current_stock == 39`, `StockStatus::label(39, 20) === 'OK'`
@@ -204,6 +204,6 @@ No new code. The user runs these on Windows (the cloud workspace cannot reach th
 - [ ] Step 3: In the Google Sheet, clear the SAMPLE rows' input cells and the 4 sample Reorder Levels (ASVI-001, 019, 151, 380), as the sheet's own instructions say. Since the sheet is master, a sample reorder level left in the sheet would sync.
 - [ ] Step 4: `composer install && php artisan migrate && php artisan db:seed --class=SheetSyncUserSeeder`
 - [ ] Step 5: `php artisan asvi:purge-demo`, then confirm.
-- [ ] Step 6: `php artisan asvi:sync-sheet --dry-run`, then `php artisan asvi:sync-sheet`. Expected: 483 items created, 12 categories, 4 suppliers, 14 projects, 0 errors, 0 mismatches.
+- [ ] Step 6: `php artisan asvi:sync-sheet --dry-run`, then `php artisan asvi:sync-sheet`. Expected: 483 items created, 12 categories, 4 suppliers, 15 projects, 0 errors, 0 mismatches.
 - [ ] Step 7: Keep the scheduler running: create a Windows Task Scheduler entry every 1 minute → `C:\xampp\php\php.exe "C:\xampp\htdocs\ASVI Inventory\artisan" schedule:run`.
 - [ ] Step 8: Verify: add a test delivery row in the sheet. Within 5 minutes (or after **Sync now**), the Inventory List On Hand equals the sheet's Stock On Hand for that item. Then remove the row and check the DB follows.

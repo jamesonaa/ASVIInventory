@@ -141,14 +141,17 @@
                                     {{ $tx->project->name ?? $tx->supplier->name ?? '—' }}
                                 </td>
                                 <td class="text-muted">
-                                    {{ $tx->condition ? ucfirst($tx->condition).' · ' : '' }}{{ $tx->notes ?? '—' }}
+                                    @if($tx->reason)<span class="fw-semibold text-body">{{ $tx->reason }}</span> · @endif{{ $tx->condition ? ucfirst($tx->condition).' · ' : '' }}{{ $tx->notes ?? '—' }}
+                                    @if($tx->sheet_tab)
+                                        <div style="font-size: 0.75rem;">Sheet: {{ $tx->sheet_tab }} row {{ $tx->sheet_row }}</div>
+                                    @endif
                                     @if($tx->isReversed())
                                         <div class="text-danger" style="font-size: 0.75rem;">
                                             Reversed by {{ $tx->reverser->name ?? 'Admin' }}: {{ $tx->reversal_reason }}
                                         </div>
                                     @endif
                                 </td>
-                                <td>{{ $tx->user->name ?? 'System' }}</td>
+                                <td>{{ $tx->handled_by ?? $tx->user->name ?? 'System' }}</td>
                                 <td class="asvi-num">
                                     {{ $tx->unit_cost !== null ? '₱'.number_format((float) $tx->unit_cost, 2) : '—' }}
                                 </td>

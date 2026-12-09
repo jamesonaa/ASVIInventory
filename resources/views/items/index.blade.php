@@ -41,6 +41,18 @@
                     </div>
                 </div>
 
+                @if($ledgerMode)
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <label for="boq_part" class="form-label small fw-semibold mb-1">BOQ Part</label>
+                        <select id="boq_part" name="boq_part" class="form-select" onchange="this.form.submit()">
+                            <option value="">All BOQ parts</option>
+                            @foreach($boqParts as $part)
+                                <option value="{{ $part }}" {{ $boqPart === $part ? 'selected' : '' }}>{{ $part }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+
                 <div class="col-12 col-sm-6 col-lg-3">
                     <label for="category_id" class="form-label small fw-semibold mb-1">Category</label>
                     <select id="category_id" name="category_id" class="form-select">
@@ -79,12 +91,25 @@
                         $chipQuery = fn (string $targetStatus): string => route('items.index', array_filter([
                             'q' => $search !== '' ? $search : null,
                             'category_id' => $categoryId > 0 ? $categoryId : null,
+                            'boq_part' => ($boqPart ?? '') !== '' ? $boqPart : null,
                             'show_inactive' => $showInactive ? 1 : null,
                             'per_page' => $perPage !== 25 ? $perPage : null,
                             'status' => $targetStatus !== '' ? $targetStatus : null,
                         ]));
                     @endphp
 
+                    @if($ledgerMode)
+                        <a href="{{ $chipQuery('') }}"
+                           class="btn btn-sm {{ $status === '' ? 'btn-asvi-primary' : 'btn-outline-secondary bg-white' }}">
+                            All <span class="ms-1 opacity-75">{{ $counts['all'] }}</span>
+                        </a>
+                        @foreach($ledgerStatusFilters as $key => $label)
+                            <a href="{{ $chipQuery($key) }}"
+                               class="btn btn-sm {{ $status === $key ? 'btn-asvi-primary' : 'btn-outline-secondary bg-white' }}">
+                                <span class="badge {{ \App\Services\Ledger\StockStatus::badgeClass($label) }} me-1">&nbsp;</span>{{ $label }} <span class="ms-1 opacity-75">{{ $ledgerCounts[$key] ?? 0 }}</span>
+                            </a>
+                        @endforeach
+                    @else
                     <a href="{{ $chipQuery('') }}"
                        class="btn btn-sm {{ $status === '' ? 'btn-asvi-primary' : 'btn-outline-secondary bg-white' }}">
                         All <span class="ms-1 opacity-75">{{ $counts['all'] }}</span>
@@ -99,6 +124,7 @@
                        class="btn btn-sm {{ $status === 'out_of_stock' ? 'btn-asvi-primary' : 'btn-outline-secondary bg-white' }}">
                         <span class="asvi-dot asvi-dot-danger me-1"></span>Out of stock <span class="ms-1 opacity-75">{{ $counts['out_of_stock'] }}</span>
                     </a>
+                    @endif
                 </div>
 
                 {{-- Show Inactive & Removed --}}
@@ -131,6 +157,8 @@
                     </button>
                 @endcan
             </div>
+        @elseif($ledgerMode)
+            @include('items.partials.ledger-table')
         @else
             <div class="table-responsive">
                 <table class="table asvi-table table-hover mb-0">
@@ -288,16 +316,18 @@
                 </table>
             </div>
 
-            @if($items->hasPages())
-                <div class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <div class="small text-muted">
-                        Showing {{ $items->firstItem() }}–{{ $items->lastItem() }} of {{ $items->total() }} items
-                    </div>
-                    <div>
-                        {{ $items->links() }}
-                    </div>
+        @endif
+
+        {{-- Page links, shared by the Stock On Hand layout and the classic layout --}}
+        @if($items->hasPages())
+            <div class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="small text-muted">
+                    Showing {{ $items->firstItem() }}–{{ $items->lastItem() }} of {{ $items->total() }} items
                 </div>
-            @endif
+                <div>
+                    {{ $items->links() }}
+                </div>
+            </div>
         @endif
     </div>
 

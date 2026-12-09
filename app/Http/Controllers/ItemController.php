@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Ledger\StockStatus;
 use App\Http\Requests\Items\StoreItemRequest;
 use App\Http\Requests\Items\UpdateItemRequest;
 use App\Models\Category;
@@ -19,6 +20,41 @@ use Illuminate\View\View;
 
 class ItemController extends Controller
 {
+    /** Status chips of the Stock On Hand tab: filter key => label. */
+    private const LEDGER_STATUS_FILTERS = [
+        'ok' => StockStatus::OK,
+        'reorder' => StockStatus::REORDER,
+        'out_of_stock' => StockStatus::OUT_OF_STOCK,
+        'negative' => StockStatus::NEGATIVE,
+    ];
+
+    /**
+     * Beginning / Delivered / Issued / Adjustments totals from the Google Sheet rows, like the Stock On Hand tab.
+     */
+    private function withLedgerTotals(Builder $query): void
+    {
+        $sheet = fn ($q) => $q->where('source', StockTransaction::SOURCE_SHEET);
+
+        $query->withSum(['stockTransactions as ledger_beginning' => fn ($q) => $sheet($q)->where('is_opening_balance', true)], 'quantity')
+            ->withSum(['stockTransactions as ledger_delivered' => fn ($q) => $sheet($q)->where('type', StockTransaction::TYPE_RECEIVE)->where('is_opening_balance', false)], 'quantity')
+            ->withSum(['stockTransactions as ledger_issued' => fn ($q) => $sheet($q)->where('type', StockTransaction::TYPE_ISSUE)], 'quantity')
+            ->withSum(['stockTransactions as ledger_adjustments' => fn ($q) => $sheet($q)->where('type', StockTransaction::TYPE_ADJUSTMENT)], 'quantity');
+    }
+
+    /**
+     * Same rules as StockStatus::label(), in SQL.
+     */
+    private function applyLedgerStatus(Builder $query, string $key): Builder
+    {
+        return match ($key) {
+            'negative' => $query->where('current_stock', '<', 0),
+            'out_of_stock' => $query->where('current_stock', '=', 0),
+            'reorder' => $query->where('current_stock', '>', 0)->where('min_stock_level', '>', 0)->whereColumn('current_stock', '<=', 'min_stock_level'),
+            'ok' => $query->where('current_stock', '>', 0)->where(fn (Builder $q) => $q->where('min_stock_level', '<=', 0)->orWhereColumn('current_stock', '>', 'min_stock_level')),
+            default => $query,
+        };
+    }
+
     private function applyCatalogBaseFilters(Builder $query, string $search, int $categoryId, bool $showInactive): void
     {
         if ($showInactive) {
@@ -65,17 +101,36 @@ class ItemController extends Controller
             ->whereRaw('(current_stock - reserved_stock) <= 0')
             ->count();
 
+        $ledgerMode = (bool) config('inventory.sheet_is_master');
+        $boqPart = trim($request->string('boq_part')->toString());
+
         $itemsQuery = Item::query()->with(['category', 'subcategory']);
         $this->applyCatalogBaseFilters($itemsQuery, $search, $categoryId, $showInactive);
 
-        match ($status) {
-            'below_min' => $itemsQuery
-                ->where('min_stock_level', '>', 0)
-                ->whereRaw('(current_stock - reserved_stock) > 0')
-                ->whereRaw('(current_stock - reserved_stock) <= min_stock_level'),
-            'out_of_stock' => $itemsQuery->whereRaw('(current_stock - reserved_stock) <= 0'),
-            default => null,
-        };
+        if ($ledgerMode) {
+            $itemsQuery->when($boqPart !== '', fn (Builder $q) => $q->whereHas('category', fn (Builder $c) => $c->where('boq_part', $boqPart)));
+            $this->withLedgerTotals($itemsQuery);
+
+            $ledgerCountQuery = (clone $baseCountQuery)
+                ->when($boqPart !== '', fn (Builder $q) => $q->whereHas('category', fn (Builder $c) => $c->where('boq_part', $boqPart)));
+            $allCount = (clone $ledgerCountQuery)->count();
+            $ledgerCounts = [];
+            foreach (array_keys(self::LEDGER_STATUS_FILTERS) as $key) {
+                $ledgerCounts[$key] = $this->applyLedgerStatus(clone $ledgerCountQuery, $key)->count();
+            }
+            if (isset(self::LEDGER_STATUS_FILTERS[$status])) {
+                $this->applyLedgerStatus($itemsQuery, $status);
+            }
+        } else {
+            match ($status) {
+                'below_min' => $itemsQuery
+                    ->where('min_stock_level', '>', 0)
+                    ->whereRaw('(current_stock - reserved_stock) > 0')
+                    ->whereRaw('(current_stock - reserved_stock) <= min_stock_level'),
+                'out_of_stock' => $itemsQuery->whereRaw('(current_stock - reserved_stock) <= 0'),
+                default => null,
+            };
+        }
 
         $items = $itemsQuery
             ->orderByRaw('deleted_at IS NOT NULL')
@@ -102,6 +157,11 @@ class ItemController extends Controller
                 'below_min' => $belowMinCount,
                 'out_of_stock' => $outOfStockCount,
             ],
+            'ledgerMode' => $ledgerMode,
+            'ledgerCounts' => $ledgerCounts ?? [],
+            'ledgerStatusFilters' => self::LEDGER_STATUS_FILTERS,
+            'boqPart' => $boqPart,
+            'boqParts' => Category::query()->whereNotNull('boq_part')->distinct()->orderBy('boq_part')->pluck('boq_part'),
         ]);
     }
 
@@ -165,7 +225,8 @@ class ItemController extends Controller
         $item->load(['category', 'subcategory', 'defaultSupplier']);
         $transactions = $item->stockTransactions()
             ->with(['user', 'supplier', 'project'])
-            ->latest()
+            ->latest('transaction_date')
+            ->latest('id')
             ->paginate(10);
 
         return view('items.show', [

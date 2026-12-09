@@ -13,6 +13,7 @@ class Category extends Model
     protected $fillable = [
         'name',
         'code',
+        'boq_part',
         'description',
     ];
 

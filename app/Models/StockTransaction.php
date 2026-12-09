@@ -16,6 +16,9 @@ class StockTransaction extends Model
     public const TYPE_ADJUSTMENT = 'adjustment';
     public const TYPE_COUNT = 'count';
 
+    public const SOURCE_APP = 'app';
+    public const SOURCE_SHEET = 'sheet';
+
     public const TYPES = [
         self::TYPE_RECEIVE,
         self::TYPE_ISSUE,
@@ -33,11 +36,16 @@ class StockTransaction extends Model
         'material_request_id',
         'delivery_receipt_id',
         'type',
+        'source',
+        'sheet_tab',
+        'sheet_row',
         'quantity',
         'balance_after',
         'unit_cost',
         'transaction_date',
         'reference',
+        'handled_by',
+        'reason',
         'notes',
         'is_opening_balance',
         'condition',

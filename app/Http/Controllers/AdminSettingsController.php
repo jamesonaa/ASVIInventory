@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\SheetSyncRun;
+use App\Services\Ledger\LedgerSource;
+use App\Services\Ledger\LedgerSyncService;
 use App\Http\Requests\Admin\PreviewImportRequest;
 use App\Http\Requests\Admin\StoreProjectRequest;
 use App\Http\Requests\Admin\StoreUserRequest;
@@ -26,7 +29,7 @@ class AdminSettingsController extends Controller
         Gate::authorize('access-admin');
 
         $tab = $request->string('tab')->toString();
-        if (! in_array($tab, ['users', 'roles', 'projects', 'import', 'system'], true)) {
+        if (! in_array($tab, ['users', 'roles', 'projects', 'sync', 'import', 'system'], true)) {
             $tab = 'users';
         }
 
@@ -60,6 +63,7 @@ class AdminSettingsController extends Controller
             'editProject' => $editProject,
             'importPreview' => session('historical_import_preview'),
             'importLogs' => ImportLog::query()->with('user')->latest()->limit(15)->get(),
+            'syncRuns' => SheetSyncRun::query()->latest('started_at')->latest('id')->limit(20)->get(),
         ]);
     }
 
@@ -226,5 +230,28 @@ class AdminSettingsController extends Controller
 
         return redirect()->route('admin.index', ['tab' => 'import'])
             ->with('success', "Historical import committed: {$log->rows_imported} {$log->import_type} row(s) imported.");
+    }
+
+    public function runSheetSync(LedgerSyncService $service, LedgerSource $source): RedirectResponse
+    {
+        Gate::authorize('access-admin');
+
+        $run = $service->run($source, SheetSyncRun::TRIGGER_MANUAL);
+        $redirect = redirect()->route('admin.index', ['tab' => 'sync']);
+
+        if ($run->status === SheetSyncRun::STATUS_FAILED) {
+            return $redirect->with('error', 'Sync failed: '.$run->message);
+        }
+
+        $c = $run->counts;
+        $summary = sprintf(
+            'Synced from the Google Sheet: %d new and %d changed items, %d new, %d changed and %d removed stock rows.',
+            $c['items_created'], $c['items_updated'], $c['movements_created'], $c['movements_updated'], $c['movements_deleted']
+        );
+        if ($run->errors) {
+            $summary .= ' '.count($run->errors).' sheet row(s) were skipped; see the list below.';
+        }
+
+        return $redirect->with('success', $summary);
     }
 }

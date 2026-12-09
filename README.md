@@ -87,3 +87,30 @@ The database seeder creates three sample accounts so you can test each role. **C
   mysqldump -u root asvi_inventory > asvi_inventory_backup_$(date +%F).sql
   ```
 - Keep `.env` backed up securely outside version control.
+
+---
+
+## 8. Google Sheet Sync (the sheet is the master copy)
+The **ASVI Inventory Ledger** Google Sheet is the source of truth. The database copies it every 5 minutes:
+items, categories (with BOQ Part), suppliers, projects, units, adjustment reasons, and every row of
+Beginning Inventory, Deliveries, Issued and Adjustments. Rows whose Remarks start with `SAMPLE` are skipped.
+While `INVENTORY_SHEET_IS_MASTER=true` (the default), stock and catalog screens in the app are read-only;
+Material Requests still work.
+
+**Setup**
+1. Put the service-account key at `storage/app/private/google-service-account.json` (never commit it) and share the sheet with that account's email as **Viewer**.
+2. Optional `.env` overrides: `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_SHEETS_SYNC_MINUTES`, `INVENTORY_SHEET_IS_MASTER`.
+
+**Commands**
+```bash
+php artisan asvi:sync-sheet            # sync now
+php artisan asvi:sync-sheet --dry-run  # show what would change, save nothing
+php artisan asvi:purge-demo            # one-time: remove the demo catalog before the first sync
+```
+Admins can also press **Sync now** under **Admin Settings → Google Sheet Sync**, which lists every run, skipped rows, and items whose On Hand differs from the sheet's Stock On Hand tab.
+
+**Automatic sync on Windows** (run once in Command Prompt):
+```bat
+schtasks /Create /SC MINUTE /MO 1 /TN "ASVI Sheet Sync" /TR "wscript.exe \"C:\xampp\htdocs\ASVI Inventory\tools\run-scheduler.vbs\"" /F
+```
+The task runs while you are signed in to Windows and MySQL is running.

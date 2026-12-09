@@ -7,7 +7,7 @@ use App\Models\PhysicalCount;
 use App\Models\PhysicalCountSession;
 use App\Models\StockTransaction;
 use App\Models\User;
-use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -18,7 +18,7 @@ class PhysicalCountAndHistoryTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoDataSeeder::class);
     }
 
     public function test_blind_count_hides_system_quantity_skips_blank_rows_and_admin_approves_or_rejects_variances(): void

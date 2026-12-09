@@ -11,7 +11,7 @@ use App\Models\Role;
 use App\Models\StockTransaction;
 use App\Models\Supplier;
 use App\Models\User;
-use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -22,7 +22,7 @@ class ReceiveAndIssueTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoDataSeeder::class);
     }
 
     public function test_staff_can_post_supplier_delivery_and_opening_balance_with_validations(): void

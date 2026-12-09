@@ -11,7 +11,7 @@ use App\Models\Role;
 use App\Models\StockCorrectionRequest;
 use App\Models\StockTransaction;
 use App\Models\User;
-use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -22,7 +22,7 @@ class MaterialRequestAndReturnsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoDataSeeder::class);
     }
 
     public function test_crew_lead_can_create_shortage_request_and_admin_approve_reserves_up_to_available(): void

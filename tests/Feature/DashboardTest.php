@@ -7,7 +7,7 @@ use App\Models\Project;
 use App\Models\Supplier;
 use App\Models\SupplierReceipt;
 use App\Models\User;
-use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -18,7 +18,7 @@ class DashboardTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoDataSeeder::class);
     }
 
     public function test_dashboard_loads_for_all_roles_with_role_appropriate_quick_actions_and_excluded_blocks_absent(): void

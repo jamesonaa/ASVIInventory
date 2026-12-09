@@ -9,7 +9,7 @@ use App\Models\Role;
 use App\Models\StockTransaction;
 use App\Models\Supplier;
 use App\Models\User;
-use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
 use Tests\TestCase;
@@ -20,7 +20,7 @@ class DatabaseSchemaTest extends TestCase
 
     public function test_seeders_populate_roles_users_categories_suppliers_projects_items_and_opening_balances(): void
     {
-        $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoDataSeeder::class);
 
         $this->assertDatabaseCount('roles', 3);
         $this->assertDatabaseCount('users', 3);
@@ -48,7 +48,7 @@ class DatabaseSchemaTest extends TestCase
         $this->assertSame(2, Project::query()->where('status', Project::STATUS_ONGOING)->count());
 
         // Verify idempotency when seeded a second time.
-        $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoDataSeeder::class);
         $this->assertDatabaseCount('items', 15);
         $this->assertDatabaseCount('projects', 5);
         $this->assertDatabaseCount('stock_transactions', 15);
@@ -56,7 +56,7 @@ class DatabaseSchemaTest extends TestCase
 
     public function test_item_stock_only_changes_via_transactions_and_guards_negative_balance(): void
     {
-        $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoDataSeeder::class);
 
         $admin = User::query()->where('email', 'admin@apollosolar.local')->firstOrFail();
         $supplier = Supplier::query()->firstOrFail();
@@ -100,5 +100,13 @@ class DatabaseSchemaTest extends TestCase
             'quantity' => 99,
             'user_id' => $admin->id,
         ]);
+    }
+
+    public function test_ledger_columns_exist(): void
+    {
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasColumns('stock_transactions', ['source', 'sheet_tab', 'sheet_row', 'handled_by', 'reason']));
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasColumn('categories', 'boq_part'));
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable('lookup_values'));
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable('sheet_sync_runs'));
     }
 }

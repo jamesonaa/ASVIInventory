@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -13,7 +13,7 @@ class PortalTest extends TestCase
 
     public function test_authenticated_admin_sees_portal_with_user_details_and_all_modules(): void
     {
-        $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoDataSeeder::class);
         $admin = User::query()->where('email', 'admin@apollosolar.local')->firstOrFail();
 
         $response = $this->actingAs($admin)->get('/');
@@ -30,7 +30,7 @@ class PortalTest extends TestCase
 
     public function test_coming_soon_pages_render_for_authorized_user_and_404_for_unknown(): void
     {
-        $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoDataSeeder::class);
         $admin = User::query()->where('email', 'admin@apollosolar.local')->firstOrFail();
 
         $this->actingAs($admin)

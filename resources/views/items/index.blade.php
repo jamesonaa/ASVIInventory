@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Item Catalog')
-@section('page-title', 'Item Catalog')
+@section('title', 'Inventory List')
+@section('page-title', 'Inventory List')
 @section('page-subtitle', $activeItemTotal . ' active items · ' . $categoryTotal . ' categories')
 
 @section('content')
@@ -10,7 +10,7 @@
     <div class="asvi-card p-3 p-md-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
             <div>
-                <h2 class="h5 fw-bold mb-0">Catalog Inventory</h2>
+                <h2 class="h5 fw-bold mb-0">Inventory List</h2>
                 <div class="small text-muted">
                     Showing {{ $items->firstItem() ?? 0 }}–{{ $items->lastItem() ?? 0 }} of {{ $items->total() }} {{ \Illuminate\Support\Str::plural('item', $items->total()) }}
                 </div>

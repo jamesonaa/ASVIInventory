@@ -24,7 +24,7 @@ class PortalTest extends TestCase
         $response->assertSee($admin->name);
         $response->assertSee('Admin');
         $response->assertSee('Open Dashboard');
-        $response->assertSee('Item Catalog');
+        $response->assertSee('Inventory List');
         $response->assertSee('Admin Settings');
     }
 
@@ -42,7 +42,7 @@ class PortalTest extends TestCase
         $this->actingAs($admin)
             ->get('/coming-soon/item-catalog')
             ->assertStatus(200)
-            ->assertSee('Item Catalog');
+            ->assertSee('Inventory List');
 
         $this->actingAs($admin)
             ->get('/coming-soon/unknown-module')

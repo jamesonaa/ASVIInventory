@@ -7,12 +7,12 @@
 @section('content')
     <div class="mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
         <a href="{{ route('items.index') }}" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-arrow-left me-1"></i>Back to Item Catalog
+            <i class="bi bi-arrow-left me-1"></i>Back to Inventory List
         </a>
 
         @can('update', $item)
             <a href="{{ route('items.index', ['q' => $item->sku]) }}" class="btn btn-asvi-primary btn-sm">
-                <i class="bi bi-pencil me-1"></i>Edit in Catalog
+                <i class="bi bi-pencil me-1"></i>Edit in Inventory List
             </a>
         @endcan
     </div>

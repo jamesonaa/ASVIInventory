@@ -10,11 +10,13 @@
             <i class="bi bi-arrow-left me-1"></i>Back to Inventory List
         </a>
 
+        @if(! config('inventory.sheet_is_master'))
         @can('update', $item)
             <a href="{{ route('items.index', ['q' => $item->sku]) }}" class="btn btn-asvi-primary btn-sm">
                 <i class="bi bi-pencil me-1"></i>Edit in Inventory List
             </a>
         @endcan
+        @endif
     </div>
 
     <div class="row g-3 mb-4">
@@ -141,7 +143,7 @@
                             <th class="text-end">Balance After</th>
                             <th>Project / Supplier</th>
                             <th>Reference</th>
-                            <th>Recorded By</th>
+                            <th>Received / Issued / Approved By</th>
                             <th>Notes</th>
                         </tr>
                     </thead>
@@ -157,6 +159,12 @@
                                     @if($tx->is_quarantine)
                                         <span class="badge text-bg-warning ms-1">Quarantine</span>
                                     @endif
+                                    @if($tx->sheet_tab)
+                                        <div class="text-muted" style="font-size: var(--asvi-font-label);">Sheet: {{ $tx->sheet_tab }} row {{ $tx->sheet_row }}</div>
+                                    @endif
+                                    @if($tx->reason)
+                                        <div class="small">{{ $tx->reason }}</div>
+                                    @endif
                                 </td>
                                 <td class="text-end fw-semibold text-nowrap">
                                     {{ \App\Models\Item::formatQuantity($tx->quantity, $item->unit) }}
@@ -168,7 +176,7 @@
                                     {{ $tx->project->name ?? $tx->supplier->name ?? '—' }}
                                 </td>
                                 <td class="small font-monospace">{{ $tx->reference ?? '—' }}</td>
-                                <td class="small">{{ $tx->user->name ?? 'System' }}</td>
+                                <td class="small">{{ $tx->handled_by ?? $tx->user->name ?? 'System' }}</td>
                                 <td class="small text-muted">{{ $tx->notes ?? '—' }}</td>
                             </tr>
                         @endforeach

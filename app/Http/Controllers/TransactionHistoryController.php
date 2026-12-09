@@ -110,6 +110,10 @@ class TransactionHistoryController extends Controller
                 'Project / Supplier',
                 'Unit Cost',
                 'Recorded By',
+                'Handled By',
+                'Reason',
+                'Sheet Tab',
+                'Sheet Row',
                 'Notes',
                 'Reversed',
             ]);
@@ -132,6 +136,10 @@ class TransactionHistoryController extends Controller
                     self::sanitizeCsvCell($tx->project->name ?? $tx->supplier->name ?? ''),
                     $tx->unit_cost !== null ? (float) $tx->unit_cost : '',
                     self::sanitizeCsvCell($tx->user->name ?? ''),
+                    self::sanitizeCsvCell($tx->handled_by ?? ''),
+                    self::sanitizeCsvCell($tx->reason ?? ''),
+                    self::sanitizeCsvCell($tx->sheet_tab ?? ''),
+                    $tx->sheet_row ?? '',
                     self::sanitizeCsvCell($tx->notes ?? ''),
                     $tx->isReversed() ? 'Yes' : 'No',
                 ]);

@@ -1,6 +1,6 @@
 <header class="asvi-topbar">
-    <div class="d-flex align-items-center gap-2 min-w-0">
-        <button class="btn btn-outline-secondary btn-sm d-lg-none"
+    <div class="d-flex align-items-center gap-3 min-w-0">
+        <button class="asvi-icon-btn d-lg-none"
                 type="button"
                 data-bs-toggle="offcanvas"
                 data-bs-target="#asviMobileSidebar"
@@ -10,29 +10,39 @@
         </button>
 
         <div class="text-truncate">
-            <div class="small text-muted text-truncate" style="font-size: 11px; line-height: 1.1;">@yield('page-subtitle', 'Apollo Solar Ventures Inc.')</div>
-            <h1 class="mb-0 fw-bold text-truncate" style="font-size: 1rem;">@yield('page-title', 'Staff Portal')</h1>
+            <div class="asvi-topbar-subtitle text-truncate">@yield('page-subtitle', 'Apollo Solar Ventures Inc.')</div>
+            <h1 class="asvi-topbar-title mb-0 text-truncate">@yield('page-title', 'Staff Portal')</h1>
         </div>
     </div>
 
     <div class="d-flex align-items-center gap-2 flex-shrink-0">
         @auth
+            @php
+                $topbarUser = auth()->user();
+                $topbarInitial = mb_substr(trim($topbarUser->name), 0, 1) ?: 'U';
+            @endphp
             <div class="dropdown">
-                <button class="btn btn-sm btn-outline-secondary dropdown-toggle d-flex align-items-center gap-2"
+                <button class="asvi-user-btn dropdown-toggle"
                         type="button"
                         data-bs-toggle="dropdown"
-                        aria-expanded="false">
-                    <span class="text-truncate" style="max-width: 160px;">
-                        {{ auth()->user()->name }}
+                        aria-expanded="false"
+                        aria-label="Account menu for {{ $topbarUser->name }}">
+                    <span class="asvi-avatar" aria-hidden="true">{{ $topbarInitial }}</span>
+                    <span class="d-none d-sm-inline text-truncate" style="max-width: 160px;">
+                        {{ $topbarUser->name }}
                     </span>
-                    <span class="badge asvi-role-badge d-none d-sm-inline-block">
-                        {{ auth()->user()->role->name ?? 'User' }}
+                    <span class="badge asvi-role-badge d-none d-md-inline-block">
+                        {{ $topbarUser->role->name ?? 'User' }}
                     </span>
                 </button>
-                <ul class="dropdown-menu dropdown-menu-end">
-                    <li class="px-3 py-2 border-bottom">
-                        <div class="fw-semibold small">{{ auth()->user()->name }}</div>
-                        <div class="text-muted" style="font-size: 11px;">{{ auth()->user()->email }}</div>
+                <ul class="dropdown-menu dropdown-menu-end" style="min-width: 240px;">
+                    <li class="d-flex align-items-center gap-2 px-3 py-2 mb-1 border-bottom">
+                        <span class="asvi-avatar asvi-avatar-lg" aria-hidden="true">{{ $topbarInitial }}</span>
+                        <div class="min-w-0">
+                            <div class="fw-semibold small text-truncate">{{ $topbarUser->name }}</div>
+                            <div class="text-muted text-truncate" style="font-size: 11px;">{{ $topbarUser->email }}</div>
+                            <span class="badge asvi-role-badge d-md-none mt-1">{{ $topbarUser->role->name ?? 'User' }}</span>
+                        </div>
                     </li>
                     <li>
                         <a class="dropdown-item small py-2" href="{{ route('account.password.edit') }}">

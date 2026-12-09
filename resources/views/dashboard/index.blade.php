@@ -26,71 +26,84 @@
         </div>
     </div>
 
-    {{-- Summary Strip --}}
-    <div class="asvi-stat-strip mb-3">
-        <div class="row row-cols-2 row-cols-lg-4 g-0">
-            <div class="col border-bottom border-lg-bottom-0 border-end">
-                <div class="asvi-stat-cell">
-                    <div class="text-muted fw-semibold" style="font-size: var(--asvi-font-label);">Total Items</div>
-                    <div class="h3 fw-bold my-1 asvi-num text-start" style="color: var(--asvi-navy);">{{ $summary['total_items'] }}</div>
-                    <div class="d-flex flex-wrap gap-3 text-muted" style="font-size: var(--asvi-font-label);">
-                        <span><span class="asvi-dot asvi-dot-success me-1"></span>Active: {{ $summary['active_items'] }}</span>
-                        <span><span class="asvi-dot asvi-dot-muted me-1"></span>Inactive: {{ $summary['inactive_items'] }}</span>
+    {{-- Summary Cards --}}
+    <div class="row row-cols-2 row-cols-xl-4 g-3 mb-4">
+        <div class="col">
+            <div class="asvi-stat-card">
+                <span class="asvi-stat-icon"><i class="bi bi-box-seam"></i></span>
+                <div class="min-w-0">
+                    <div class="asvi-stat-label">Total Items</div>
+                    <div class="asvi-stat-value">{{ $summary['total_items'] }}</div>
+                    <div class="asvi-stat-meta d-flex flex-wrap column-gap-3">
+                        <span class="text-nowrap"><span class="asvi-dot asvi-dot-success me-1"></span>Active: {{ $summary['active_items'] }}</span>
+                        <span class="text-nowrap"><span class="asvi-dot asvi-dot-muted me-1"></span>Inactive: {{ $summary['inactive_items'] }}</span>
                     </div>
                 </div>
             </div>
+        </div>
 
-            <div class="col border-bottom border-lg-bottom-0 border-lg-end">
-                <div class="asvi-stat-cell">
-                    <div class="text-muted fw-semibold" style="font-size: var(--asvi-font-label);">Categories</div>
-                    <div class="h3 fw-bold my-1 asvi-num text-start" style="color: var(--asvi-navy);">{{ $summary['total_categories'] }}</div>
-                    <div class="text-muted" style="font-size: var(--asvi-font-label);">Catalog classifications</div>
+        <div class="col">
+            <div class="asvi-stat-card">
+                <span class="asvi-stat-icon is-gold"><i class="bi bi-tags"></i></span>
+                <div class="min-w-0">
+                    <div class="asvi-stat-label">Categories</div>
+                    <div class="asvi-stat-value">{{ $summary['total_categories'] }}</div>
+                    <div class="asvi-stat-meta">Catalog classifications</div>
                 </div>
             </div>
+        </div>
 
-            <div class="col border-end">
-                <div class="asvi-stat-cell">
-                    <div class="text-muted fw-semibold" style="font-size: var(--asvi-font-label);">Low Stock (Below Minimum)</div>
-                    <div class="h3 fw-bold my-1 asvi-num text-start text-warning-emphasis">{{ $summary['low_stock'] }}</div>
-                    <div class="text-muted" style="font-size: var(--asvi-font-label);">Active items needing reorder</div>
+        <div class="col">
+            <div class="asvi-stat-card">
+                <span class="asvi-stat-icon is-warning"><i class="bi bi-exclamation-triangle"></i></span>
+                <div class="min-w-0">
+                    <div class="asvi-stat-label">Low Stock (Below Minimum)</div>
+                    <div class="asvi-stat-value text-warning-emphasis">{{ $summary['low_stock'] }}</div>
+                    <div class="asvi-stat-meta">Active items needing reorder</div>
                 </div>
             </div>
+        </div>
 
-            <div class="col">
-                <div class="asvi-stat-cell">
-                    <div class="text-muted fw-semibold" style="font-size: var(--asvi-font-label);">Out of Stock</div>
-                    <div class="h3 fw-bold my-1 asvi-num text-start text-danger">{{ $summary['out_of_stock'] }}</div>
-                    <div class="text-muted" style="font-size: var(--asvi-font-label);">Zero available units</div>
+        <div class="col">
+            <div class="asvi-stat-card">
+                <span class="asvi-stat-icon is-danger"><i class="bi bi-x-octagon"></i></span>
+                <div class="min-w-0">
+                    <div class="asvi-stat-label">Out of Stock</div>
+                    <div class="asvi-stat-value text-danger">{{ $summary['out_of_stock'] }}</div>
+                    <div class="asvi-stat-meta">Zero available units</div>
                 </div>
             </div>
         </div>
     </div>
 
     {{-- Charts Row --}}
-    <div class="row g-3 mb-3">
-        <div class="col-12 col-lg-4">
-            <div class="asvi-card p-3 h-100 d-flex flex-column">
-                <h2 class="h6 fw-bold mb-0">Items by Category</h2>
-                <p class="text-muted mb-2" style="font-size: var(--asvi-font-label);">Active catalog items</p>
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-md-6 col-xl-4">
+            <div class="asvi-card p-3 p-md-4 h-100 d-flex flex-column">
+                <div class="mb-3">
+                    <h2 class="asvi-card-title">Items by Category</h2>
+                    <p class="asvi-card-subtitle">Active catalog items</p>
+                </div>
 
                 @if(array_sum($pieChart['data']) === 0)
-                    <div class="flex-grow-1 d-flex align-items-center justify-content-center text-muted small py-5 border rounded bg-light bg-opacity-50">
+                    <div class="asvi-empty-state">
+                        <i class="bi bi-pie-chart"></i>
                         No active items to chart yet.
                     </div>
                 @else
-                    <div class="flex-grow-1 position-relative" style="min-height: 220px;">
+                    <div class="asvi-chart-box">
                         <canvas id="itemsPieChart"></canvas>
                     </div>
                 @endif
             </div>
         </div>
 
-        <div class="col-12 col-lg-4">
-            <div class="asvi-card p-3 h-100 d-flex flex-column">
-                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+        <div class="col-12 col-md-6 col-xl-4">
+            <div class="asvi-card p-3 p-md-4 h-100 d-flex flex-column">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                     <div>
-                        <h2 class="h6 fw-bold mb-0">Stock Volume</h2>
-                        <p class="text-muted mb-0" style="font-size: var(--asvi-font-label);" id="barChartSubtitle">Total on-hand units by category</p>
+                        <h2 class="asvi-card-title">Stock Volume</h2>
+                        <p class="asvi-card-subtitle" id="barChartSubtitle">Total on-hand units by category</p>
                     </div>
                     <div class="btn-group btn-group-sm" role="group" aria-label="Bar chart mode">
                         <button type="button" class="btn btn-outline-secondary active" data-bar-mode="by_category">Category</button>
@@ -99,28 +112,32 @@
                 </div>
 
                 @if(array_sum($barChart['by_category']['data']) <= 0 && array_sum($barChart['by_item']['data']) <= 0)
-                    <div class="flex-grow-1 d-flex align-items-center justify-content-center text-muted small py-5 border rounded bg-light bg-opacity-50 mt-2">
+                    <div class="asvi-empty-state">
+                        <i class="bi bi-bar-chart"></i>
                         No stock balances to chart yet.
                     </div>
                 @else
-                    <div class="flex-grow-1 position-relative mt-1" style="min-height: 220px;">
+                    <div class="asvi-chart-box">
                         <canvas id="stockBarChart"></canvas>
                     </div>
                 @endif
             </div>
         </div>
 
-        <div class="col-12 col-lg-4">
-            <div class="asvi-card p-3 h-100 d-flex flex-column">
-                <h2 class="h6 fw-bold mb-0">Stock Level Distribution</h2>
-                <p class="text-muted mb-2" style="font-size: var(--asvi-font-label);">Active items by on-hand quantity</p>
+        <div class="col-12 col-xl-4">
+            <div class="asvi-card p-3 p-md-4 h-100 d-flex flex-column">
+                <div class="mb-3">
+                    <h2 class="asvi-card-title">Stock Level Distribution</h2>
+                    <p class="asvi-card-subtitle">Active items by on-hand quantity</p>
+                </div>
 
                 @if(array_sum($histogramChart['data']) === 0)
-                    <div class="flex-grow-1 d-flex align-items-center justify-content-center text-muted small py-5 border rounded bg-light bg-opacity-50">
+                    <div class="asvi-empty-state">
+                        <i class="bi bi-bar-chart-steps"></i>
                         No active items to chart yet.
                     </div>
                 @else
-                    <div class="flex-grow-1 position-relative" style="min-height: 220px;">
+                    <div class="asvi-chart-box">
                         <canvas id="stockHistogramChart"></canvas>
                     </div>
                 @endif
@@ -129,42 +146,42 @@
     </div>
 
     {{-- Month-View Calendar --}}
-    <div class="asvi-card p-3">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <div class="asvi-card p-3 p-md-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
             <div>
-                <h2 class="h6 fw-bold mb-0">Operations Calendar &mdash; {{ $currentMonth->format('F Y') }}</h2>
-                <div class="text-muted" style="font-size: var(--asvi-font-label);">Supplier deliveries and project timelines by status</div>
+                <h2 class="asvi-card-title">Operations Calendar &mdash; {{ $currentMonth->format('F Y') }}</h2>
+                <p class="asvi-card-subtitle">Supplier deliveries and project timelines by status</p>
             </div>
 
-            <div class="d-flex flex-wrap align-items-center gap-1">
-                <a href="{{ route('dashboard', ['month' => $prevMonth]) }}" class="btn btn-sm btn-outline-secondary py-1 px-2">
-                    <i class="bi bi-chevron-left"></i> Prev
+            <div class="btn-group btn-group-sm" role="group" aria-label="Calendar month navigation">
+                <a href="{{ route('dashboard', ['month' => $prevMonth]) }}" class="btn btn-outline-secondary" aria-label="Previous month">
+                    <i class="bi bi-chevron-left"></i><span class="d-none d-sm-inline ms-1">Prev</span>
                 </a>
-                <a href="{{ route('dashboard', ['month' => now()->format('Y-m')]) }}" class="btn btn-sm btn-outline-secondary py-1 px-2">
+                <a href="{{ route('dashboard', ['month' => now()->format('Y-m')]) }}" class="btn btn-outline-secondary">
                     Today
                 </a>
-                <a href="{{ route('dashboard', ['month' => $nextMonth]) }}" class="btn btn-sm btn-outline-secondary py-1 px-2">
-                    Next <i class="bi bi-chevron-right"></i>
+                <a href="{{ route('dashboard', ['month' => $nextMonth]) }}" class="btn btn-outline-secondary" aria-label="Next month">
+                    <span class="d-none d-sm-inline me-1">Next</span><i class="bi bi-chevron-right"></i>
                 </a>
             </div>
         </div>
 
         {{-- Color-coded Legend --}}
-        <div class="d-flex flex-wrap gap-3 mb-2" style="font-size: var(--asvi-font-label);">
-            <span class="d-inline-flex align-items-center gap-1">
-                <span class="asvi-cal-event asvi-cal-delivery d-inline-block" style="width: 12px; height: 12px; padding: 0;"></span>
+        <div class="asvi-cal-legend mb-3">
+            <span class="d-inline-flex align-items-center gap-2">
+                <span class="asvi-cal-swatch asvi-cal-delivery"></span>
                 Supplier Delivery
             </span>
-            <span class="d-inline-flex align-items-center gap-1">
-                <span class="asvi-cal-event asvi-cal-pending d-inline-block" style="width: 12px; height: 12px; padding: 0;"></span>
+            <span class="d-inline-flex align-items-center gap-2">
+                <span class="asvi-cal-swatch asvi-cal-pending"></span>
                 Project: Pending
             </span>
-            <span class="d-inline-flex align-items-center gap-1">
-                <span class="asvi-cal-event asvi-cal-ongoing d-inline-block" style="width: 12px; height: 12px; padding: 0;"></span>
+            <span class="d-inline-flex align-items-center gap-2">
+                <span class="asvi-cal-swatch asvi-cal-ongoing"></span>
                 Project: Ongoing
             </span>
-            <span class="d-inline-flex align-items-center gap-1">
-                <span class="asvi-cal-event asvi-cal-finished d-inline-block" style="width: 12px; height: 12px; padding: 0;"></span>
+            <span class="d-inline-flex align-items-center gap-2">
+                <span class="asvi-cal-swatch asvi-cal-finished"></span>
                 Project: Finished
             </span>
         </div>
@@ -189,8 +206,8 @@
                         $dayEvents = $eventsByDay[$dayKey] ?? [];
                     @endphp
                     <div class="asvi-cal-cell {{ $isOutside ? 'is-outside' : '' }} {{ $isToday ? 'is-today' : '' }}">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <span style="font-size: 0.72rem;" class="{{ $isToday ? 'fw-bold text-dark' : '' }}">{{ $day->day }}</span>
+                        <div>
+                            <span class="asvi-cal-day">{{ $day->day }}</span>
                         </div>
 
                         @foreach(array_slice($dayEvents, 0, 3) as $ev)
@@ -209,7 +226,7 @@
                         @endforeach
 
                         @if(count($dayEvents) > 3)
-                            <span class="text-muted" style="font-size: 0.68rem;">+{{ count($dayEvents) - 3 }} more</span>
+                            <span class="asvi-cal-more">+{{ count($dayEvents) - 3 }} more</span>
                         @endif
                     </div>
                 @endfor
@@ -257,7 +274,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (typeof window.Chart === 'undefined') return;
 
-    const palette = ['#0B2D50', '#123B63', '#F5B820', '#2E6F9E', '#4F9D69', '#8A99AD'];
+    // Match chart typography and gridlines to the app design tokens.
+    window.Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    window.Chart.defaults.font.size = 12;
+    window.Chart.defaults.color = '#64748B';
+    window.Chart.defaults.borderColor = '#EEF2F6';
+    window.Chart.defaults.plugins.tooltip.backgroundColor = '#0B2D50';
+    window.Chart.defaults.plugins.tooltip.padding = 10;
+    window.Chart.defaults.plugins.tooltip.cornerRadius = 6;
+
+    const palette = ['#0B2D50', '#F5B820', '#2E6F9E', '#4F9D69', '#8A99AD', '#123B63'];
 
     const pieData = @json($pieChart);
     const pieCanvas = document.getElementById('itemsPieChart');
@@ -269,14 +295,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 datasets: [{
                     data: pieData.data,
                     backgroundColor: palette,
-                    borderWidth: 1,
+                    borderColor: '#FFFFFF',
+                    borderWidth: 2,
                 }],
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { position: 'bottom', labels: { boxWidth: 12 } },
+                    legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: 'rectRounded', padding: 14 } },
                 },
             },
         });
@@ -305,14 +332,19 @@ document.addEventListener('DOMContentLoaded', () => {
                     label: 'On Hand',
                     data: series.data,
                     backgroundColor: '#0B2D50',
+                    hoverBackgroundColor: '#123B63',
                     borderRadius: 4,
+                    maxBarThickness: 36,
                 }],
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: { legend: { display: false } },
-                scales: { y: { beginAtZero: true } },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { beginAtZero: true, border: { display: false } },
+                },
             },
         });
     };
@@ -344,13 +376,17 @@ document.addEventListener('DOMContentLoaded', () => {
                     borderColor: '#0B2D50',
                     borderWidth: 1,
                     borderRadius: 4,
+                    maxBarThickness: 36,
                 }],
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: { legend: { display: false } },
-                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { beginAtZero: true, border: { display: false }, ticks: { precision: 0 } },
+                },
             },
         });
     }

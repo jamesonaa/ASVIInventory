@@ -10,6 +10,8 @@ use App\Policies\ItemPolicy;
 use App\Policies\MaterialRequestPolicy;
 use App\Services\Ledger\GoogleSheetsLedgerSource;
 use App\Services\Ledger\LedgerSource;
+use App\Services\Sheets\DeliveryWriter;
+use App\Services\Sheets\GoogleSheetsDeliveryWriter;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -25,6 +27,12 @@ class AppServiceProvider extends ServiceProvider
             (string) config('google_sheets.spreadsheet_id'),
             (string) config('google_sheets.credentials_path'),
             (array) config('google_sheets.tabs'),
+            (int) config('google_sheets.timeout_seconds', 30),
+        ));
+
+        $this->app->bind(DeliveryWriter::class, fn () => new GoogleSheetsDeliveryWriter(
+            (string) config('google_sheets.spreadsheet_id'),
+            (string) config('google_sheets.credentials_path'),
             (int) config('google_sheets.timeout_seconds', 30),
         ));
     }
@@ -57,6 +65,7 @@ class AppServiceProvider extends ServiceProvider
             Role::SLUG_ADMIN,
             Role::SLUG_STAFF,
             Role::SLUG_CREW_LEAD,
+            Role::SLUG_WAREHOUSE,
         ]));
 
         Gate::define('manage-catalog', fn (User $user): bool => $user->hasRole([

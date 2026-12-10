@@ -10,7 +10,7 @@ class ItemPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_STAFF, Role::SLUG_CREW_LEAD]);
+        return $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_STAFF, Role::SLUG_CREW_LEAD, Role::SLUG_WAREHOUSE]);
     }
 
     public function view(User $user, Item $item): bool

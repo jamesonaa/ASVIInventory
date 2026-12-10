@@ -1,3 +1,24 @@
+@if(auth()->user()?->hasRole(\App\Models\Role::SLUG_WAREHOUSE))
+<div class="asvi-nav-section">Warehouse</div>
+
+<a href="{{ route('warehouse.dashboard') }}"
+   class="asvi-nav-link {{ request()->routeIs('warehouse.dashboard') ? 'active' : '' }}">
+    <i class="bi bi-speedometer2"></i>
+    <span>Dashboard</span>
+</a>
+
+<a href="{{ route('warehouse.receive.index') }}"
+   class="asvi-nav-link {{ request()->routeIs('warehouse.receive.*') ? 'active' : '' }}">
+    <i class="bi bi-box-arrow-in-down"></i>
+    <span>Receive</span>
+</a>
+
+<a href="{{ route('items.index') }}"
+   class="asvi-nav-link {{ request()->routeIs('items.*') ? 'active' : '' }}">
+    <i class="bi bi-box-seam"></i>
+    <span>Current Inventory</span>
+</a>
+@else
 <div class="asvi-nav-section">Workspace</div>
 
 <a href="{{ route('portal.index') }}"
@@ -22,6 +43,8 @@
     @php
         $isActive = request()->is('coming-soon/' . $navModule['key'])
             || ($navModule['key'] === 'item-catalog' && request()->routeIs('items.*', 'categories.*', 'suppliers.*'))
+            || ($navModule['key'] === 'warehouse' && request()->routeIs('warehouse.*'))
+            || ($navModule['key'] === 'purchase-orders' && request()->routeIs('purchase-orders.*'))
             || ($navModule['key'] === 'receive-stock' && request()->routeIs('receive-stock.*'))
             || ($navModule['key'] === 'material-request' && request()->routeIs('material-requests.*'))
             || ($navModule['key'] === 'issue-release' && request()->routeIs('issue-release.*'))
@@ -39,6 +62,8 @@
         @endunless
     </a>
 @endforeach
+
+@endif
 
 <div class="asvi-nav-section">Account</div>
 

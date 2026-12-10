@@ -10,10 +10,12 @@ use App\Http\Controllers\ItemController;
 use App\Http\Controllers\MaterialRequestController;
 use App\Http\Controllers\PhysicalCountController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\ReceiveStockController;
 use App\Http\Controllers\ReturnAdjustmentController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TransactionHistoryController;
+use App\Http\Controllers\WarehouseController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
@@ -32,8 +34,16 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
 
     // Item Catalog (Admin & Staff can CRUD; Crew Lead can view only)
     Route::get('/items', [ItemController::class, 'index'])
-        ->middleware('role:admin,staff,crew_lead')
+        ->middleware('role:admin,staff,crew_lead,warehouse')
         ->name('items.index');
+
+    // Warehouse Staff: own dashboard (Incoming / Count / Outgoing) and Receive from a Purchase Order
+    Route::middleware('role:admin,warehouse')->group(function (): void {
+        Route::get('/warehouse', [WarehouseController::class, 'dashboard'])->name('warehouse.dashboard');
+        Route::get('/warehouse/receive', [WarehouseController::class, 'receiveIndex'])->name('warehouse.receive.index');
+        Route::get('/warehouse/receive/{purchaseOrder}', [WarehouseController::class, 'receiveShow'])->name('warehouse.receive.show');
+        Route::post('/warehouse/receive/{purchaseOrder}', [WarehouseController::class, 'receiveStore'])->name('warehouse.receive.store');
+    });
 
     // Material Requests (Admin, Staff [read-only], Crew Lead [scoped])
     Route::get('/material-requests', [MaterialRequestController::class, 'index'])
@@ -108,6 +118,13 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::post('/physical-count/counts/{physicalCount}/reject', [PhysicalCountController::class, 'reject'])->name('physical-count.counts.reject');
         Route::post('/transaction-history/{stockTransaction}/reverse', [TransactionHistoryController::class, 'reverse'])->name('transaction-history.reverse');
 
+        // Purchase Orders (copied into the system so the warehouse can receive them)
+        Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->name('purchase-orders.index');
+        Route::get('/purchase-orders/create', [PurchaseOrderController::class, 'create'])->name('purchase-orders.create');
+        Route::post('/purchase-orders', [PurchaseOrderController::class, 'store'])->name('purchase-orders.store');
+        Route::get('/purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'show'])->name('purchase-orders.show');
+        Route::post('/purchase-orders/{purchaseOrder}/cancel', [PurchaseOrderController::class, 'cancel'])->name('purchase-orders.cancel');
+
         Route::get('/admin', [AdminSettingsController::class, 'index'])->name('admin.index');
         Route::post('/admin/sheet-sync', [AdminSettingsController::class, 'runSheetSync'])->name('admin.sheet-sync.run');
         Route::post('/admin/users', [AdminSettingsController::class, 'storeUser'])->name('admin.users.store');
@@ -121,7 +138,7 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
     });
 
     Route::get('/items/{item}', [ItemController::class, 'show'])
-        ->middleware('role:admin,staff,crew_lead')
+        ->middleware('role:admin,staff,crew_lead,warehouse')
         ->name('items.show');
 
     // Upcoming module placeholders (protected by role middleware + Gate)

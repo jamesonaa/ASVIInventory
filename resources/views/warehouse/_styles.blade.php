@@ -47,6 +47,35 @@
     .wh-scan-btn { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.3rem; }
     .wh-video { width: 100%; max-height: 320px; background: #000; border-radius: var(--asvi-radius); object-fit: cover; }
     .wh-po-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border-bottom: 1px solid var(--asvi-border); }
+    .wh-client-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+    .wh-client-card { background: #fff; border: 1px solid var(--asvi-border); border-left: 4px solid var(--asvi-gold); border-radius: 12px; padding: 10px 14px; min-width: 0; }
+    .wh-item-filter { max-width: 240px; }
+    .wh-dl-item { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; align-items: start; padding: 12px 14px; border-bottom: 1px solid var(--asvi-border-subtle); }
+    .wh-dl-item:last-of-type { border-bottom: 0; }
+    .wh-dl-item.is-picked { background: rgba(46, 125, 79, .06); }
+    .wh-dl-item.is-over { background: rgba(192, 57, 43, .07); }
+    .wh-dl-qtys { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .wh-dl-client { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; font-size: 12px; }
+    .wh-label { display: inline-flex; align-items: center; font-size: 11.5px; font-weight: 600; border-radius: 8px; padding: 2px 8px; line-height: 1.5; }
+    .wh-label-info { background: rgba(11, 45, 80, .07); color: var(--asvi-navy); }
+    .wh-label-warn { background: rgba(246, 183, 25, .2); color: #7a5800; }
+    .wh-label-alert { background: rgba(192, 57, 43, .12); color: #a32d20; }
+    .wh-sched-box { border-top: 4px solid var(--asvi-navy); }
+    .wh-sched-pending { padding: 14px; border-bottom: 1px solid var(--asvi-border-subtle); }
+    .wh-sched-pending:last-child { border-bottom: 0; }
+    .wh-sched-pending.is-new { background: rgba(246, 183, 25, .08); }
+    .wh-sched-items { list-style: none; padding: 8px 10px; margin: 8px 0 12px; background: var(--asvi-bg); border-radius: 10px; font-size: 13px; }
+    .wh-sched-items li { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
+    .wh-sched-items li span { min-width: 0; overflow-wrap: anywhere; }
+    .wh-sched-items li strong { white-space: nowrap; }
+    .wh-sched-day { margin: 4px 0 6px; }
+    .wh-sched-date { display: inline-block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--asvi-navy); background: #fff; border: 1px solid var(--asvi-border); border-radius: 999px; padding: 3px 12px; }
+    .wh-sched-date.is-today { background: var(--asvi-gold); border-color: var(--asvi-gold); }
+    .wh-sched-date.is-late { background: rgba(192, 57, 43, .12); color: #a32d20; border-color: transparent; }
+    .wh-sched-row { display: flex; gap: 14px; align-items: flex-start; padding: 12px 14px; border-bottom: 1px solid var(--asvi-border-subtle); }
+    .wh-sched-row:last-child { border-bottom: 0; }
+    .wh-sched-time { width: 72px; flex-shrink: 0; font-weight: 700; color: var(--asvi-navy); font-size: 14px; }
+    .wh-sched-actions { display: flex; flex-direction: column; gap: 6px; width: 130px; flex-shrink: 0; }
     @media (min-width: 576px) and (max-width: 991.98px) {
         .wh-actions { grid-template-columns: 1fr; }
     }
@@ -64,6 +93,13 @@
         .wh-po-row { flex-wrap: wrap; }
         .wh-po-row .btn { width: 100%; padding-top: 10px; padding-bottom: 10px; }
         .wh-check { grid-template-columns: auto minmax(0, 1fr); padding: 12px; }
+        .wh-dl-item { grid-template-columns: 1fr; padding: 12px; }
+        .wh-item-filter { max-width: none; width: 100%; }
+        .wh-sched-row { flex-wrap: wrap; gap: 6px 12px; }
+        .wh-sched-time { width: auto; }
+        .wh-sched-row .min-w-0 { flex-basis: 100%; order: 2; }
+        .wh-sched-actions { order: 3; width: 100%; flex-direction: row; }
+        .wh-sched-actions form { flex: 1; }
         .wh-check-qty { grid-column: 2; }
         .wh-po-head { padding: 12px; }
         .wh-receive-actions { position: sticky; bottom: 0; background: var(--asvi-bg); padding: 10px 0; z-index: 5; }

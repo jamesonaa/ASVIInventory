@@ -15,6 +15,7 @@ use App\Http\Controllers\ReceiveStockController;
 use App\Http\Controllers\ReturnAdjustmentController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TransactionHistoryController;
+use App\Http\Controllers\DeliverController;
 use App\Http\Controllers\WarehouseController;
 use Illuminate\Support\Facades\Route;
 
@@ -43,6 +44,14 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::get('/warehouse/receive', [WarehouseController::class, 'receiveIndex'])->name('warehouse.receive.index');
         Route::get('/warehouse/receive/{purchaseOrder}', [WarehouseController::class, 'receiveShow'])->name('warehouse.receive.show');
         Route::post('/warehouse/receive/{purchaseOrder}', [WarehouseController::class, 'receiveStore'])->name('warehouse.receive.store');
+        Route::get('/warehouse/deliver', [DeliverController::class, 'clients'])->name('warehouse.deliver.index');
+        Route::post('/warehouse/clients', [DeliverController::class, 'storeClient'])->name('warehouse.clients.store');
+        Route::get('/warehouse/deliver/items', [DeliverController::class, 'items'])->name('warehouse.deliver.items');
+        Route::post('/warehouse/deliver', [DeliverController::class, 'store'])->name('warehouse.deliver.store');
+        Route::get('/warehouse/schedules', [DeliverController::class, 'schedules'])->name('warehouse.schedules.index');
+        Route::put('/warehouse/deliveries/{delivery}/schedule', [DeliverController::class, 'schedule'])->name('warehouse.deliveries.schedule');
+        Route::post('/warehouse/deliveries/{delivery}/dispatch', [DeliverController::class, 'dispatch'])->name('warehouse.deliveries.dispatch');
+        Route::post('/warehouse/deliveries/{delivery}/cancel', [DeliverController::class, 'cancel'])->name('warehouse.deliveries.cancel');
 
         // Purchase Orders: Admin and Warehouse Staff add them; only Admin cancels (below)
         Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->name('purchase-orders.index');

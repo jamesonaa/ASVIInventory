@@ -42,10 +42,10 @@ class GoogleSheetsDeliveryWriter implements DeliveryWriter
         }
 
         // One writer at a time, so two people saving together never share a sheet row.
-        return Cache::lock('asvi-sheet-deliveries-write', 60)->block(20, function () use ($rows): string {
+        return Cache::lock('asvi-sheet-'.strtolower(static::TAB).'-write', 60)->block(20, function () use ($rows): string {
             $token = $this->accessToken();
             $base = 'https://sheets.googleapis.com/v4/spreadsheets/'.rawurlencode($this->spreadsheetId);
-            $tab = "'".str_replace("'", "''", self::TAB)."'";
+            $tab = "'".str_replace("'", "''", static::TAB)."'";
 
             // Find the first empty row after the last row that has a Date or an Item.
             $read = Http::withToken($token)->timeout($this->timeoutSeconds)->acceptJson()
@@ -74,7 +74,7 @@ class GoogleSheetsDeliveryWriter implements DeliveryWriter
                 ]);
             $this->failIfError($write);
 
-            return self::TAB.'!A'.$first.':I'.$last;
+            return static::TAB.'!A'.$first.':I'.$last;
         });
     }
 

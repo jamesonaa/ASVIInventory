@@ -13,6 +13,18 @@
     <span>Receive</span>
 </a>
 
+<a href="{{ route('warehouse.deliver.index') }}"
+   class="asvi-nav-link {{ request()->routeIs('warehouse.deliver.*') ? 'active' : '' }}">
+    <i class="bi bi-truck"></i>
+    <span>Deliver</span>
+</a>
+
+<a href="{{ route('warehouse.schedules.index') }}"
+   class="asvi-nav-link {{ request()->routeIs('warehouse.schedules.*') ? 'active' : '' }}">
+    <i class="bi bi-calendar-week"></i>
+    <span>Schedules</span>
+</a>
+
 <a href="{{ route('purchase-orders.index') }}"
    class="asvi-nav-link {{ request()->routeIs('purchase-orders.*') ? 'active' : '' }}">
     <i class="bi bi-receipt"></i>

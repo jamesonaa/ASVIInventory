@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Delivery;
+use App\Models\DeliveryItem;
 use App\Models\Item;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
@@ -44,7 +46,11 @@ class WarehouseController extends Controller
                 'items' => (int) ($stock->in_stock ?? 0),
                 'units' => (float) ($stock->units ?? 0),
             ],
-            'outgoing' => ['count' => 0],
+            'outgoing' => [
+                'count' => Delivery::query()->outgoing()->count(),
+                'unscheduled' => Delivery::query()->where('status', Delivery::STATUS_PENDING)->count(),
+                'units' => (float) DeliveryItem::query()->whereHas('delivery', fn ($q) => $q->outgoing())->sum('quantity'),
+            ],
             'recent' => PurchaseOrderReceipt::query()
                 ->with(['purchaseOrder', 'receiver'])
                 ->withCount('lines')

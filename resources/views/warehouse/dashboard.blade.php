@@ -31,7 +31,7 @@
         <div class="wh-tile outgoing">
             <div class="wh-tile-top"><span class="wh-tile-label">Outgoing</span><span class="wh-tile-icon"><i class="bi bi-box-arrow-up"></i></span></div>
             <div class="wh-tile-value">{{ number_format($outgoing['count']) }}</div>
-            <div class="wh-tile-note">for delivery &middot; coming soon</div>
+            <div class="wh-tile-note">deliver{{ $outgoing['count'] === 1 ? 'y' : 'ies' }} to go out &middot; {{ $fmt($outgoing['units']) }} units set aside</div>
         </div>
     </div>
 
@@ -41,16 +41,16 @@
             <span class="wh-action-text"><span class="wh-action-title">Receive</span><span class="wh-action-sub">Check in a delivery against its PO</span></span>
             <i class="bi bi-chevron-right wh-action-go"></i>
         </a>
-        <span class="wh-action" aria-disabled="true">
+        <a href="{{ route('warehouse.deliver.index') }}" class="wh-action">
             <span class="wh-action-icon"><i class="bi bi-truck"></i></span>
             <span class="wh-action-text"><span class="wh-action-title">Deliver</span><span class="wh-action-sub">Send items out to a client site</span></span>
-            <span class="wh-soon">Soon</span>
-        </span>
-        <span class="wh-action" aria-disabled="true">
+            <i class="bi bi-chevron-right wh-action-go"></i>
+        </a>
+        <a href="{{ route('warehouse.schedules.index') }}" class="wh-action">
             <span class="wh-action-icon"><i class="bi bi-calendar-week"></i></span>
-            <span class="wh-action-text"><span class="wh-action-title">Schedules</span><span class="wh-action-sub">Dispatch dates and client list</span></span>
-            <span class="wh-soon">Soon</span>
-        </span>
+            <span class="wh-action-text"><span class="wh-action-title">Schedules</span><span class="wh-action-sub">@if($outgoing['unscheduled'] > 0){{ $outgoing['unscheduled'] }} waiting for a dispatch date @else Dispatch dates and list of schedule @endif</span></span>
+            <i class="bi bi-chevron-right wh-action-go"></i>
+        </a>
     </div>
 
     <div class="asvi-card">

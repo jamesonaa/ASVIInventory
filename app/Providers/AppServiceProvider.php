@@ -15,6 +15,8 @@ use App\Services\Purchasing\GeminiPoDocumentReader;
 use App\Services\Purchasing\PoDocumentReader;
 use App\Services\Sheets\DeliveryWriter;
 use App\Services\Sheets\GoogleSheetsDeliveryWriter;
+use App\Services\Sheets\GoogleSheetsIssueWriter;
+use App\Services\Sheets\IssueWriter;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -34,6 +36,12 @@ class AppServiceProvider extends ServiceProvider
         ));
 
         $this->app->bind(DeliveryWriter::class, fn () => new GoogleSheetsDeliveryWriter(
+            (string) config('google_sheets.spreadsheet_id'),
+            (string) config('google_sheets.credentials_path'),
+            (int) config('google_sheets.timeout_seconds', 30),
+        ));
+
+        $this->app->bind(IssueWriter::class, fn () => new GoogleSheetsIssueWriter(
             (string) config('google_sheets.spreadsheet_id'),
             (string) config('google_sheets.credentials_path'),
             (int) config('google_sheets.timeout_seconds', 30),

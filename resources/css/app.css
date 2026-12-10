@@ -564,3 +564,420 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
         color: #000000 !important;
     }
 }
+
+/* ==========================================================================
+   Login page: white card with Pollo the mascot
+   (scoped to .login-stage; nothing here affects other pages)
+   ========================================================================== */
+.login-stage {
+    --login-navy: #0B2A4E;
+    --login-yellow: #F4B223;
+    --login-pollo-w: 170px;   /* Pollo's rendered width */
+    --login-peek: 150px;      /* how much of Pollo sits above the card */
+    --login-mascot-x: 12px;   /* Pollo's offset from the card's left edge */
+
+    position: relative;
+    width: 100%;
+    max-width: 440px;   /* keep the card narrow even if the layout wrapper is full-width */
+    margin: 0 auto;
+    padding-top: var(--login-peek);
+}
+
+/* --- Mascot ------------------------------------------------------------- */
+.login-mascot {
+    position: absolute;
+    top: 0;
+    left: var(--login-mascot-x);
+    right: 0;
+    z-index: 2;
+    pointer-events: none; /* only Pollo himself is interactive */
+}
+
+.login-pollo {
+    position: relative;
+    display: block;
+    width: var(--login-pollo-w);
+    padding: 0;
+    border: 0;
+    background: none;
+    border-radius: 50%;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.login-pollo:focus { outline: none; }
+
+.login-pollo:focus-visible {
+    outline: 3px solid var(--login-yellow);
+    outline-offset: 2px;
+}
+
+/* Poses share one canvas; swapped instantly (no crossfade) so it reads as one Pollo changing pose. */
+.login-pollo-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    filter: drop-shadow(0 2px 3px rgba(11, 42, 78, 0.12));
+}
+
+.login-pollo-img--wave {
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
+}
+
+.login-mascot:hover .login-pollo-img--idle,
+.login-mascot:focus-within .login-pollo-img--idle {
+    visibility: hidden;
+}
+
+.login-mascot:hover .login-pollo-img--wave,
+.login-mascot:focus-within .login-pollo-img--wave {
+    visibility: visible;
+}
+
+/* Oops pose has no hands on the card, so cut him off at the card's top edge (he stands behind it). */
+.login-pollo-img--oops {
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
+    clip-path: inset(0 0 calc(100% - var(--login-peek)) 0);
+}
+
+/* Oops state (wrong password): oops pose wins over idle and hover-wave */
+.login-stage.is-oops .login-mascot .login-pollo-img--idle,
+.login-stage.is-oops .login-mascot .login-pollo-img--wave {
+    visibility: hidden;
+}
+
+.login-stage.is-oops .login-mascot .login-pollo-img--oops {
+    visibility: visible;
+}
+
+/* --- Speech bubble ------------------------------------------------------ */
+.login-bubble {
+    position: absolute;
+    top: 6px;
+    left: calc(var(--login-pollo-w) + 10px);
+    right: 0;
+    max-width: 250px;
+    padding: 10px 14px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--login-navy);
+    background: #FFFFFF;
+    border: 2px solid var(--login-navy);
+    border-radius: 10px;
+    box-shadow: 0 2px 0 rgba(11, 42, 78, 0.12);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px) scale(0.94);
+    transform-origin: left center;
+    transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0.18s;
+}
+
+.login-bubble-msg { display: block; }
+.login-bubble-msg--oops,
+.is-oops .login-bubble-msg--hi { display: none; }
+.is-oops .login-bubble-msg--oops { display: block; }
+
+.is-oops .login-bubble {
+    animation: login-oops-pop 0.28s ease-out;
+}
+
+@keyframes login-oops-pop {
+    0%   { transform: translateY(6px) scale(0.92); }
+    60%  { transform: scale(1.03); }
+    100% { transform: none; }
+}
+
+.login-bubble-title {
+    display: block;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+
+/* Pollo's name in yellow */
+.login-name {
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: var(--login-yellow);
+}
+
+/* Bubble tail pointing at Pollo */
+.login-bubble::before,
+.login-bubble::after {
+    content: "";
+    position: absolute;
+    border-style: solid;
+}
+
+.login-bubble::before {
+    top: 22px;
+    left: -12px;
+    border-width: 8px 12px 8px 0;
+    border-color: transparent var(--login-navy) transparent transparent;
+}
+
+.login-bubble::after {
+    top: 24px;
+    left: -8px;
+    border-width: 6px 9px 6px 0;
+    border-color: transparent #FFFFFF transparent transparent;
+}
+
+.login-mascot:hover .login-bubble,
+.login-mascot:focus-within .login-bubble,
+.is-oops .login-bubble {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s;
+}
+
+/* --- Card (matches the app: small radius, thin border, light shadow) ---- */
+.login-card {
+    position: relative;
+    z-index: 1;
+    background: #FFFFFF;
+    border: 1px solid var(--asvi-border-subtle);
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(11, 42, 78, 0.06);
+    padding: 40px 32px 32px;
+}
+
+/* Contact shadows under Pollo's gloves, so he grips the edge instead of floating on it.
+   Positions are fractions of Pollo's width, measured from the artwork. */
+.login-card::before,
+.login-card::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--login-pollo-w) * 0.985 - var(--login-peek) - 5px);
+    height: 10px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(11, 42, 78, 0.22), rgba(11, 42, 78, 0));
+    pointer-events: none;
+}
+
+.login-card::before { /* left glove */
+    left: calc(var(--login-mascot-x) + var(--login-pollo-w) * 0.242);
+    width: calc(var(--login-pollo-w) * 0.17);
+}
+
+.login-card::after { /* right glove */
+    left: calc(var(--login-mascot-x) + var(--login-pollo-w) * 0.702);
+    width: calc(var(--login-pollo-w) * 0.213);
+}
+
+/* While waving: left hand is up, right hand rests a little lower */
+.login-mascot:hover ~ .login-card::before,
+.login-mascot:focus-within ~ .login-card::before {
+    opacity: 0;
+}
+
+.login-mascot:hover ~ .login-card::after,
+.login-mascot:focus-within ~ .login-card::after {
+    top: calc(var(--login-pollo-w) * 1.06 - var(--login-peek) - 5px);
+}
+
+.is-oops .login-card::before,
+.is-oops .login-card::after {
+    display: none;
+}
+
+.login-brand {
+    text-align: center;
+    margin-bottom: 24px;
+}
+
+.login-brand-logo {
+    display: block;
+    margin: 0 auto 10px;
+}
+
+.login-brand-company {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #B07D0E;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--login-yellow);
+}
+
+.login-brand-title {
+    margin: 10px 0 0;
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--login-navy);
+}
+
+/* --- Fields with icon inside -------------------------------------------- */
+.login-field {
+    position: relative;
+}
+
+.login-field-icon {
+    position: absolute;
+    top: 0;
+    left: 14px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    color: var(--login-navy);
+    pointer-events: none;
+    z-index: 1;
+}
+
+.login-field .form-control {
+    height: 46px;
+    padding-left: 42px;
+    border: 1px solid var(--asvi-border);
+    border-radius: 8px;
+    color: var(--login-navy);
+}
+
+.login-field .form-control::placeholder {
+    color: #6B7A8C;
+}
+
+.login-field .form-control:focus {
+    border-color: var(--login-navy);
+    box-shadow: 0 0 0 3px rgba(244, 178, 35, 0.35);
+}
+
+.login-field .form-control.is-invalid {
+    border-color: #DC3545;
+}
+
+.login-field--password .form-control {
+    padding-right: 48px;
+}
+
+.login-field--password .form-control.is-invalid {
+    padding-right: 76px;
+    background-position: right 48px center;
+}
+
+.login-field-toggle {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--login-navy);
+    z-index: 1;
+}
+
+.login-field-toggle:hover {
+    background: #F1F4F8;
+}
+
+.login-field-toggle:focus-visible {
+    outline: 2px solid var(--login-navy);
+    outline-offset: 1px;
+}
+
+.login-stage .form-check-input:checked {
+    background-color: var(--login-navy);
+    border-color: var(--login-navy);
+}
+
+.login-muted {
+    color: #5A6B7C;
+}
+
+.login-submit {
+    height: 46px;
+    border-radius: 8px;
+    font-weight: 700;
+    background-color: var(--login-navy);
+    border-color: var(--login-navy);
+}
+
+.login-submit-spinner { display: none; }
+.login-submit.is-loading .login-submit-spinner { display: inline-block; }
+.login-submit.is-loading .login-submit-icon { display: none; }
+
+.login-submit:disabled {
+    opacity: 0.85;
+    color: #FFFFFF;
+    background-color: var(--login-navy);
+    border-color: var(--login-navy);
+}
+
+.login-submit:focus-visible {
+    box-shadow: 0 0 0 3px rgba(244, 178, 35, 0.55);
+}
+
+/* --- Intro: Pollo waves and says hi once when the page opens ------------ */
+@keyframes login-intro-shown  { from, to { visibility: visible; } }
+@keyframes login-intro-hidden { from, to { visibility: hidden; } }
+
+@keyframes login-intro-bubble {
+    0%   { visibility: visible; opacity: 0; transform: translateY(6px) scale(0.94); }
+    6%   { visibility: visible; opacity: 1; transform: none; }
+    92%  { visibility: visible; opacity: 1; transform: none; }
+    100% { visibility: visible; opacity: 0; transform: none; }
+}
+
+@keyframes login-intro-glove-left  { from, to { opacity: 0; } }
+@keyframes login-intro-glove-right {
+    from, to { top: calc(var(--login-pollo-w) * 1.06 - var(--login-peek) - 5px); }
+}
+
+.login-stage:not(.is-oops):not(.is-touched) .login-pollo-img--idle  { animation: login-intro-hidden 3.2s 0.6s; }
+.login-stage:not(.is-oops):not(.is-touched) .login-pollo-img--wave  { animation: login-intro-shown 3.2s 0.6s; }
+.login-stage:not(.is-oops):not(.is-touched) .login-bubble           { animation: login-intro-bubble 3.2s 0.6s; }
+.login-stage:not(.is-oops):not(.is-touched) .login-card::before     { animation: login-intro-glove-left 3.2s 0.6s; }
+.login-stage:not(.is-oops):not(.is-touched) .login-card::after      { animation: login-intro-glove-right 3.2s 0.6s; }
+
+/* --- Small screens ------------------------------------------------------ */
+@media (max-width: 420px) {
+    .login-stage {
+        --login-pollo-w: 128px;
+        --login-peek: 112px;
+        --login-mascot-x: 4px;
+    }
+
+    .login-bubble {
+        top: 0;
+        font-size: 12px;
+        padding: 8px 12px;
+    }
+
+    .login-bubble-title { font-size: 14px; }
+
+    .login-bubble::before { top: 20px; }
+    .login-bubble::after  { top: 22px; }
+
+    .login-card {
+        padding: 32px 20px 24px;
+    }
+}
+
+/* --- Reduced motion: no intro, no pop -------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+    .login-stage .login-pollo-img,
+    .login-stage .login-bubble,
+    .login-stage .login-card::before,
+    .login-stage .login-card::after {
+        animation: none !important;
+    }
+
+    .login-bubble,
+    .login-mascot:hover .login-bubble,
+    .login-mascot:focus-within .login-bubble {
+        transform: none;
+        transition: none;
+    }
+}

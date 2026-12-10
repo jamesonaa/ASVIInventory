@@ -27,7 +27,7 @@
                 </div>
 
                 <a href="{{ route('portal.index') }}" class="btn btn-asvi-primary px-4">
-                    <i class="bi bi-arrow-left me-2"></i>Back to Staff Portal
+                    <i class="bi bi-arrow-left me-2"></i>Back to Home
                 </a>
             </div>
         </div>

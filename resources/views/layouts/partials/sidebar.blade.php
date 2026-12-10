@@ -14,7 +14,7 @@
 
     <div class="asvi-sidebar-footer">
         <div class="fw-semibold text-white-50">Main Store Operations</div>
-        <div>Internal Staff Portal</div>
+        <div>Internal use only</div>
     </div>
 </aside>
 
@@ -39,7 +39,7 @@
         </nav>
         <div class="asvi-sidebar-footer">
             <div class="fw-semibold text-white-50">Main Store Operations</div>
-            <div>Internal Staff Portal</div>
+            <div>Internal use only</div>
         </div>
     </div>
 </div>

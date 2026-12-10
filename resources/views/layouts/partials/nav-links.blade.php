@@ -43,48 +43,68 @@
     <span>Scan QR</span>
 </a>
 @else
-<div class="asvi-nav-section">Workspace</div>
-
 <a href="{{ route('portal.index') }}"
-   class="asvi-nav-link {{ request()->routeIs('portal.index') ? 'active' : '' }}">
+   class="asvi-nav-link mt-1 {{ request()->routeIs('portal.index') ? 'active' : '' }}">
     <i class="bi bi-grid-1x2"></i>
-    <span>Staff Portal</span>
-</a>
-
-<a href="{{ route('dashboard') }}"
-   class="asvi-nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
-    <i class="bi bi-speedometer2"></i>
-    <span>Dashboard</span>
+    <span>Home</span>
 </a>
 
 @php
     $portalModules = \App\Http\Controllers\PortalController::modulesForUser(auth()->user());
+
+    // Dashboard is listed with the modules, as on the Home page.
+    $navModules = collect($portalModules)->keyBy('key')->put('dashboard', [
+        'key' => 'dashboard',
+        'title' => 'Dashboard',
+        'icon' => 'bi-speedometer2',
+        'url' => route('dashboard'),
+        'allowed' => true,
+    ]);
+
+    // Visual grouping only - keep in step with the groups in portal/index.blade.php.
+    $navGroups = [
+        'Stock in & out' => ['receive-stock', 'issue-release', 'return-adjustment'],
+        'Planning & counts' => ['item-catalog', 'material-request', 'physical-count'],
+        'Reports & admin' => ['dashboard', 'transaction-history', 'admin-settings'],
+    ];
+
+    // Any module not listed above (e.g. added later) still shows, in its own group.
+    $navUngrouped = $navModules->keys()->diff(collect($navGroups)->flatten());
+    if ($navUngrouped->isNotEmpty()) {
+        $navGroups['More'] = $navUngrouped->all();
+    }
 @endphp
 
-<div class="asvi-nav-section">Inventory Modules</div>
+@foreach($navGroups as $navGroupTitle => $navKeys)
+    @php $navGroupModules = collect($navKeys)->map(fn ($key) => $navModules->get($key))->filter(); @endphp
+    @continue($navGroupModules->isEmpty())
 
-@foreach($portalModules as $navModule)
-    @php
-        $isActive = request()->is('coming-soon/' . $navModule['key'])
-            || ($navModule['key'] === 'item-catalog' && request()->routeIs('items.*', 'categories.*', 'suppliers.*'))
-            || ($navModule['key'] === 'warehouse' && request()->routeIs('warehouse.*'))
-            || ($navModule['key'] === 'purchase-orders' && request()->routeIs('purchase-orders.*'))
-            || ($navModule['key'] === 'receive-stock' && request()->routeIs('receive-stock.*'))
-            || ($navModule['key'] === 'material-request' && request()->routeIs('material-requests.*'))
-            || ($navModule['key'] === 'issue-release' && request()->routeIs('issue-release.*'))
-            || ($navModule['key'] === 'return-adjustment' && request()->routeIs('return-adjustment.*'))
-            || ($navModule['key'] === 'physical-count' && request()->routeIs('physical-count.*'))
-            || ($navModule['key'] === 'transaction-history' && request()->routeIs('transaction-history.*'))
-            || ($navModule['key'] === 'admin-settings' && request()->routeIs('admin.*'));
-    @endphp
-    <a href="{{ $navModule['url'] }}"
-       class="asvi-nav-link {{ $isActive ? 'active' : '' }} {{ ! $navModule['allowed'] ? 'is-restricted' : '' }}">
-        <i class="bi {{ $navModule['icon'] }}"></i>
-        <span class="flex-grow-1 text-truncate">{{ $navModule['title'] }}</span>
-        @unless($navModule['allowed'])
-            <i class="bi bi-lock-fill ms-1 small opacity-75" title="Restricted for your role" style="font-size: 0.78rem;"></i>
-        @endunless
-    </a>
+    <div class="asvi-nav-section">{{ $navGroupTitle }}</div>
+
+    @foreach($navGroupModules as $navModule)
+        @php
+            $isActive = request()->is('coming-soon/' . $navModule['key'])
+                || ($navModule['key'] === 'dashboard' && request()->routeIs('dashboard'))
+                || ($navModule['key'] === 'item-catalog' && request()->routeIs('items.*', 'categories.*', 'suppliers.*'))
+                || ($navModule['key'] === 'warehouse' && request()->routeIs('warehouse.*'))
+                || ($navModule['key'] === 'purchase-orders' && request()->routeIs('purchase-orders.*'))
+                || ($navModule['key'] === 'receive-stock' && request()->routeIs('receive-stock.*'))
+                || ($navModule['key'] === 'material-request' && request()->routeIs('material-requests.*'))
+                || ($navModule['key'] === 'issue-release' && request()->routeIs('issue-release.*'))
+                || ($navModule['key'] === 'return-adjustment' && request()->routeIs('return-adjustment.*'))
+                || ($navModule['key'] === 'physical-count' && request()->routeIs('physical-count.*'))
+                || ($navModule['key'] === 'transaction-history' && request()->routeIs('transaction-history.*'))
+                || ($navModule['key'] === 'admin-settings' && request()->routeIs('admin.*'));
+        @endphp
+        <a href="{{ $navModule['url'] }}"
+           class="asvi-nav-link {{ $isActive ? 'active' : '' }} {{ ! $navModule['allowed'] ? 'is-restricted' : '' }}">
+            <i class="bi {{ $navModule['icon'] }}"></i>
+            <span class="flex-grow-1 text-truncate">{{ $navModule['title'] }}</span>
+            @unless($navModule['allowed'])
+                <i class="bi bi-lock-fill ms-1 small opacity-75" title="Restricted for your role" style="font-size: 0.78rem;"></i>
+            @endunless
+        </a>
+    @endforeach
 @endforeach
 
 @endif

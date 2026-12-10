@@ -5,6 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Item;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
+use App\Services\Purchasing\PoDocumentReader;
+use App\Services\Purchasing\PoScanException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,9 +38,10 @@ class PurchaseOrderController extends Controller
         return view('purchase-orders.index', ['orders' => $orders, 'status' => $status]);
     }
 
-    public function create(): View
+    public function create(PoDocumentReader $reader): View
     {
         return view('purchase-orders.create', [
+            'scanEnabled' => $reader->isConfigured(),
             'suppliers' => Supplier::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'contact_person', 'phone', 'address']),
             'items' => Item::query()->where('is_active', true)->orderBy('sku')->get(['id', 'sku', 'name', 'unit']),
         ]);
@@ -173,6 +179,163 @@ class PurchaseOrderController extends Controller
         $purchaseOrder->load(['supplier', 'creator', 'items.item', 'receipts' => fn ($q) => $q->orderBy('received_date')->orderBy('id'), 'receipts.receiver', 'receipts.lines.item']);
 
         return view('purchase-orders.show', ['po' => $purchaseOrder]);
+    }
+
+    /**
+     * Read a photo or PDF of a PO and return the details for the New PO form to fill in.
+     * Nothing is saved: staff check the filled form and press Save themselves.
+     */
+    public function scan(Request $request, PoDocumentReader $reader): JsonResponse
+    {
+        $request->validate([
+            'document' => ['required', 'file', 'max:15360', 'mimetypes:image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,application/pdf'],
+        ], [
+            'document.mimetypes' => 'Use a photo (JPG, PNG) or a PDF.',
+            'document.max' => 'The file is too big (15 MB max).',
+        ]);
+
+        @set_time_limit(180);
+
+        try {
+            [$bytes, $mime] = $this->prepareDocument($request->file('document'));
+            $items = Item::query()->where('is_active', true)->orderBy('sku')->get(['id', 'sku', 'name', 'unit']);
+            $catalog = $items->map(fn (Item $i) => "{$i->sku} | {$i->name} | {$i->unit}")->implode("\n");
+            $raw = $reader->read($bytes, $mime, $catalog);
+        } catch (PoScanException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json($this->toFormValues($raw, $items));
+    }
+
+    /** @return array{0: string, 1: string} file bytes and MIME type, phone photos shrunk to a readable size */
+    private function prepareDocument(UploadedFile $file): array
+    {
+        $mime = (string) $file->getMimeType();
+        $bytes = (string) file_get_contents($file->getRealPath());
+        if ($mime === 'application/pdf') {
+            return [$bytes, $mime];
+        }
+        if (in_array($mime, ['image/heic', 'image/heif'], true)) {
+            throw new PoScanException('iPhone HEIC photos are not supported here. In the camera settings choose "Most Compatible", or take the photo with the Take photo button.');
+        }
+
+        // Large phone photos: scale the long side down to 2000 px (plenty to read a PO, and keeps the upload small).
+        if (function_exists('imagecreatefromstring') && (strlen($bytes) > 3_500_000 || max(@getimagesizefromstring($bytes) ?: [0, 0]) > 2400)) {
+            $img = @imagecreatefromstring($bytes);
+            if ($img !== false) {
+                $w = imagesx($img);
+                $h = imagesy($img);
+                $scale = min(1, 2000 / max($w, $h));
+                $out = imagescale($img, max(1, (int) round($w * $scale)), max(1, (int) round($h * $scale)));
+                ob_start();
+                imagejpeg($out ?: $img, null, 85);
+                $bytes = (string) ob_get_clean();
+                $mime = 'image/jpeg';
+            }
+        }
+        if (strlen($bytes) > 5_000_000) {
+            throw new PoScanException('The photo is too large to read. Take it again a little further away, or upload a PDF.');
+        }
+
+        return [$bytes, $mime];
+    }
+
+    /**
+     * Turn what was read into form values: dates checked, supplier matched to the supplier list,
+     * item codes checked against the Item List. Anything doubtful goes into the notes.
+     *
+     * @param  \Illuminate\Support\Collection<int, Item>  $items
+     */
+    private function toFormValues(array $raw, $items): array
+    {
+        $text = fn ($v, int $max = 255) => is_string($v) && trim($v) !== '' ? mb_substr(trim(preg_replace('/\s+/', ' ', $v)), 0, $max) : null;
+        $date = function ($v) {
+            if (! is_string($v) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) {
+                return null;
+            }
+            try {
+                return Carbon::createFromFormat('Y-m-d', $v)->toDateString() === $v ? $v : null;
+            } catch (\Throwable) {
+                return null;
+            }
+        };
+
+        $notes = [];
+        $fields = [
+            'po_number' => $text($raw['po_number'] ?? null, 60),
+            'job_order_no' => $text($raw['job_order_no'] ?? null, 60),
+            'pr_no' => $text($raw['pr_no'] ?? null, 60),
+            'order_date' => $date($raw['order_date'] ?? null),
+            'supplier_contact_person' => $text($raw['supplier_contact_person'] ?? null, 120),
+            'supplier_contact_mobile' => $text($raw['supplier_contact_mobile'] ?? null, 40),
+            'supplier_address' => $text($raw['supplier_address'] ?? null),
+            'quotation_no' => $text($raw['quotation_no'] ?? null, 60),
+            'quotation_date' => $date($raw['quotation_date'] ?? null),
+            'deliver_to' => $text($raw['deliver_to'] ?? null),
+            'expected_date' => $date($raw['expected_date'] ?? null),
+            'payment_terms' => $text($raw['payment_terms'] ?? null, 100),
+            'cheque_no' => $text($raw['cheque_no'] ?? null, 60),
+            'cheque_date' => $date($raw['cheque_date'] ?? null),
+            'site_contact' => $text($raw['site_contact'] ?? null, 150),
+            'approved_by_name' => $text($raw['approved_by_name'] ?? null, 120),
+            'supplier_id' => null,
+        ];
+        if ($fields['order_date'] !== null && $fields['order_date'] > now()->toDateString()) {
+            $notes[] = 'The date issued on the document is in the future; please check it.';
+        }
+
+        $supplierName = $text($raw['supplier_name'] ?? null);
+        if ($supplierName !== null) {
+            $needle = mb_strtolower(preg_replace('/[^a-z0-9]+/i', '', $supplierName));
+            $match = Supplier::query()->where('is_active', true)->get(['id', 'name'])->first(function (Supplier $s) use ($needle) {
+                $name = mb_strtolower(preg_replace('/[^a-z0-9]+/i', '', $s->name));
+
+                return $name !== '' && $needle !== '' && (str_contains($name, $needle) || str_contains($needle, $name));
+            });
+            if ($match) {
+                $fields['supplier_id'] = $match->id;
+            } else {
+                $notes[] = "Supplier \"{$supplierName}\" is not in the supplier list. Ask the admin to add it, then pick it.";
+            }
+        }
+
+        $byCode = $items->keyBy(fn (Item $i) => strtoupper($i->sku));
+        $lines = [];
+        foreach (array_slice((array) ($raw['lines'] ?? []), 0, 100) as $line) {
+            if (! is_array($line)) {
+                continue;
+            }
+            $code = strtoupper(trim((string) ($line['item_code'] ?? '')));
+            $item = $code !== '' ? $byCode->get($code) : null;
+            $desc = $text($line['description'] ?? null, 200) ?? 'item';
+            if ($item === null) {
+                $notes[] = "Pick the item for \"{$desc}\": no clear match in the Item List.";
+            }
+            $qty = is_numeric($line['quantity'] ?? null) && $line['quantity'] > 0 ? round((float) $line['quantity'], 2) : null;
+            $price = is_numeric($line['unit_price'] ?? null) && $line['unit_price'] > 0 ? round((float) $line['unit_price'], 2) : null;
+            $lines[] = [
+                'item' => $item ? "{$item->sku} | {$item->name}" : '',
+                'read_as' => $desc,
+                'qty' => $qty,
+                'price' => $price,
+            ];
+        }
+
+        $total = is_numeric($raw['total_amount'] ?? null) ? round((float) $raw['total_amount'], 2) : null;
+        $sum = round(array_sum(array_map(fn ($l) => (float) $l['qty'] * (float) $l['price'], $lines)), 2);
+        if ($total !== null && $lines !== [] && abs($total - $sum) > 1) {
+            $notes[] = 'The total on the document (PHP '.number_format($total, 2).') does not match the item lines (PHP '.number_format($sum, 2).'). Check the quantities and prices.';
+        }
+        if (is_string($raw['notes_for_checker'] ?? null) && trim($raw['notes_for_checker']) !== '') {
+            $notes[] = mb_substr(trim($raw['notes_for_checker']), 0, 600);
+        }
+
+        return [
+            'fields' => array_filter($fields, fn ($v) => $v !== null),
+            'lines' => $lines,
+            'notes' => array_values(array_unique($notes)),
+        ];
     }
 
     /** Printable copy laid out like form ASVI-PO-01, with the receiving record filled in from the system. */

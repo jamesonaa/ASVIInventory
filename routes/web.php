@@ -47,6 +47,7 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         // Purchase Orders: Admin and Warehouse Staff add them; only Admin cancels (below)
         Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->name('purchase-orders.index');
         Route::get('/purchase-orders/create', [PurchaseOrderController::class, 'create'])->name('purchase-orders.create');
+        Route::post('/purchase-orders/scan', [PurchaseOrderController::class, 'scan'])->middleware('throttle:20,1')->name('purchase-orders.scan');
         Route::post('/purchase-orders', [PurchaseOrderController::class, 'store'])->name('purchase-orders.store');
         Route::get('/purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'show'])->name('purchase-orders.show');
         Route::get('/purchase-orders/{purchaseOrder}/print', [PurchaseOrderController::class, 'print'])->name('purchase-orders.print');

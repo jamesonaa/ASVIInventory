@@ -15,6 +15,10 @@
     .po-amount { font-variant-numeric: tabular-nums; }
     .po-total { font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .po-line-unit { min-width: 3rem; }
+    .po-scan { border: 1px dashed #082B51; border-radius: .5rem; background: #f5f2ea; padding: .85rem 1rem; margin-bottom: 1rem; }
+    .po-scan .btn { min-height: 44px; }
+    .po-filled { background-color: #fff6d6 !important; border-color: #F6B719 !important; }
+    .po-readas { font-size: .75rem; color: var(--bs-secondary-color); }
 </style>
 @endpush
 
@@ -24,6 +28,24 @@
 
     <form method="POST" action="{{ route('purchase-orders.store') }}" class="asvi-card p-3" id="poForm">
         @csrf
+        {{-- Fill from a photo or file (nothing is saved until Save PO is pressed) --}}
+        <div class="po-scan" id="poScan">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <div class="me-auto min-w-0">
+                    <div class="fw-semibold"><i class="bi bi-magic me-1"></i>Fill in from the PO</div>
+                    <div class="small text-muted">Take a photo of the paper PO or upload a PDF/photo. The details are filled in for you to check.</div>
+                </div>
+                @if($scanEnabled)
+                    <label class="btn btn-asvi-primary mb-0 flex-fill flex-md-grow-0" for="scanCamera"><i class="bi bi-camera me-1"></i>Take photo</label>
+                    <label class="btn btn-outline-secondary mb-0 flex-fill flex-md-grow-0" for="scanFile"><i class="bi bi-upload me-1"></i>Upload file</label>
+                    <input type="file" id="scanCamera" accept="image/*" capture="environment" class="d-none">
+                    <input type="file" id="scanFile" accept="image/jpeg,image/png,image/webp,application/pdf" class="d-none">
+                @else
+                    <span class="small text-muted">Not set up yet: the admin needs to add the Anthropic API key to the app settings.</span>
+                @endif
+            </div>
+            <div id="scanStatus" class="small mt-2 d-none" role="status" aria-live="polite"></div>
+        </div>
         <p class="small text-muted mb-3">Fields marked <span class="po-req">*</span> are required, as on form ASVI-PO-01. Write the same Job Order No. on every form of the same project.</p>
 
         {{-- 1. Tracking details --}}
@@ -264,6 +286,72 @@
         });
     });
     recalc();
+
+    // ---- Fill in from a photo or file ----
+    const scanUrl = @json(route('purchase-orders.scan'));
+    const statusBox = document.getElementById('scanStatus');
+    const esc = function (t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; };
+    function setStatus(html, cls) {
+        statusBox.className = 'small mt-2 ' + (cls || '');
+        statusBox.innerHTML = html;
+    }
+    function mark(el) { el.classList.add('po-filled'); el.addEventListener('input', function () { el.classList.remove('po-filled'); }, { once: true }); }
+    function setLines(lines) {
+        box.innerHTML = '';
+        next = 0;
+        lines.forEach(function (l) {
+            document.getElementById('addLine').click();
+            const row = box.lastElementChild;
+            const item = row.querySelector('.po-item'), qty = row.querySelector('.po-qty'), price = row.querySelector('.po-price');
+            if (l.item) { item.value = l.item; mark(item); } else { item.classList.add('is-invalid'); item.placeholder = 'Pick the item'; item.addEventListener('input', function () { item.classList.remove('is-invalid'); }, { once: true }); }
+            if (l.qty) { qty.value = l.qty; mark(qty); }
+            if (l.price) { price.value = l.price; mark(price); }
+            const note = document.createElement('div');
+            note.className = 'col-12 po-readas mt-0';
+            note.textContent = 'On the PO: ' + l.read_as;
+            row.appendChild(note);
+        });
+        if (!lines.length) document.getElementById('addLine').click();
+        recalc();
+    }
+    async function scan(file) {
+        if (!file) return;
+        document.querySelectorAll('#poScan label.btn').forEach(function (b) { b.classList.add('disabled'); });
+        setStatus('<span class="spinner-border spinner-border-sm me-2"></span>Reading the PO… this takes about 20–60 seconds.', 'text-muted');
+        const fd = new FormData();
+        fd.append('document', file);
+        try {
+            const res = await fetch(scanUrl, { method: 'POST', body: fd, headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'Accept': 'application/json' } });
+            const data = await res.json().catch(function () { return {}; });
+            if (!res.ok) {
+                const msg = data.message || (data.errors && Object.values(data.errors)[0][0]) || 'The file could not be read.';
+                setStatus('<i class="bi bi-exclamation-triangle me-1"></i>' + esc(msg), 'text-danger');
+                return;
+            }
+            let count = 0;
+            Object.entries(data.fields || {}).forEach(function (kv) {
+                const el = document.getElementById(kv[0]);
+                if (!el) return;
+                el.value = kv[1];
+                if (kv[0] === 'supplier_id') { el.dispatchEvent(new Event('change')); Object.entries(data.fields).forEach(function (f) { const e2 = document.getElementById(f[0]); if (e2 && f[0].indexOf('supplier_') === 0 && f[0] !== 'supplier_id') e2.value = f[1]; }); }
+                mark(el);
+                count++;
+            });
+            if ((data.lines || []).length) setLines(data.lines);
+            let html = '<i class="bi bi-check-circle-fill text-success me-1"></i><b>Filled ' + count + ' field' + (count === 1 ? '' : 's') + ' and ' + (data.lines || []).length + ' item line' + ((data.lines || []).length === 1 ? '' : 's') + '.</b> Check every highlighted box against the paper PO, fill in anything still blank, then press Save PO.';
+            if ((data.notes || []).length) html += '<ul class="mb-0 mt-1 ps-3 text-body">' + data.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>';
+            setStatus(html, '');
+        } catch (e) {
+            setStatus('<i class="bi bi-exclamation-triangle me-1"></i>Could not reach the app. Check the connection and try again.', 'text-danger');
+        } finally {
+            document.querySelectorAll('#poScan label.btn').forEach(function (b) { b.classList.remove('disabled'); });
+            ['scanCamera', 'scanFile'].forEach(function (id) { const i = document.getElementById(id); if (i) i.value = ''; });
+        }
+    }
+    ['scanCamera', 'scanFile'].forEach(function (id) {
+        const input = document.getElementById(id);
+        if (input) input.addEventListener('change', function () { scan(input.files[0]); });
+    });
 })();
 </script>
 @endpush

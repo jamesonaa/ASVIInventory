@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // Reads a photo or PDF of a Purchase Order and fills in the New PO form (Claude API).
+    'po_scan' => [
+        'api_key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('PO_SCAN_MODEL', 'claude-opus-5-5'),
+        'timeout_seconds' => (int) env('PO_SCAN_TIMEOUT', 120),
+    ],
+
 ];

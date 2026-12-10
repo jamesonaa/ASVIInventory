@@ -10,6 +10,8 @@ use App\Policies\ItemPolicy;
 use App\Policies\MaterialRequestPolicy;
 use App\Services\Ledger\GoogleSheetsLedgerSource;
 use App\Services\Ledger\LedgerSource;
+use App\Services\Purchasing\ClaudePoDocumentReader;
+use App\Services\Purchasing\PoDocumentReader;
 use App\Services\Sheets\DeliveryWriter;
 use App\Services\Sheets\GoogleSheetsDeliveryWriter;
 use Illuminate\Pagination\Paginator;
@@ -34,6 +36,12 @@ class AppServiceProvider extends ServiceProvider
             (string) config('google_sheets.spreadsheet_id'),
             (string) config('google_sheets.credentials_path'),
             (int) config('google_sheets.timeout_seconds', 30),
+        ));
+
+        $this->app->bind(PoDocumentReader::class, fn () => new ClaudePoDocumentReader(
+            config('services.po_scan.api_key'),
+            (string) config('services.po_scan.model', 'claude-opus-5-5'),
+            (int) config('services.po_scan.timeout_seconds', 120),
         ));
     }
 

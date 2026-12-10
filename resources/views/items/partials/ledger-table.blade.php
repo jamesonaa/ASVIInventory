@@ -1,5 +1,22 @@
 {{-- Same columns as the "Stock On Hand" tab of the ASVI Inventory Ledger Google Sheet. --}}
-<div class="table-responsive">
+{{-- Phone: one compact row per item (code, name, on hand, status). --}}
+<div class="d-md-none">
+    @foreach($items as $item)
+        @php $ledgerStatus = \App\Services\Ledger\StockStatus::label($item->current_stock, $item->min_stock_level); @endphp
+        <a href="{{ route('items.show', $item) }}" class="d-flex justify-content-between align-items-center gap-2 px-1 py-2 border-bottom text-decoration-none text-dark {{ $item->is_active ? '' : 'opacity-75' }}">
+            <span style="min-width: 0;">
+                <span class="d-block asvi-code small text-muted">{{ $item->sku }}</span>
+                <span class="d-block fw-semibold">{{ $item->name }}</span>
+                @if($item->spec)<span class="d-block small text-muted">{{ $item->spec }}</span>@endif
+            </span>
+            <span class="text-end flex-shrink-0">
+                <span class="d-block fw-bold fs-5">{{ \App\Models\Item::formatQuantity((float) $item->current_stock, $item->unit) }} <small class="fw-normal text-muted fs-6">{{ $item->unit }}</small></span>
+                <span class="badge {{ \App\Services\Ledger\StockStatus::badgeClass($ledgerStatus) }}">{{ $ledgerStatus }}</span>
+            </span>
+        </a>
+    @endforeach
+</div>
+<div class="table-responsive d-none d-md-block">
     <table class="table asvi-table table-hover table-sm mb-0">
         <thead>
             <tr>

@@ -82,7 +82,7 @@
                       placeholder="e.g. 2 boxes damaged, short by 1, delivered by driver Juan">{{ old('comment') }}</textarea>
         </div>
 
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 wh-receive-actions">
             <button type="button" class="btn btn-outline-secondary flex-fill py-2" data-bs-toggle="collapse" data-bs-target="#commentBox">
                 <i class="bi bi-chat-left-text me-1"></i>Comment
             </button>

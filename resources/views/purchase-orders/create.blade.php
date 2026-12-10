@@ -4,6 +4,8 @@
 @section('page-title', 'New Purchase Order')
 @section('page-subtitle', 'Copy a PO into the system')
 
+@include('warehouse._styles')
+
 @section('content')
     <div class="asvi-page-context mb-2"><a href="{{ route('purchase-orders.index') }}">Purchase Orders</a> &rsaquo; New</div>
 
@@ -45,21 +47,22 @@
             @endforeach
         </datalist>
 
-        <div class="table-responsive">
-            <table class="table asvi-table align-middle" id="linesTable">
-                <thead><tr><th style="width:40px">#</th><th>Item (type code or name, then pick)</th><th style="width:160px" class="text-end">Qty ordered</th><th style="width:40px"></th></tr></thead>
-                <tbody>
-                    @php $oldLines = old('lines', [['item' => '', 'qty' => '']]); @endphp
-                    @foreach($oldLines as $i => $line)
-                        <tr>
-                            <td class="text-muted line-no">{{ $loop->iteration }}</td>
-                            <td><input type="text" name="lines[{{ $i }}][item]" value="{{ $line['item'] ?? '' }}" list="itemOptions" class="form-control form-control-sm" autocomplete="off"></td>
-                            <td><input type="number" name="lines[{{ $i }}][qty]" value="{{ $line['qty'] ?? '' }}" min="0" step="any" class="form-control form-control-sm text-end"></td>
-                            <td><button type="button" class="btn btn-sm btn-link text-danger remove-line" aria-label="Remove line"><i class="bi bi-x-lg"></i></button></td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
+        <div class="small fw-semibold mb-1">Items <span class="text-muted fw-normal">(type the code or name, then pick from the list)</span></div>
+        <div id="linesBox" class="mb-2">
+            @php $oldLines = old('lines', [['item' => '', 'qty' => '']]); @endphp
+            @foreach($oldLines as $i => $line)
+                <div class="row g-2 align-items-center wh-line po-line">
+                    <div class="col-12 col-md">
+                        <input type="text" name="lines[{{ $i }}][item]" value="{{ $line['item'] ?? '' }}" list="itemOptions" class="form-control" autocomplete="off" placeholder="Item" aria-label="Item">
+                    </div>
+                    <div class="col">
+                        <input type="number" name="lines[{{ $i }}][qty]" value="{{ $line['qty'] ?? '' }}" min="0" step="any" inputmode="decimal" class="form-control text-end" placeholder="Qty ordered" aria-label="Quantity ordered">
+                    </div>
+                    <div class="col-auto">
+                        <button type="button" class="btn btn-outline-danger remove-line" aria-label="Remove line"><i class="bi bi-x-lg"></i></button>
+                    </div>
+                </div>
+            @endforeach
         </div>
         <button type="button" class="btn btn-sm btn-outline-secondary mb-3" id="addLine"><i class="bi bi-plus-lg me-1"></i>Add item</button>
 
@@ -69,8 +72,8 @@
         </div>
 
         <div class="d-flex justify-content-end gap-2">
-            <a href="{{ route('purchase-orders.index') }}" class="btn btn-outline-secondary">Cancel</a>
-            <button type="submit" class="btn btn-asvi-primary">Save PO</button>
+            <a href="{{ route('purchase-orders.index') }}" class="btn btn-outline-secondary flex-fill flex-md-grow-0">Cancel</a>
+            <button type="submit" class="btn btn-asvi-primary flex-fill flex-md-grow-0">Save PO</button>
         </div>
     </form>
 @endsection
@@ -78,25 +81,23 @@
 @push('scripts')
 <script>
 (function () {
-    const body = document.querySelector('#linesTable tbody');
-    let next = body.rows.length;
-    function renumber() { Array.from(body.rows).forEach(function (r, i) { r.querySelector('.line-no').textContent = i + 1; }); }
+    const box = document.getElementById('linesBox');
+    let next = box.querySelectorAll('.po-line').length;
     document.getElementById('addLine').addEventListener('click', function () {
-        const tr = document.createElement('tr');
-        tr.innerHTML = '<td class="text-muted line-no"></td>'
-            + '<td><input type="text" name="lines[' + next + '][item]" list="itemOptions" class="form-control form-control-sm" autocomplete="off"></td>'
-            + '<td><input type="number" name="lines[' + next + '][qty]" min="0" step="any" class="form-control form-control-sm text-end"></td>'
-            + '<td><button type="button" class="btn btn-sm btn-link text-danger remove-line" aria-label="Remove line"><i class="bi bi-x-lg"></i></button></td>';
-        body.appendChild(tr);
+        const row = document.createElement('div');
+        row.className = 'row g-2 align-items-center wh-line po-line';
+        row.innerHTML = '<div class="col-12 col-md"><input type="text" name="lines[' + next + '][item]" list="itemOptions" class="form-control" autocomplete="off" placeholder="Item" aria-label="Item"></div>'
+            + '<div class="col"><input type="number" name="lines[' + next + '][qty]" min="0" step="any" inputmode="decimal" class="form-control text-end" placeholder="Qty ordered" aria-label="Quantity ordered"></div>'
+            + '<div class="col-auto"><button type="button" class="btn btn-outline-danger remove-line" aria-label="Remove line"><i class="bi bi-x-lg"></i></button></div>';
+        box.appendChild(row);
         next++;
-        renumber();
-        tr.querySelector('input').focus();
+        row.querySelector('input').focus();
     });
-    body.addEventListener('click', function (e) {
+    box.addEventListener('click', function (e) {
         const btn = e.target.closest('.remove-line');
         if (!btn) return;
-        if (body.rows.length > 1) { btn.closest('tr').remove(); renumber(); }
-        else { btn.closest('tr').querySelectorAll('input').forEach(function (i) { i.value = ''; }); }
+        if (box.querySelectorAll('.po-line').length > 1) { btn.closest('.po-line').remove(); }
+        else { btn.closest('.po-line').querySelectorAll('input').forEach(function (i) { i.value = ''; }); }
     });
 })();
 </script>

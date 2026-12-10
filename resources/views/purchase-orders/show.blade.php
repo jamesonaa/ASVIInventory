@@ -4,11 +4,13 @@
 @section('page-title', 'Purchase Order')
 @section('page-subtitle', 'PO # '.$po->po_number)
 
+@include('warehouse._styles')
+
 @section('content')
     <div class="asvi-page-header">
         <div>
             <div class="asvi-page-context"><a href="{{ route('purchase-orders.index') }}">Purchase Orders</a> &rsaquo; {{ $po->po_number }}</div>
-            <h2 class="h1 mb-0 font-monospace">PO # {{ $po->po_number }}</h2>
+            <h2 class="h1 mb-0 font-monospace text-break">PO # {{ $po->po_number }}</h2>
             <div class="small text-muted">
                 {{ $po->supplier->name ?? 'No supplier' }} &middot; PO date {{ $po->order_date->format('M j, Y') }}
                 @if($po->expected_date) &middot; expected {{ $po->expected_date->format('M j, Y') }} @endif
@@ -35,7 +37,23 @@
 
     <div class="asvi-card mb-3">
         <div class="px-3 py-2 border-bottom fw-bold small">Items</div>
-        <div class="table-responsive">
+        {{-- Phone: one row per item --}}
+        <div class="d-md-none">
+            @foreach($po->items as $line)
+                <div class="wh-mlist-row">
+                    <div class="font-monospace small text-muted">{{ $line->item->sku }}</div>
+                    <div class="fw-semibold">{{ $line->item->name }}</div>
+                    <div class="small text-muted">
+                        Ordered {{ \App\Models\Item::formatQuantity($line->quantity_ordered, $line->item->unit) }} {{ $line->item->unit }}
+                        &middot; received {{ \App\Models\Item::formatQuantity($line->quantity_received, $line->item->unit) }}
+                        @if($po->status !== 'cancelled')
+                            &middot; <span class="fw-semibold">{{ \App\Models\Item::formatQuantity($line->remaining(), $line->item->unit) }} still incoming</span>
+                        @endif
+                    </div>
+                </div>
+            @endforeach
+        </div>
+        <div class="table-responsive d-none d-md-block">
             <table class="table asvi-table align-middle">
                 <thead><tr><th>Code</th><th>Item</th><th class="text-end">Ordered</th><th class="text-end">Received</th><th class="text-end">Still incoming</th></tr></thead>
                 <tbody>

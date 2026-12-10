@@ -9,7 +9,7 @@
 @section('content')
     <div class="wh-tiles">
         <div class="wh-tile incoming">
-            <div class="wh-tile-top"><span class="wh-tile-label">Incoming</span><i class="bi bi-box-seam wh-tile-icon"></i></div>
+            <div class="wh-tile-label">Incoming</div>
             <div class="wh-tile-value">{{ number_format($incoming['pos']) }}</div>
             <div class="wh-tile-note">
                 PO{{ $incoming['pos'] === 1 ? '' : 's' }} waiting &middot;
@@ -17,12 +17,12 @@
             </div>
         </div>
         <div class="wh-tile current">
-            <div class="wh-tile-top"><span class="wh-tile-label">Count</span><i class="bi bi-clipboard-check wh-tile-icon"></i></div>
+            <div class="wh-tile-label">Count</div>
             <div class="wh-tile-value">{{ number_format($current['items']) }}</div>
             <div class="wh-tile-note">items in stock now &middot; {{ \App\Models\Item::formatQuantity($current['units']) }} units on hand</div>
         </div>
         <div class="wh-tile outgoing">
-            <div class="wh-tile-top"><span class="wh-tile-label">Outgoing</span><i class="bi bi-send wh-tile-icon"></i></div>
+            <div class="wh-tile-label">Outgoing</div>
             <div class="wh-tile-value">{{ number_format($outgoing['count']) }}</div>
             <div class="wh-tile-note">for delivery &middot; coming soon</div>
         </div>
@@ -30,19 +30,13 @@
 
     <div class="wh-actions">
         <a href="{{ route('warehouse.receive.index') }}" class="wh-action primary">
-            <span class="wh-action-icon"><i class="bi bi-box-arrow-in-down"></i></span>
-            <span class="wh-action-text"><span class="wh-action-title">Receive</span><span class="wh-action-sub">Check in items from a PO</span></span>
-            <i class="bi bi-chevron-right wh-action-go"></i>
+            <i class="bi bi-box-arrow-in-down"></i><span>Receive</span>
         </a>
         <span class="wh-action disabled" aria-disabled="true">
-            <span class="wh-action-icon"><i class="bi bi-truck"></i></span>
-            <span class="wh-action-text"><span class="wh-action-title">Deliver</span><span class="wh-action-sub">Send items out to a site</span></span>
-            <span class="wh-soon">Soon</span>
+            <i class="bi bi-truck"></i><span>Deliver</span><span class="wh-soon">Soon</span>
         </span>
         <span class="wh-action disabled" aria-disabled="true">
-            <span class="wh-action-icon"><i class="bi bi-calendar-week"></i></span>
-            <span class="wh-action-text"><span class="wh-action-title">Schedules</span><span class="wh-action-sub">Upcoming deliveries and pickups</span></span>
-            <span class="wh-soon">Soon</span>
+            <i class="bi bi-calendar-week"></i><span>Schedules</span><span class="wh-soon">Soon</span>
         </span>
     </div>
 

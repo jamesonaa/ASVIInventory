@@ -41,12 +41,12 @@
             <span class="wh-action-text"><span class="wh-action-title">Receive</span><span class="wh-action-sub">Check in a delivery against its PO</span></span>
             <i class="bi bi-chevron-right wh-action-go"></i>
         </a>
-        <a href="{{ route('warehouse.deliver.index') }}" class="wh-action">
+        <a href="{{ route('warehouse.deliver.index') }}" class="wh-action deliver">
             <span class="wh-action-icon"><i class="bi bi-truck"></i></span>
             <span class="wh-action-text"><span class="wh-action-title">Deliver</span><span class="wh-action-sub">Send items out to a client site</span></span>
             <i class="bi bi-chevron-right wh-action-go"></i>
         </a>
-        <a href="{{ route('warehouse.schedules.index') }}" class="wh-action">
+        <a href="{{ route('warehouse.schedules.index') }}" class="wh-action schedules">
             <span class="wh-action-icon"><i class="bi bi-calendar-week"></i></span>
             <span class="wh-action-text"><span class="wh-action-title">Schedules</span><span class="wh-action-sub">@if($outgoing['unscheduled'] > 0){{ $outgoing['unscheduled'] }} waiting for a dispatch date @else Dispatch dates and list of schedule @endif</span></span>
             <i class="bi bi-chevron-right wh-action-go"></i>

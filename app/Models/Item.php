@@ -17,6 +17,11 @@ class Item extends Model
     public const UNITS = ['pc', 'm', 'kg', 'set', 'roll', 'box'];
     public const DECIMAL_UNITS = ['m', 'kg'];
 
+    /** QR identifiers look like ASVI-QR-7K3M9P2X (no 0/O/1/I/L, so they are easy to read on a label). */
+    public const QR_PREFIX = 'ASVI-QR-';
+    public const QR_PATTERN = '/^ASVI-QR-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/';
+    private const QR_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
     protected $fillable = [
         'name',
         'sku',
@@ -44,6 +49,62 @@ class Item extends Model
             'quarantine_stock' => 'decimal:2',
             'is_active' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Every new item gets its own permanent QR identifier.
+        static::creating(function (Item $item): void {
+            if (empty($item->qr_code)) {
+                $item->qr_code = static::newQrCode();
+            }
+        });
+
+        // The QR identifier never changes once assigned, so printed labels keep working.
+        static::updating(function (Item $item): void {
+            $original = $item->getOriginal('qr_code');
+            if ($item->isDirty('qr_code') && ! empty($original)) {
+                $item->qr_code = $original;
+            }
+        });
+    }
+
+    public static function randomQrCode(): string
+    {
+        $code = '';
+        for ($i = 0; $i < 8; $i++) {
+            $code .= self::QR_ALPHABET[random_int(0, strlen(self::QR_ALPHABET) - 1)];
+        }
+
+        return self::QR_PREFIX.$code;
+    }
+
+    /** A QR identifier no other item (archived ones included) already has. */
+    public static function newQrCode(): string
+    {
+        do {
+            $code = static::randomQrCode();
+        } while (static::withTrashed()->where('qr_code', $code)->exists());
+
+        return $code;
+    }
+
+    public static function isValidQrCode(?string $value): bool
+    {
+        return is_string($value) && preg_match(self::QR_PATTERN, $value) === 1;
+    }
+
+    /** Give a QR identifier to any item that is missing one. Returns how many were filled in. */
+    public static function assignMissingQrCodes(): int
+    {
+        $count = 0;
+        static::withTrashed()->whereNull('qr_code')->orderBy('id')->each(function (Item $item) use (&$count): void {
+            $item->qr_code = static::newQrCode();
+            $item->saveQuietly();
+            $count++;
+        });
+
+        return $count;
     }
 
     public function category(): BelongsTo

@@ -36,6 +36,12 @@
     <i class="bi bi-box-seam"></i>
     <span>Current Inventory</span>
 </a>
+
+<a href="{{ route('qr.scan') }}"
+   class="asvi-nav-link {{ request()->routeIs('qr.*') ? 'active' : '' }}">
+    <i class="bi bi-qr-code-scan"></i>
+    <span>Scan QR</span>
+</a>
 @else
 <div class="asvi-nav-section">Workspace</div>
 

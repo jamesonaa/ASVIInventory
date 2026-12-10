@@ -119,7 +119,7 @@
                     <div id="scanCameraNote" class="small text-muted mb-2"></div>
                     <label for="scanInput" class="form-label small fw-semibold">Scan with a handheld scanner, or type the code</label>
                     <div class="input-group">
-                        <input type="text" id="scanInput" class="form-control" placeholder="PO number or item code (ASVI-###)" autocomplete="off">
+                        <input type="text" id="scanInput" class="form-control" placeholder="PO number, item code or item QR" autocomplete="off">
                         <button class="btn btn-outline-secondary" type="button" id="scanGo">OK</button>
                     </div>
                     <div id="scanResult" class="small mt-2" role="status"></div>
@@ -130,6 +130,8 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('vendor/jsqr/jsQR.js') }}"></script>
+<script src="{{ asset('js/asvi-qr-scanner.js') }}"></script>
 <script>
 (function () {
     const form = document.getElementById('receiveForm');
@@ -181,15 +183,28 @@
     const result = document.getElementById('scanResult');
     const video = document.getElementById('scanVideo');
     const note = document.getElementById('scanCameraNote');
-    let stream = null, detector = null, timer = null;
+    let stream = null, detector = null, timer = null, jsCam = null;
+    window.AsviQrLookupUrl = @json(route('qr.lookup'));
 
     function normalize(code) {
         return String(code || '').trim().toUpperCase().replace(/^P\.?O\.?\s*#?\s*/, '').replace(/^#\s*/, '');
     }
 
-    function handle(code) {
-        const raw = String(code || '').trim().toUpperCase();
+    async function handle(code) {
+        let raw = String(code || '').trim().toUpperCase();
         if (!raw) return;
+        // An item QR label holds the item's QR identifier: ask the server which item code (ASVI-###) it is.
+        if (raw.indexOf('ASVI-QR-') === 0 && window.AsviQr) {
+            result.className = 'small mt-2 text-muted';
+            result.textContent = 'Looking up ' + raw + '…';
+            const res = await AsviQr.lookup(raw);
+            if (!res.ok || !res.data.item) {
+                result.className = 'small mt-2 text-danger';
+                result.textContent = (res.data.message || 'Unknown QR code.') + ' (' + raw + ')';
+                return;
+            }
+            raw = String(res.data.item.sku || '').toUpperCase();
+        }
         if (normalize(raw) === poNumber) {
             document.getElementById('scanConfirmed').value = '1';
             document.getElementById('scanBadge').classList.remove('d-none');
@@ -220,6 +235,7 @@
     });
 
     function stopCamera() {
+        if (jsCam) jsCam.stop();
         if (timer) { clearInterval(timer); timer = null; }
         if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
         video.classList.add('d-none');
@@ -229,6 +245,12 @@
         result.textContent = '';
         input.focus();
         if (!('BarcodeDetector' in window) || !navigator.mediaDevices) {
+            // Browsers without the built-in detector (e.g. Chrome or Edge on Windows): read QR codes with jsQR.
+            if (window.AsviQr) {
+                jsCam = jsCam || AsviQr.camera({ video: video, onCode: handle, onStatus: function (t) { note.textContent = t; } });
+                if (await jsCam.start()) { video.classList.remove('d-none'); note.textContent = 'Point the camera at the QR code.'; }
+                return;
+            }
             note.textContent = 'The camera scanner is not available in this browser. Use a handheld scanner or type the code.';
             return;
         }

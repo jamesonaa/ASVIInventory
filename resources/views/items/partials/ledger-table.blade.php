@@ -33,6 +33,7 @@
                 <th class="asvi-num">On Hand</th>
                 <th class="asvi-num">Reorder Level</th>
                 <th>Status</th>
+                <th class="text-center">QR</th>
             </tr>
         </thead>
         <tbody>
@@ -62,6 +63,7 @@
                             <span class="badge text-bg-secondary ms-1">Inactive</span>
                         @endunless
                     </td>
+                    <td class="text-center">@include('items.partials.qr-button', ['item' => $item])</td>
                 </tr>
             @endforeach
         </tbody>

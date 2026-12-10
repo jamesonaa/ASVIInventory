@@ -11,6 +11,7 @@ use App\Http\Controllers\MaterialRequestController;
 use App\Http\Controllers\PhysicalCountController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PurchaseOrderController;
+use App\Http\Controllers\QrCodeController;
 use App\Http\Controllers\ReceiveStockController;
 use App\Http\Controllers\ReturnAdjustmentController;
 use App\Http\Controllers\SupplierController;
@@ -148,6 +149,16 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::get('/admin/import/template/{type}', [AdminSettingsController::class, 'downloadImportTemplate'])->name('admin.import.template');
         Route::post('/admin/import/preview', [AdminSettingsController::class, 'previewImport'])->name('admin.import.preview');
         Route::post('/admin/import/commit', [AdminSettingsController::class, 'commitImport'])->name('admin.import.commit');
+    });
+
+    // Item QR codes: view / download / print labels, and the scanner with its lookup
+    Route::middleware('role:admin,staff,crew_lead,warehouse')->group(function (): void {
+        Route::get('/items/qr/labels', [QrCodeController::class, 'labels'])->name('items.qr.labels');
+        Route::get('/items/{item}/qr.svg', [QrCodeController::class, 'image'])->name('items.qr.image');
+        Route::get('/items/{item}/qr/download', [QrCodeController::class, 'download'])->name('items.qr.download');
+        Route::get('/items/{item}/qr/label', [QrCodeController::class, 'label'])->name('items.qr.label');
+        Route::get('/qr/scan', [QrCodeController::class, 'scanner'])->name('qr.scan');
+        Route::get('/qr/lookup', [QrCodeController::class, 'lookup'])->middleware('throttle:120,1')->name('qr.lookup');
     });
 
     Route::get('/items/{item}', [ItemController::class, 'show'])

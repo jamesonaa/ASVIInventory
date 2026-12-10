@@ -89,6 +89,7 @@ class WarehouseController extends Controller
     {
         $data = $request->validate([
             'form_key' => ['required', 'string', 'max:64'],
+            'supplier_dr_no' => ['required', 'string', 'max:60'],
             'received' => ['array'],
             'received.*' => ['nullable', 'integer'],
             'qty' => ['array'],
@@ -110,7 +111,7 @@ class WarehouseController extends Controller
         $user = $request->user();
 
         try {
-            $result = $receiver->receive($purchaseOrder, $user, $quantities, $data['comment'] ?? null, (bool) ($data['scan_confirmed'] ?? false), $data['form_key']);
+            $result = $receiver->receive($purchaseOrder, $user, $quantities, $data['comment'] ?? null, (bool) ($data['scan_confirmed'] ?? false), $data['form_key'], $data['supplier_dr_no']);
         } catch (RuntimeException $e) {
             return back()->withInput()->with('error', 'Nothing was saved: the Google Sheet could not be updated. '.$e->getMessage());
         }

@@ -22,19 +22,37 @@ class PurchaseOrder extends Model
 
     protected $fillable = [
         'po_number',
+        'job_order_no',
+        'pr_no',
         'supplier_id',
+        'supplier_contact_person',
+        'supplier_contact_mobile',
+        'supplier_address',
+        'quotation_no',
+        'quotation_date',
+        'deliver_to',
         'order_date',
         'expected_date',
+        'payment_terms',
+        'cheque_no',
+        'cheque_date',
+        'site_contact',
+        'approved_by_name',
         'status',
         'notes',
         'created_by',
     ];
+
+    /** Common payment terms offered on the PO form (free text is still allowed). */
+    public const PAYMENT_TERMS = ['COD (cash on delivery)', 'Cash in advance', '50% down, 50% on delivery', 'Post-dated cheque', '15 days', '30 days', '60 days'];
 
     protected function casts(): array
     {
         return [
             'order_date' => 'date',
             'expected_date' => 'date',
+            'quotation_date' => 'date',
+            'cheque_date' => 'date',
         ];
     }
 
@@ -56,6 +74,25 @@ class PurchaseOrder extends Model
     public function receipts(): HasMany
     {
         return $this->hasMany(PurchaseOrderReceipt::class);
+    }
+
+    /** Total PO amount (PHP): sum of qty ordered x unit price. Null when no prices were entered (older POs). */
+    public function totalAmount(): ?float
+    {
+        $lines = $this->relationLoaded('items') ? $this->items : $this->items()->get();
+        if ($lines->every(fn (PurchaseOrderItem $l) => $l->unit_price === null)) {
+            return null;
+        }
+
+        return round($lines->sum(fn (PurchaseOrderItem $l) => (float) ($l->amount() ?? 0)), 2);
+    }
+
+    /** 1 -> "1st", 2 -> "2nd", 11 -> "11th" (for the 1st / 2nd / 3rd delivery columns). */
+    public static function ordinal(int $n): string
+    {
+        $suffix = in_array($n % 100, [11, 12, 13], true) ? 'th' : (['th', 'st', 'nd', 'rd'][$n % 10] ?? 'th');
+
+        return $n.$suffix;
     }
 
     public function scopeIncoming(Builder $query): Builder

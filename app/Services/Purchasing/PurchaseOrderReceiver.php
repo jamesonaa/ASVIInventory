@@ -22,20 +22,31 @@ class PurchaseOrderReceiver
 
     /**
      * @param  array<int|string, float|int|string>  $quantities  purchase_order_item_id => qty received now
+     * @param  string  $supplierDrNo  the supplier's delivery receipt (DR) number for this delivery
      * @return array{receipt: PurchaseOrderReceipt, duplicate: bool}
      */
-    public function receive(PurchaseOrder $po, User $user, array $quantities, ?string $comment, bool $scanConfirmed, string $idempotencyKey): array
+    public function receive(PurchaseOrder $po, User $user, array $quantities, ?string $comment, bool $scanConfirmed, string $idempotencyKey, string $supplierDrNo = ''): array
     {
         $existing = PurchaseOrderReceipt::query()->where('idempotency_key', $idempotencyKey)->first();
         if ($existing !== null) {
             return ['receipt' => $existing, 'duplicate' => true];
         }
 
-        return DB::transaction(function () use ($po, $user, $quantities, $comment, $scanConfirmed, $idempotencyKey): array {
+        $supplierDrNo = strtoupper(trim($supplierDrNo));
+        if ($supplierDrNo === '') {
+            throw ValidationException::withMessages(['supplier_dr_no' => "Enter the supplier's DR No. from the delivery receipt."]);
+        }
+
+        return DB::transaction(function () use ($po, $user, $quantities, $comment, $scanConfirmed, $idempotencyKey, $supplierDrNo): array {
             /** @var PurchaseOrder $po */
             $po = PurchaseOrder::query()->whereKey($po->id)->lockForUpdate()->firstOrFail();
             if (! $po->isReceivable()) {
                 throw ValidationException::withMessages(['lines' => "PO {$po->po_number} is {$po->statusLabel()}; there is nothing left to receive."]);
+            }
+
+            // The same supplier DR can't be received twice on one PO.
+            if (PurchaseOrderReceipt::query()->where('purchase_order_id', $po->id)->where('supplier_dr_no', $supplierDrNo)->exists()) {
+                throw ValidationException::withMessages(['supplier_dr_no' => "DR {$supplierDrNo} was already received on PO {$po->po_number}."]);
             }
 
             $lines = $po->items()->with('item')->lockForUpdate()->get()->keyBy('id');
@@ -84,7 +95,7 @@ class PurchaseOrderReceiver
                 'item_label' => $p[0]->item->sku.' | '.$p[0]->item->name,
                 'quantity' => $p[1],
                 'supplier' => $po->supplier?->name,
-                'reference' => 'PO '.$po->po_number,
+                'reference' => 'DR '.$supplierDrNo.' / PO '.$po->po_number,
                 'received_by' => $user->name,
                 'remarks' => $remarks,
             ], $picked));
@@ -93,6 +104,7 @@ class PurchaseOrderReceiver
                 'purchase_order_id' => $po->id,
                 'received_by' => $user->id,
                 'received_date' => $today,
+                'supplier_dr_no' => $supplierDrNo,
                 'comment' => $comment,
                 'scan_confirmed' => $scanConfirmed,
                 'idempotency_key' => $idempotencyKey,

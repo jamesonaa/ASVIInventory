@@ -95,6 +95,24 @@ class WarehouseReceiveTest extends TestCase
         return $po->fresh('items.item');
     }
 
+    /** Every detail form ASVI-PO-01 requires. */
+    private function poDetails(array $overrides = []): array
+    {
+        return array_merge([
+            'job_order_no' => 'JO-2026-015',
+            'supplier_id' => Supplier::query()->value('id'),
+            'supplier_contact_person' => 'Ana Reyes',
+            'supplier_contact_mobile' => '0917 123 4567',
+            'supplier_address' => 'Lipa City, Batangas',
+            'order_date' => now()->toDateString(),
+            'deliver_to' => 'Marawoy site, Lipa City',
+            'expected_date' => now()->addDays(7)->toDateString(),
+            'payment_terms' => '30 days',
+            'site_contact' => 'Engr. Cruz 0918 000 0000',
+            'approved_by_name' => 'Bernard P. Jocson',
+        ], $overrides);
+    }
+
     public function test_warehouse_staff_only_see_their_dashboard_and_receiving(): void
     {
         $user = $this->warehouseUser();
@@ -140,7 +158,7 @@ class WarehouseReceiveTest extends TestCase
 
         // Cable typed but not ticked: ignored.
         $this->actingAs($user)->post(route('warehouse.receive.store', $po), [
-            'form_key' => 'key-1',
+            'form_key' => 'key-1', 'supplier_dr_no' => 'DR-key-1',
             'received' => [$panel->id],
             'qty' => [$panel->id => 4, $cable->id => 50],
             'comment' => '=2 boxes dented',
@@ -151,7 +169,8 @@ class WarehouseReceiveTest extends TestCase
         $row = $this->written[0];
         $this->assertSame('ASVI-PNL-0001 | '.$panel->item->name, $row['item_label']);
         $this->assertSame(4.0, $row['quantity']);
-        $this->assertSame('PO PO-1001', $row['reference']);
+        $this->assertSame('DR DR-KEY-1 / PO PO-1001', $row['reference']);
+        $this->assertSame('DR-KEY-1', PurchaseOrderReceipt::query()->value('supplier_dr_no'));
         $this->assertSame('Juan Warehouse', $row['received_by']);
         $this->assertSame(Supplier::query()->value('name'), $row['supplier']);
         $this->assertSame(now()->toDateString(), $row['date']);
@@ -165,14 +184,14 @@ class WarehouseReceiveTest extends TestCase
 
         // Same form sent twice: nothing new.
         $this->actingAs($user)->post(route('warehouse.receive.store', $po), [
-            'form_key' => 'key-1', 'received' => [$panel->id], 'qty' => [$panel->id => 4],
+            'form_key' => 'key-1', 'supplier_dr_no' => 'DR-key-1', 'received' => [$panel->id], 'qty' => [$panel->id => 4],
         ])->assertRedirect(route('warehouse.dashboard'));
         $this->assertCount(1, $this->written);
         $this->assertSame(1, PurchaseOrderReceipt::query()->count());
 
         // Receive the rest: PO becomes Received and leaves the list.
         $this->actingAs($user)->post(route('warehouse.receive.store', $po), [
-            'form_key' => 'key-2', 'received' => [$panel->id, $cable->id], 'qty' => [$panel->id => 6, $cable->id => 50],
+            'form_key' => 'key-2', 'supplier_dr_no' => 'DR-key-2', 'received' => [$panel->id, $cable->id], 'qty' => [$panel->id => 6, $cable->id => 50],
         ])->assertSessionHas('success');
         $this->assertSame(PurchaseOrder::STATUS_RECEIVED, $po->fresh()->status);
         $this->actingAs($user)->get(route('warehouse.receive.index'))->assertDontSee('PO # PO-1001');
@@ -186,19 +205,19 @@ class WarehouseReceiveTest extends TestCase
         $panel = $po->items[0];
 
         $this->actingAs($user)->post(route('warehouse.receive.store', $po), [
-            'form_key' => 'k1', 'received' => [$panel->id], 'qty' => [$panel->id => 11],
+            'form_key' => 'k1', 'supplier_dr_no' => 'DR-k1', 'received' => [$panel->id], 'qty' => [$panel->id => 11],
         ])->assertSessionHasErrors('lines');
         $this->actingAs($user)->post(route('warehouse.receive.store', $po), [
-            'form_key' => 'k2', 'received' => [], 'qty' => [$panel->id => 3],
+            'form_key' => 'k2', 'supplier_dr_no' => 'DR-k2', 'received' => [], 'qty' => [$panel->id => 3],
         ])->assertSessionHasErrors('lines');
         $this->actingAs($user)->post(route('warehouse.receive.store', $po), [
-            'form_key' => 'k3', 'received' => [$panel->id], 'qty' => [$panel->id => 1.5],
+            'form_key' => 'k3', 'supplier_dr_no' => 'DR-k3', 'received' => [$panel->id], 'qty' => [$panel->id => 1.5],
         ])->assertSessionHasErrors('lines');
         $this->assertSame([], $this->written);
 
         $po->update(['status' => PurchaseOrder::STATUS_CANCELLED]);
         $this->actingAs($user)->post(route('warehouse.receive.store', $po), [
-            'form_key' => 'k4', 'received' => [$panel->id], 'qty' => [$panel->id => 1],
+            'form_key' => 'k4', 'supplier_dr_no' => 'DR-k4', 'received' => [$panel->id], 'qty' => [$panel->id => 1],
         ])->assertSessionHasErrors('lines');
         $this->assertSame([], $this->written);
         $this->assertSame(0, PurchaseOrderReceipt::query()->count());
@@ -212,7 +231,7 @@ class WarehouseReceiveTest extends TestCase
         $this->sheetFails = true;
 
         $this->actingAs($user)->post(route('warehouse.receive.store', $po), [
-            'form_key' => 'k1', 'received' => [$panel->id], 'qty' => [$panel->id => 2],
+            'form_key' => 'k1', 'supplier_dr_no' => 'DR-k1', 'received' => [$panel->id], 'qty' => [$panel->id => 2],
         ])->assertSessionHas('error');
 
         $this->assertSame(0, PurchaseOrderReceipt::query()->count());
@@ -227,10 +246,10 @@ class WarehouseReceiveTest extends TestCase
 
         $this->actingAs($user)->get(route('warehouse.receive.index'))->assertOk()->assertSee('New PO');
         $this->actingAs($user)->get(route('purchase-orders.create'))->assertOk();
-        $this->actingAs($user)->post(route('purchase-orders.store'), [
-            'po_number' => 'PO-STAFF-1', 'supplier_id' => $supplier->id, 'order_date' => now()->toDateString(),
-            'lines' => [['item' => 'ASVI-PNL-0001', 'qty' => 5]],
-        ])->assertRedirect();
+        $this->actingAs($user)->post(route('purchase-orders.store'), $this->poDetails([
+            'po_number' => 'PO-STAFF-1', 'supplier_id' => $supplier->id,
+            'lines' => [['item' => 'ASVI-PNL-0001', 'qty' => 5, 'price' => 6500]],
+        ]))->assertRedirect();
 
         $po = PurchaseOrder::query()->where('po_number', 'PO-STAFF-1')->firstOrFail();
         $this->assertSame($user->id, $po->created_by);
@@ -248,17 +267,17 @@ class WarehouseReceiveTest extends TestCase
 
         $this->actingAs($admin)->get(route('purchase-orders.create'))->assertOk()->assertSee('ASVI-PNL-0001 | ', false);
 
-        $base = ['po_number' => 'po-2026-001', 'supplier_id' => $supplier->id, 'order_date' => now()->toDateString()];
+        $base = $this->poDetails(['po_number' => 'po-2026-001', 'supplier_id' => $supplier->id]);
 
-        $this->actingAs($admin)->post(route('purchase-orders.store'), $base + ['lines' => [['item' => 'NOPE | x', 'qty' => 2]]])
+        $this->actingAs($admin)->post(route('purchase-orders.store'), $base + ['lines' => [['item' => 'NOPE | x', 'qty' => 2, 'price' => 100]]])
             ->assertSessionHasErrors('lines.0.item');
-        $this->actingAs($admin)->post(route('purchase-orders.store'), array_merge($base, ['order_date' => now()->addDay()->toDateString()]) + ['lines' => [['item' => 'ASVI-PNL-0001 | x', 'qty' => 2]]])
+        $this->actingAs($admin)->post(route('purchase-orders.store'), array_merge($base, ['order_date' => now()->addDay()->toDateString()]) + ['lines' => [['item' => 'ASVI-PNL-0001 | x', 'qty' => 2, 'price' => 100]]])
             ->assertSessionHasErrors('order_date');
-        $this->actingAs($admin)->post(route('purchase-orders.store'), $base + ['lines' => [['item' => 'ASVI-PNL-0001 | x', 'qty' => 1.5]]])
+        $this->actingAs($admin)->post(route('purchase-orders.store'), $base + ['lines' => [['item' => 'ASVI-PNL-0001 | x', 'qty' => 1.5, 'price' => 100]]])
             ->assertSessionHasErrors('lines.0.qty');
 
         $this->actingAs($admin)->post(route('purchase-orders.store'), $base + ['lines' => [
-            ['item' => 'ASVI-PNL-0001 | '.$panel->name, 'qty' => 20],
+            ['item' => 'ASVI-PNL-0001 | '.$panel->name, 'qty' => 20, 'price' => 100],
             ['item' => '', 'qty' => ''],
         ]])->assertRedirect();
 
@@ -266,13 +285,61 @@ class WarehouseReceiveTest extends TestCase
         $this->assertSame(PurchaseOrder::STATUS_OPEN, $po->status);
         $this->assertSame(1, $po->items()->count());
 
-        $this->actingAs($admin)->post(route('purchase-orders.store'), $base + ['lines' => [['item' => 'ASVI-PNL-0001', 'qty' => 1]]])
+        $this->actingAs($admin)->post(route('purchase-orders.store'), $base + ['lines' => [['item' => 'ASVI-PNL-0001', 'qty' => 1, 'price' => 100]]])
             ->assertSessionHasErrors('po_number');
 
         $this->actingAs($admin)->get(route('purchase-orders.index'))->assertOk()->assertSee('PO-2026-001');
         $this->actingAs($admin)->get(route('purchase-orders.show', $po))->assertOk()->assertSee('Still incoming');
         $this->actingAs($admin)->post(route('purchase-orders.cancel', $po))->assertSessionHas('success');
         $this->assertSame(PurchaseOrder::STATUS_CANCELLED, $po->fresh()->status);
+    }
+
+    public function test_po_form_requires_the_asvi_po_01_details_and_prints_them(): void
+    {
+        $admin = $this->admin();
+        $line = ['item' => 'ASVI-PNL-0001', 'qty' => 4, 'price' => 6500.5];
+
+        // Nothing but a PO number: every required box is flagged.
+        $this->actingAs($admin)->post(route('purchase-orders.store'), ['po_number' => 'PO-X', 'lines' => [$line]])
+            ->assertSessionHasErrors(['job_order_no', 'supplier_id', 'supplier_contact_person', 'supplier_contact_mobile', 'supplier_address',
+                'order_date', 'deliver_to', 'expected_date', 'payment_terms', 'site_contact', 'approved_by_name']);
+        // Unit price, delivery date order, cheque date and mobile format.
+        $this->actingAs($admin)->post(route('purchase-orders.store'), $this->poDetails(['po_number' => 'PO-X', 'lines' => [['item' => 'ASVI-PNL-0001', 'qty' => 4]]]))
+            ->assertSessionHasErrors('lines.0.price');
+        $this->actingAs($admin)->post(route('purchase-orders.store'), $this->poDetails(['po_number' => 'PO-X', 'expected_date' => now()->subDay()->toDateString(), 'lines' => [$line]]))
+            ->assertSessionHasErrors('expected_date');
+        $this->actingAs($admin)->post(route('purchase-orders.store'), $this->poDetails(['po_number' => 'PO-X', 'cheque_no' => '000123', 'lines' => [$line]]))
+            ->assertSessionHasErrors('cheque_date');
+        $this->actingAs($admin)->post(route('purchase-orders.store'), $this->poDetails(['po_number' => 'PO-X', 'supplier_contact_mobile' => 'call me', 'lines' => [$line]]))
+            ->assertSessionHasErrors('supplier_contact_mobile');
+        $this->assertSame(0, PurchaseOrder::query()->count());
+
+        $this->actingAs($admin)->post(route('purchase-orders.store'), $this->poDetails([
+            'po_number' => 'PO-X', 'pr_no' => 'PR-88', 'quotation_no' => 'Q-55', 'cheque_no' => '000123', 'cheque_date' => now()->toDateString(),
+            'lines' => [$line, ['item' => 'ASVI-CBL-0001', 'qty' => 100, 'price' => 45]],
+        ]))->assertRedirect();
+        $po = PurchaseOrder::query()->where('po_number', 'PO-X')->firstOrFail();
+        $this->assertSame('JO-2026-015', $po->job_order_no);
+        $this->assertSame('Marawoy site, Lipa City', $po->deliver_to);
+        $this->assertSame(26002.0 + 4500.0, $po->totalAmount());
+
+        $this->actingAs($admin)->get(route('purchase-orders.show', $po))->assertOk()
+            ->assertSee('Tracking details')->assertSee('JO-2026-015')->assertSee('30 days')->assertSee('30,502.00');
+
+        // Receive with a DR No.; the same DR can't be used twice on this PO.
+        $panel = $po->items()->whereHas('item', fn ($q) => $q->where('sku', 'ASVI-PNL-0001'))->firstOrFail();
+        $user = $this->warehouseUser();
+        $this->actingAs($user)->post(route('warehouse.receive.store', $po), ['form_key' => 'r0', 'received' => [$panel->id], 'qty' => [$panel->id => 1]])
+            ->assertSessionHasErrors('supplier_dr_no');
+        $this->actingAs($user)->post(route('warehouse.receive.store', $po), ['form_key' => 'r1', 'supplier_dr_no' => 'dr-501', 'received' => [$panel->id], 'qty' => [$panel->id => 3], 'comment' => 'Good condition'])
+            ->assertSessionHas('success');
+        $this->actingAs($user)->post(route('warehouse.receive.store', $po), ['form_key' => 'r2', 'supplier_dr_no' => 'DR-501', 'received' => [$panel->id], 'qty' => [$panel->id => 1]])
+            ->assertSessionHasErrors('supplier_dr_no');
+
+        $this->actingAs($admin)->get(route('purchase-orders.print', $po))->assertOk()
+            ->assertSee('PURCHASE ORDER')->assertSee('ASVI-PO-01')->assertSee('JO-2026-015')->assertSee('PR-88')
+            ->assertSee('Marawoy site, Lipa City')->assertSee('6,500.50')->assertSee('30,502.00')
+            ->assertSee('DR-501')->assertSee('Good condition')->assertSee('Bernard P. Jocson')->assertSee('Juan Warehouse');
     }
 
     public function test_google_writer_puts_rows_after_the_last_used_row_and_keeps_formula_columns(): void

@@ -12,6 +12,7 @@ class PurchaseOrderReceipt extends Model
         'purchase_order_id',
         'received_by',
         'received_date',
+        'supplier_dr_no',
         'comment',
         'scan_confirmed',
         'idempotency_key',

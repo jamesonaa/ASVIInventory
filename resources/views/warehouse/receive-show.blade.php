@@ -23,8 +23,14 @@
                     <div class="wh-po-no" style="font-size: 1.25rem;">PO # {{ $po->po_number }}</div>
                     <div class="small text-muted">
                         {{ $po->supplier->name ?? 'No supplier' }} &middot; ordered {{ $po->order_date->format('M j, Y') }}
-                        @if($po->expected_date) &middot; expected {{ $po->expected_date->format('M j, Y') }} @endif
+                        @if($po->expected_date) &middot; delivery due {{ $po->expected_date->format('M j, Y') }} @endif
                     </div>
+                    @if($po->job_order_no || $po->deliver_to)
+                        <div class="small text-muted">
+                            @if($po->job_order_no) Job Order {{ $po->job_order_no }} @endif
+                            @if($po->deliver_to) &middot; deliver to {{ $po->deliver_to }} @endif
+                        </div>
+                    @endif
                     <div id="scanBadge" class="small fw-semibold text-success mt-1 {{ old('scan_confirmed') ? '' : 'd-none' }}">
                         <i class="bi bi-patch-check-fill me-1"></i>PO confirmed by scan
                     </div>
@@ -33,6 +39,13 @@
                         title="Scan the PO or an item's QR code" aria-label="Scan QR code">
                     <i class="bi bi-qr-code-scan"></i>
                 </button>
+            </div>
+
+            <div class="px-3 py-3 border-bottom">
+                <label for="supplier_dr_no" class="form-label small fw-semibold mb-1">Supplier DR No. <span class="text-danger">*</span></label>
+                <input type="text" name="supplier_dr_no" id="supplier_dr_no" value="{{ old('supplier_dr_no') }}" maxlength="60" required
+                       class="form-control @error('supplier_dr_no') is-invalid @enderror" placeholder="e.g. DR-12345" autocomplete="off">
+                @error('supplier_dr_no')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
 
             <div class="px-3 py-2 border-bottom small text-muted d-flex justify-content-between">
@@ -77,7 +90,7 @@
         </div>
 
         <div class="collapse {{ old('comment') ? 'show' : '' }} mb-3" id="commentBox">
-            <label for="comment" class="form-label small fw-semibold">Comment</label>
+            <label for="comment" class="form-label small fw-semibold">Condition / remarks</label>
             <textarea name="comment" id="comment" rows="3" maxlength="500" class="form-control"
                       placeholder="e.g. 2 boxes damaged, short by 1, delivered by driver Juan">{{ old('comment') }}</textarea>
         </div>

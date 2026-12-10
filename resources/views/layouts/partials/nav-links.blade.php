@@ -3,7 +3,7 @@
 <a href="{{ route('portal.index') }}"
    class="asvi-nav-link {{ request()->routeIs('portal.index') ? 'active' : '' }}">
     <i class="bi bi-grid-1x2"></i>
-    <span>Staff Portal</span>
+    <span>Home</span>
 </a>
 
 <a href="{{ route('dashboard') }}"

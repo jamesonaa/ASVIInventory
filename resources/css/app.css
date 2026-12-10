@@ -624,6 +624,8 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
     position: absolute;
     inset: 0;
     visibility: hidden;
+    /* Both hands are up in this pose, so he stands behind the card edge like the oops pose */
+    clip-path: inset(0 0 calc(100% - var(--login-peek)) 0);
 }
 
 .login-mascot:hover .login-pollo-img--idle,
@@ -770,15 +772,12 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
     width: calc(var(--login-pollo-w) * 0.213);
 }
 
-/* While waving: left hand is up, right hand rests a little lower */
+/* While waving both hands are up, so no glove shadows on the card */
 .login-mascot:hover ~ .login-card::before,
-.login-mascot:focus-within ~ .login-card::before {
-    opacity: 0;
-}
-
+.login-mascot:focus-within ~ .login-card::before,
 .login-mascot:hover ~ .login-card::after,
 .login-mascot:focus-within ~ .login-card::after {
-    top: calc(var(--login-pollo-w) * 1.06 - var(--login-peek) - 5px);
+    opacity: 0;
 }
 
 .is-oops .login-card::before,
@@ -930,16 +929,13 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
     100% { visibility: visible; opacity: 0; transform: none; }
 }
 
-@keyframes login-intro-glove-left  { from, to { opacity: 0; } }
-@keyframes login-intro-glove-right {
-    from, to { top: calc(var(--login-pollo-w) * 1.06 - var(--login-peek) - 5px); }
-}
+@keyframes login-intro-glove-hide { from, to { opacity: 0; } }
 
 .login-stage:not(.is-oops):not(.is-touched) .login-pollo-img--idle  { animation: login-intro-hidden 3.2s 0.6s; }
 .login-stage:not(.is-oops):not(.is-touched) .login-pollo-img--wave  { animation: login-intro-shown 3.2s 0.6s; }
 .login-stage:not(.is-oops):not(.is-touched) .login-bubble           { animation: login-intro-bubble 3.2s 0.6s; }
-.login-stage:not(.is-oops):not(.is-touched) .login-card::before     { animation: login-intro-glove-left 3.2s 0.6s; }
-.login-stage:not(.is-oops):not(.is-touched) .login-card::after      { animation: login-intro-glove-right 3.2s 0.6s; }
+.login-stage:not(.is-oops):not(.is-touched) .login-card::before     { animation: login-intro-glove-hide 3.2s 0.6s; }
+.login-stage:not(.is-oops):not(.is-touched) .login-card::after      { animation: login-intro-glove-hide 3.2s 0.6s; }
 
 /* --- Small screens ------------------------------------------------------ */
 @media (max-width: 420px) {
@@ -979,5 +975,428 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
     .login-mascot:focus-within .login-bubble {
         transform: none;
         transition: none;
+    }
+}
+
+/* ==========================================================================
+   Home page: welcome hero with Pollo + module cards
+   (scoped to .home-*; nothing here affects other pages)
+   ========================================================================== */
+.home-hero {
+    --home-pollo-w: 230px;
+
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 150px;
+    margin-top: 52px;   /* room for Pollo's helmet popping above the card */
+    padding: 28px 32px 28px calc(var(--home-pollo-w) + 48px);
+    background: var(--asvi-surface);
+    border: 1px solid var(--asvi-border);
+    border-radius: 12px;
+}
+
+/* Pollo stands on the card's bottom edge and pops out of the top */
+.home-pollo-wrap {
+    position: absolute;
+    left: 28px;
+    bottom: 0;
+    width: var(--home-pollo-w);
+    z-index: 2;
+}
+
+.home-pollo {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transform-origin: 35% 100%;   /* grow from his feet, so he stays standing on the card */
+    transition: transform 0.2s ease;
+}
+
+/* Pollo gets a little bigger while he talks, so it's clear the bubble is his */
+.home-pollo-wrap:hover .home-pollo,
+.home-pollo-wrap:focus-within .home-pollo {
+    transform: scale(1.1);
+}
+
+.home-pollo img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.home-pollo:focus { outline: none; }
+
+.home-pollo:focus-visible {
+    outline: 3px solid var(--asvi-gold);
+    outline-offset: 2px;
+}
+
+/* Speech bubble, beside Pollo's helmet */
+.home-bubble {
+    position: absolute;
+    top: -8px;
+    left: 80%;
+    width: max-content;
+    max-width: 230px;
+    padding: 10px 14px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #FFFFFF;
+    background: var(--asvi-navy);
+    border-radius: 10px;
+    box-shadow: 0 2px 0 rgba(11, 45, 80, 0.15);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px) scale(0.94);
+    transform-origin: left center;
+    transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0.18s;
+}
+
+.home-bubble::before {
+    content: "";
+    position: absolute;
+    top: 18px;
+    left: -9px;
+    border-style: solid;
+    border-width: 7px 10px 7px 0;
+    border-color: transparent var(--asvi-navy) transparent transparent;
+}
+
+.home-bubble-title {
+    display: block;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--asvi-gold);
+}
+
+.home-pollo-wrap:hover .home-bubble,
+.home-pollo-wrap:focus-within .home-bubble {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s;
+}
+
+/* Says hi once when the page opens */
+@keyframes home-intro-bubble {
+    0%   { visibility: visible; opacity: 0; transform: translateY(6px) scale(0.94); }
+    6%   { visibility: visible; opacity: 1; transform: none; }
+    92%  { visibility: visible; opacity: 1; transform: none; }
+    100% { visibility: visible; opacity: 0; transform: none; }
+}
+
+@keyframes home-intro-pollo {
+    0%       { transform: none; }
+    6%, 92%  { transform: scale(1.1); }
+    100%     { transform: none; }
+}
+
+.home-bubble {
+    animation: home-intro-bubble 3.2s 0.6s;
+}
+
+.home-pollo {
+    animation: home-intro-pollo 3.2s 0.6s;
+}
+
+/* Hero text */
+.home-hero-text {
+    min-width: 0;
+}
+
+.home-hero-kicker {
+    margin: 0;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--asvi-navy);
+}
+
+.home-hero-title {
+    margin: 0 0 6px;
+    font-size: 2.1rem;
+    font-weight: 800;
+    line-height: 1.15;
+    color: var(--asvi-navy);
+}
+
+.home-hero-sub {
+    display: inline-block;
+    margin: 0;
+    padding-bottom: 8px;
+    font-style: italic;
+    color: var(--asvi-text-muted);
+    background: linear-gradient(var(--asvi-gold), var(--asvi-gold)) left bottom / 72px 3px no-repeat;
+}
+
+.home-name {
+    font-weight: 800;
+    color: var(--asvi-gold);
+}
+
+/* Section heading */
+.home-section-title {
+    margin: 0 0 14px;
+    padding-left: 10px;
+    border-left: 4px solid var(--asvi-navy);
+    font-size: 1.05rem;
+    font-weight: 800;
+    line-height: 1.2;
+    color: var(--asvi-navy);
+}
+
+/* Module cards */
+.home-module {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 100%;
+    padding: 16px 18px;
+    background: var(--asvi-surface);
+    border: 1px solid var(--asvi-border);
+    border-radius: 12px;
+    color: var(--asvi-text);
+    text-decoration: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.home-module:hover {
+    border-color: var(--asvi-navy);
+    box-shadow: 0 2px 0 rgba(11, 45, 80, 0.08);
+    color: var(--asvi-text);
+}
+
+.home-module:focus-visible {
+    outline: 3px solid var(--asvi-gold);
+    outline-offset: 2px;
+}
+
+.home-module-icon {
+    flex-shrink: 0;
+    width: 28px;
+    font-size: 1.35rem;
+    text-align: center;
+    color: var(--asvi-navy);
+}
+
+.home-module-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.home-module-title {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--asvi-navy);
+}
+
+.home-module-desc {
+    display: block;
+    margin-top: 2px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--asvi-text-muted);
+}
+
+.home-module-go {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    font-size: 12px;
+    color: var(--asvi-navy);
+    background: #EEF1F5;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.home-module:hover .home-module-go {
+    color: #FFFFFF;
+    background: var(--asvi-navy);
+}
+
+.home-module.is-restricted {
+    background: var(--asvi-surface-muted);
+    border-style: dashed;
+    opacity: 0.78;
+}
+
+.home-module.is-restricted:hover {
+    border-color: var(--asvi-border);
+    box-shadow: none;
+}
+
+.home-module.is-restricted:hover .home-module-go {
+    color: var(--asvi-navy);
+    background: #EEF1F5;
+}
+
+/* Small screens: smaller Pollo, text beside him */
+@media (max-width: 575.98px) {
+    .home-hero {
+        --home-pollo-w: 118px;
+
+        min-height: 112px;
+        margin-top: 12px;   /* Pollo fits inside the card on phones, so no pop-out room needed */
+        padding: 18px 16px 18px calc(var(--home-pollo-w) + 22px);
+    }
+
+    .home-pollo-wrap { left: 10px; }
+
+    .home-bubble {
+        top: -14px;
+        left: 78%;
+        max-width: 190px;
+        font-size: 12px;
+    }
+
+    .home-hero-kicker { font-size: 1rem; }
+    .home-hero-title  { font-size: 1.35rem; }
+    .home-hero-sub    { font-size: 12.5px; }
+}
+
+/* Reduced motion: no intro, no pop */
+@media (prefers-reduced-motion: reduce) {
+    .home-pollo {
+        animation: none;
+        transition: none;
+    }
+
+    .home-bubble {
+        animation: none;
+        transform: none;
+        transition: none;
+    }
+
+    .home-pollo-wrap:hover .home-bubble,
+    .home-pollo-wrap:focus-within .home-bubble {
+        transform: none;
+        transition: none;
+    }
+
+    .home-module,
+    .home-module-go {
+        transition: none;
+    }
+}
+
+/* --- Home: today's date, module groups, phone bubble -------------------- */
+.home-today {
+    flex-shrink: 0;
+    margin-left: auto;
+    padding-left: 24px;
+    border-left: 1px solid var(--asvi-border-subtle);
+    text-align: right;
+}
+
+.home-today-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--asvi-text-muted);
+}
+
+.home-today-date {
+    display: block;
+    font-size: 13px;
+    color: var(--asvi-text-muted);
+}
+
+.home-today-day {
+    display: block;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--asvi-navy);
+}
+
+.home-group + .home-group {
+    margin-top: 24px;
+}
+
+/* Medium screens: date drops under the welcome text */
+@media (max-width: 991.98px) {
+    .home-hero {
+        flex-wrap: wrap;
+        align-content: center;
+    }
+
+    .home-today {
+        flex-basis: 100%;
+        margin: 10px 0 0;
+        padding-left: 0;
+        border-left: 0;
+        text-align: left;
+    }
+
+    .home-today-label { display: none; }
+
+    .home-today-day {
+        display: inline;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .home-today-day::after { content: ","; }
+}
+
+/* Phones: Pollo's bubble takes the place of the welcome text while he talks,
+   instead of covering half of it */
+@media (max-width: 575.98px) {
+    .home-pollo-wrap { position: static; }
+
+    .home-pollo {
+        position: absolute;
+        left: 10px;
+        bottom: 0;
+        width: var(--home-pollo-w);
+        z-index: 2;
+    }
+
+    .home-bubble {
+        top: 10px;
+        bottom: 10px;
+        left: calc(var(--home-pollo-w) + 20px);
+        right: 10px;
+        width: auto;
+        max-width: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        z-index: 3;
+    }
+
+    .home-bubble::before {
+        top: 50%;
+        margin-top: -7px;
+    }
+
+    .home-pollo-wrap:hover ~ .home-hero-text,
+    .home-pollo-wrap:focus-within ~ .home-hero-text,
+    .home-pollo-wrap:hover ~ .home-today,
+    .home-pollo-wrap:focus-within ~ .home-today {
+        visibility: hidden;
+    }
+
+    @keyframes home-intro-hide { from, to { visibility: hidden; } }
+
+    .home-hero-text,
+    .home-today {
+        animation: home-intro-hide 3.2s 0.6s;
+    }
+}
+
+@media (max-width: 575.98px) and (prefers-reduced-motion: reduce) {
+    .home-hero-text,
+    .home-today {
+        animation: none;
     }
 }

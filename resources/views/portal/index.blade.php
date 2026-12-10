@@ -1,57 +1,113 @@
 @extends('layouts.app')
 
-@section('title', 'Staff Portal')
-@section('page-title', 'Staff Portal')
+@section('title', 'Home')
+@section('page-title', 'Home')
 @section('page-subtitle', 'Apollo Solar Ventures Inc.')
 
+@php
+    // Presentation only. Philippine time for the greeting and date (the app clock itself runs on UTC).
+    $phNow = now('Asia/Manila');
+    $hour = (int) $phNow->format('G');
+    $greeting = match (true) {
+        $hour >= 5 && $hour < 12 => 'Magandang umaga',
+        $hour === 12 => 'Magandang tanghali',
+        $hour > 12 && $hour < 18 => 'Magandang hapon',
+        default => 'Magandang gabi',
+    };
+    $firstName = \Illuminate\Support\Str::of(auth()->user()->name)->trim()->before(' ');
+
+    // Dashboard is shown as one more module card.
+    $moduleCards = collect($modules)->keyBy('key')->put('dashboard', [
+        'key' => 'dashboard',
+        'title' => 'Dashboard',
+        'description' => 'Summary metrics, low-stock alerts, and recent stock movements.',
+        'icon' => 'bi-speedometer2',
+        'url' => route('dashboard'),
+        'allowed' => true,
+    ]);
+
+    // Visual grouping only; module data and permissions come from the controller unchanged.
+    $moduleGroups = [
+        'Stock in & out' => ['receive-stock', 'issue-release', 'return-adjustment'],
+        'Planning & counts' => ['item-catalog', 'material-request', 'physical-count'],
+        'Reports & admin' => ['dashboard', 'transaction-history', 'admin-settings'],
+    ];
+
+    // Any module not listed above (e.g. added later) still shows, in its own group.
+    $ungrouped = $moduleCards->keys()->diff(collect($moduleGroups)->flatten());
+    if ($ungrouped->isNotEmpty()) {
+        $moduleGroups['More'] = $ungrouped->all();
+    }
+@endphp
+
 @section('content')
-    {{-- Compact Portal Header --}}
-    <section class="asvi-welcome-banner p-3 p-md-4 mb-4">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div class="d-flex align-items-center gap-3">
-                <img src="{{ asset('images/asvi-logo.png') }}"
-                     alt="Apollo Solar Ventures Inc."
-                     width="48"
-                     height="48"
-                     class="flex-shrink-0">
-                <div>
-                    <div class="small text-muted">
-                        Apollo Solar Ventures Inc. &middot; Signed in as <strong>{{ auth()->user()->name }}</strong> ({{ auth()->user()->role->name ?? 'User' }})
-                    </div>
-                    <h2 class="h5 fw-bold mb-1">ASVI Inventory</h2>
-                    <p class="small text-muted mb-0">
-                        Main store stock, supplier receipts, site material requests, and dispatches.
-                    </p>
-                </div>
+    {{-- Welcome hero with Pollo, the ASVI mascot --}}
+    <section class="home-hero mb-4" aria-labelledby="home-hero-title">
+        <div class="home-pollo-wrap">
+            <button type="button"
+                    class="home-pollo"
+                    aria-label="Pollo, your inventory buddy"
+                    aria-describedby="homePolloBubble">
+                <img src="{{ asset('images/pollo-home.png') }}"
+                     alt=""
+                     width="440"
+                     height="369"
+                     decoding="async">
+            </button>
+
+            <div class="home-bubble" id="homePolloBubble" role="tooltip">
+                <strong class="home-bubble-title">{{ $greeting }}, {{ $firstName }}!</strong>
+                Ano ang agenda natin ngayon?
             </div>
+        </div>
 
-            <a href="{{ route('dashboard') }}" class="btn btn-asvi-primary">
-                Open Dashboard
-            </a>
+        <div class="home-hero-text">
+            <p class="home-hero-kicker">Welcome to</p>
+            <h2 id="home-hero-title" class="home-hero-title">ASVI Inventory!</h2>
+            <p class="home-hero-sub">Hi, I'm <span class="home-name">Pollo</span>! Let's manage our inventory together!</p>
+        </div>
+
+        <div class="home-today">
+            <span class="home-today-label">Today</span>
+            <time class="home-today-date" datetime="{{ $phNow->toDateString() }}">
+                <span class="home-today-day">{{ $phNow->format('l') }}</span>
+                {{ $phNow->format('F j, Y') }}
+            </time>
         </div>
     </section>
 
-    {{-- Plain Even Module Grid --}}
-    <section aria-labelledby="portal-modules-heading">
-        <h3 id="portal-modules-heading" class="small text-uppercase fw-semibold text-muted mb-2">Modules</h3>
+    {{-- Modules, grouped --}}
+    <h2 class="visually-hidden">Modules</h2>
 
-        <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3">
-            @foreach($modules as $module)
-                <div class="col">
-                    <a href="{{ $module['url'] }}"
-                       class="asvi-module-card {{ ! $module['allowed'] ? 'is-restricted' : '' }}">
-                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-                            <span class="fw-bold">{{ $module['title'] }}</span>
-                            @unless($module['allowed'])
-                                <span class="badge asvi-badge-restricted">
-                                    <i class="bi bi-lock-fill me-1"></i>Restricted
+    @foreach($moduleGroups as $groupTitle => $keys)
+        @php $groupCards = collect($keys)->map(fn ($key) => $moduleCards->get($key))->filter(); @endphp
+        @continue($groupCards->isEmpty())
+
+        <section class="home-group" aria-labelledby="home-group-{{ $loop->index }}">
+            <h3 id="home-group-{{ $loop->index }}" class="home-section-title">{{ $groupTitle }}</h3>
+
+            <div class="row row-cols-1 row-cols-md-3 g-3">
+                @foreach($groupCards as $module)
+                    <div class="col">
+                        <a href="{{ $module['url'] }}"
+                           class="home-module {{ ! $module['allowed'] ? 'is-restricted' : '' }}">
+                            <i class="bi {{ $module['icon'] }} home-module-icon" aria-hidden="true"></i>
+                            <span class="home-module-body">
+                                <span class="home-module-title">
+                                    {{ $module['title'] }}
+                                    @unless($module['allowed'])
+                                        <span class="badge asvi-badge-restricted ms-1">
+                                            <i class="bi bi-lock-fill me-1"></i>Restricted
+                                        </span>
+                                    @endunless
                                 </span>
-                            @endunless
-                        </div>
-                        <p class="small text-muted mb-0">{{ $module['description'] }}</p>
-                    </a>
-                </div>
-            @endforeach
-        </div>
-    </section>
+                                <span class="home-module-desc">{{ $module['description'] }}</span>
+                            </span>
+                            <span class="home-module-go" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
+                        </a>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    @endforeach
 @endsection

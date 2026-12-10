@@ -31,7 +31,7 @@
                 @endauth
 
                 <a href="{{ auth()->check() ? route('portal.index') : route('login') }}" class="btn btn-asvi-primary px-4">
-                    <i class="bi bi-arrow-left me-2"></i>{{ auth()->check() ? 'Back to Staff Portal' : 'Go to Sign In' }}
+                    <i class="bi bi-arrow-left me-2"></i>{{ auth()->check() ? 'Back to Home' : 'Go to Sign In' }}
                 </a>
             </div>
         </div>

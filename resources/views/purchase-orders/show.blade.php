@@ -18,6 +18,9 @@
         <div class="d-flex gap-2 align-items-center">
             @include('purchase-orders._status', ['po' => $po])
             @if($po->isReceivable())
+                <a href="{{ route('warehouse.receive.show', $po) }}" class="btn btn-sm btn-asvi-primary">Receive</a>
+            @endif
+            @if($po->isReceivable() && auth()->user()->isAdmin())
                 <form method="POST" action="{{ route('purchase-orders.cancel', $po) }}">
                     @csrf
                     <button type="submit" class="btn btn-sm btn-outline-danger">Cancel PO</button>

@@ -112,7 +112,7 @@ class WarehouseReceiveTest extends TestCase
         $this->get(route('items.index'))->assertOk();
 
         foreach (['receive-stock.index', 'issue-release.index', 'material-requests.index', 'physical-count.index',
-            'transaction-history.index', 'admin.index', 'purchase-orders.index', 'purchase-orders.create'] as $route) {
+            'transaction-history.index', 'admin.index'] as $route) {
             $this->get(route($route))->assertForbidden();
         }
     }
@@ -218,6 +218,26 @@ class WarehouseReceiveTest extends TestCase
         $this->assertSame(0, PurchaseOrderReceipt::query()->count());
         $this->assertSame('0.00', $panel->fresh()->quantity_received);
         $this->assertSame(PurchaseOrder::STATUS_OPEN, $po->fresh()->status);
+    }
+
+    public function test_warehouse_staff_can_add_a_purchase_order_but_not_cancel_it(): void
+    {
+        $user = $this->warehouseUser();
+        $supplier = Supplier::query()->firstOrFail();
+
+        $this->actingAs($user)->get(route('warehouse.receive.index'))->assertOk()->assertSee('New PO');
+        $this->actingAs($user)->get(route('purchase-orders.create'))->assertOk();
+        $this->actingAs($user)->post(route('purchase-orders.store'), [
+            'po_number' => 'PO-STAFF-1', 'supplier_id' => $supplier->id, 'order_date' => now()->toDateString(),
+            'lines' => [['item' => 'ASVI-PNL-0001', 'qty' => 5]],
+        ])->assertRedirect();
+
+        $po = PurchaseOrder::query()->where('po_number', 'PO-STAFF-1')->firstOrFail();
+        $this->assertSame($user->id, $po->created_by);
+        $this->actingAs($user)->get(route('purchase-orders.index'))->assertOk()->assertSee('PO-STAFF-1');
+        $this->actingAs($user)->get(route('purchase-orders.show', $po))->assertOk()->assertDontSee('Cancel PO');
+        $this->actingAs($user)->post(route('purchase-orders.cancel', $po))->assertForbidden();
+        $this->actingAs($user)->get(route('warehouse.receive.index'))->assertSee('PO # PO-STAFF-1');
     }
 
     public function test_admin_enters_a_purchase_order_with_checks(): void

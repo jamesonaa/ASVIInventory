@@ -13,6 +13,7 @@
             <h2 class="h1 mb-0">Purchase Order List</h2>
         </div>
         <form method="GET" action="{{ route('warehouse.receive.index') }}" class="d-flex gap-2">
+            <a href="{{ route('purchase-orders.create') }}" class="btn btn-sm btn-outline-secondary text-nowrap"><i class="bi bi-plus-lg me-1"></i>New PO</a>
             <input type="search" name="q" value="{{ $search }}" class="form-control form-control-sm" placeholder="Find PO #" aria-label="Find PO number">
             <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-search"></i></button>
         </form>
@@ -40,7 +41,7 @@
                 @if($search !== '')
                     No waiting PO matches "{{ $search }}".
                 @else
-                    No Purchase Orders are waiting. The office adds them under Purchase Orders.
+                    No Purchase Orders are waiting. Tap New PO to add one.
                 @endif
             </div>
         @endforelse

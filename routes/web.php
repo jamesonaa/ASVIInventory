@@ -43,6 +43,12 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::get('/warehouse/receive', [WarehouseController::class, 'receiveIndex'])->name('warehouse.receive.index');
         Route::get('/warehouse/receive/{purchaseOrder}', [WarehouseController::class, 'receiveShow'])->name('warehouse.receive.show');
         Route::post('/warehouse/receive/{purchaseOrder}', [WarehouseController::class, 'receiveStore'])->name('warehouse.receive.store');
+
+        // Purchase Orders: Admin and Warehouse Staff add them; only Admin cancels (below)
+        Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->name('purchase-orders.index');
+        Route::get('/purchase-orders/create', [PurchaseOrderController::class, 'create'])->name('purchase-orders.create');
+        Route::post('/purchase-orders', [PurchaseOrderController::class, 'store'])->name('purchase-orders.store');
+        Route::get('/purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'show'])->name('purchase-orders.show');
     });
 
     // Material Requests (Admin, Staff [read-only], Crew Lead [scoped])
@@ -118,11 +124,7 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::post('/physical-count/counts/{physicalCount}/reject', [PhysicalCountController::class, 'reject'])->name('physical-count.counts.reject');
         Route::post('/transaction-history/{stockTransaction}/reverse', [TransactionHistoryController::class, 'reverse'])->name('transaction-history.reverse');
 
-        // Purchase Orders (copied into the system so the warehouse can receive them)
-        Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->name('purchase-orders.index');
-        Route::get('/purchase-orders/create', [PurchaseOrderController::class, 'create'])->name('purchase-orders.create');
-        Route::post('/purchase-orders', [PurchaseOrderController::class, 'store'])->name('purchase-orders.store');
-        Route::get('/purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'show'])->name('purchase-orders.show');
+        // Cancelling a Purchase Order stays with Admin
         Route::post('/purchase-orders/{purchaseOrder}/cancel', [PurchaseOrderController::class, 'cancel'])->name('purchase-orders.cancel');
 
         Route::get('/admin', [AdminSettingsController::class, 'index'])->name('admin.index');

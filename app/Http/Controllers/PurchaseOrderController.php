@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
- * Admin: copy Purchase Orders into the system so the warehouse can receive against them.
+ * Admin and Warehouse Staff: copy Purchase Orders into the system so the warehouse can receive against them.
  */
 class PurchaseOrderController extends Controller
 {

@@ -13,6 +13,12 @@
     <span>Receive</span>
 </a>
 
+<a href="{{ route('purchase-orders.index') }}"
+   class="asvi-nav-link {{ request()->routeIs('purchase-orders.*') ? 'active' : '' }}">
+    <i class="bi bi-receipt"></i>
+    <span>Purchase Orders</span>
+</a>
+
 <a href="{{ route('items.index') }}"
    class="asvi-nav-link {{ request()->routeIs('items.*') ? 'active' : '' }}">
     <i class="bi bi-box-seam"></i>

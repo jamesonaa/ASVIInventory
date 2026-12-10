@@ -84,7 +84,7 @@ class PortalController extends Controller
             [
                 'key' => 'purchase-orders',
                 'title' => 'Purchase Orders',
-                'description' => 'Copy Purchase Orders into the system so the warehouse can receive them.',
+                'description' => 'Copy Purchase Orders into the system so the warehouse can receive them (Warehouse Staff can add them too).',
                 'icon' => 'bi-receipt',
                 'roles' => ['Admin'],
                 'phase' => 'Active',

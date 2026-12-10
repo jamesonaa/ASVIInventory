@@ -1400,3 +1400,62 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
         animation: none;
     }
 }
+
+/* ==========================================================================
+   Topbar: user button with initials
+   ========================================================================== */
+.asvi-user-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 10px 3px 3px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--asvi-text);
+    background: var(--asvi-surface);
+    border: 1px solid var(--asvi-border);
+    border-radius: 999px;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.asvi-user-btn:hover,
+.asvi-user-btn[aria-expanded="true"] {
+    border-color: var(--asvi-navy);
+    background: var(--asvi-surface-muted);
+}
+
+.asvi-user-btn:focus { outline: none; }
+
+.asvi-user-btn:focus-visible {
+    outline: 3px solid var(--asvi-gold);
+    outline-offset: 2px;
+}
+
+.asvi-user-btn::after {
+    margin-left: 0;
+    color: var(--asvi-text-muted);
+}
+
+.asvi-user-avatar {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: #FFFFFF;
+    background: var(--asvi-navy);
+}
+
+.asvi-user-name {
+    max-width: 160px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .asvi-user-btn { transition: none; }
+}

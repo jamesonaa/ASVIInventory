@@ -11,21 +11,31 @@
 
         <div class="text-truncate">
             <div class="small text-muted text-truncate" style="font-size: 11px; line-height: 1.1;">@yield('page-subtitle', 'Apollo Solar Ventures Inc.')</div>
-            <h1 class="mb-0 fw-bold text-truncate" style="font-size: 1rem;">@yield('page-title', 'Staff Portal')</h1>
+            <h1 class="mb-0 fw-bold text-truncate" style="font-size: 1rem;">@yield('page-title', 'Home')</h1>
         </div>
     </div>
 
     <div class="d-flex align-items-center gap-2 flex-shrink-0">
         @auth
+            @php
+                // Presentation only: up to two initials from the user's name, e.g. "Juan Dela Cruz" -> "JD".
+                $userInitials = collect(preg_split('/\s+/', trim(auth()->user()->name)))
+                    ->filter()
+                    ->take(2)
+                    ->map(fn ($word) => mb_strtoupper(mb_substr($word, 0, 1)))
+                    ->implode('');
+            @endphp
             <div class="dropdown">
-                <button class="btn btn-sm btn-outline-secondary dropdown-toggle d-flex align-items-center gap-2"
+                <button class="asvi-user-btn dropdown-toggle"
                         type="button"
                         data-bs-toggle="dropdown"
-                        aria-expanded="false">
-                    <span class="text-truncate" style="max-width: 160px;">
+                        aria-expanded="false"
+                        aria-label="Account menu for {{ auth()->user()->name }}">
+                    <span class="asvi-user-avatar" aria-hidden="true">{{ $userInitials ?: '?' }}</span>
+                    <span class="asvi-user-name text-truncate d-none d-sm-inline">
                         {{ auth()->user()->name }}
                     </span>
-                    <span class="badge asvi-role-badge d-none d-sm-inline-block">
+                    <span class="badge asvi-role-badge d-none d-md-inline-block">
                         {{ auth()->user()->role->name ?? 'User' }}
                     </span>
                 </button>

@@ -36,9 +36,13 @@ return [
     ],
 
     // Reads a photo or PDF of a Purchase Order and fills in the New PO form (Claude API).
+    // Provider: "gemini" (free tier key from aistudio.google.com) or "anthropic" (Claude, pay as you go).
+    // Left empty, Gemini is used when GEMINI_API_KEY is set, otherwise Claude.
     'po_scan' => [
+        'provider' => env('PO_SCAN_PROVIDER') ?: (env('GEMINI_API_KEY') ? 'gemini' : 'anthropic'),
         'api_key' => env('ANTHROPIC_API_KEY'),
-        'model' => env('PO_SCAN_MODEL', 'claude-opus-5-5'),
+        'gemini_api_key' => env('GEMINI_API_KEY'),
+        'model' => env('PO_SCAN_MODEL'),
         'timeout_seconds' => (int) env('PO_SCAN_TIMEOUT', 120),
     ],
 

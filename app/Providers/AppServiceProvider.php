@@ -11,6 +11,7 @@ use App\Policies\MaterialRequestPolicy;
 use App\Services\Ledger\GoogleSheetsLedgerSource;
 use App\Services\Ledger\LedgerSource;
 use App\Services\Purchasing\ClaudePoDocumentReader;
+use App\Services\Purchasing\GeminiPoDocumentReader;
 use App\Services\Purchasing\PoDocumentReader;
 use App\Services\Sheets\DeliveryWriter;
 use App\Services\Sheets\GoogleSheetsDeliveryWriter;
@@ -38,11 +39,17 @@ class AppServiceProvider extends ServiceProvider
             (int) config('google_sheets.timeout_seconds', 30),
         ));
 
-        $this->app->bind(PoDocumentReader::class, fn () => new ClaudePoDocumentReader(
-            config('services.po_scan.api_key'),
-            (string) config('services.po_scan.model', 'claude-opus-5-5'),
-            (int) config('services.po_scan.timeout_seconds', 120),
-        ));
+        $this->app->bind(PoDocumentReader::class, fn () => config('services.po_scan.provider') === 'gemini'
+            ? new GeminiPoDocumentReader(
+                config('services.po_scan.gemini_api_key'),
+                (string) (config('services.po_scan.model') ?: 'gemini-3.6-flash'),
+                (int) config('services.po_scan.timeout_seconds', 120),
+            )
+            : new ClaudePoDocumentReader(
+                config('services.po_scan.api_key'),
+                (string) (config('services.po_scan.model') ?: 'claude-opus-5-5'),
+                (int) config('services.po_scan.timeout_seconds', 120),
+            ));
     }
 
     /**

@@ -41,7 +41,7 @@
                     <input type="file" id="scanCamera" accept="image/*" capture="environment" class="d-none">
                     <input type="file" id="scanFile" accept="image/jpeg,image/png,image/webp,application/pdf" class="d-none">
                 @else
-                    <span class="small text-muted">Not set up yet: the admin needs to add the Anthropic API key to the app settings.</span>
+                    <span class="small text-muted">Not set up yet: the admin needs to add a reading key (GEMINI_API_KEY or ANTHROPIC_API_KEY) to the app settings.</span>
                 @endif
             </div>
             <div id="scanStatus" class="small mt-2 d-none" role="status" aria-live="polite"></div>

@@ -9,7 +9,7 @@ return [
      */
     'sheet_is_master' => (bool) env('INVENTORY_SHEET_IS_MASTER', true),
 
-    'sheet_locked_message' => 'This is managed in the Google Sheet (ASVI Inventory Ledger). Make the change there; the app updates within 5 minutes, or an admin can press Sync now.',
+    'sheet_locked_message' => 'This is managed in the Google Sheet (ASVI Inventory Ledger). Make the change there; the app updates at 1 AM and 1 PM, or right away when an admin presses Sync now.',
 
     'sheet_locked_routes' => [
         'items.store', 'items.update', 'items.toggle-active', 'items.restore', 'items.destroy',

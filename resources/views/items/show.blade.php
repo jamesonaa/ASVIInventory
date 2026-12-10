@@ -127,6 +127,26 @@
         </div>
     </div>
 
+    <div class="asvi-card p-3 p-md-4 mb-4">
+        <div class="d-flex flex-column flex-sm-row align-items-center gap-3">
+            <img src="{{ route('items.qr.image', $item) }}" alt="QR code for {{ $item->sku }}" width="150" height="150" class="border rounded p-1 bg-white flex-shrink-0">
+            <div class="flex-grow-1 text-center text-sm-start">
+                <h3 class="h6 fw-bold mb-1">QR Code</h3>
+                <div class="font-monospace fw-semibold">{{ $item->qr_code }}</div>
+                <div class="small text-muted mb-3">Permanent for this item. It stays the same when the item is edited, so printed labels keep working.</div>
+                <div class="d-flex flex-wrap gap-2 justify-content-center justify-content-sm-start">
+                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                            data-qr-image="{{ route('items.qr.image', $item) }}" data-qr-download="{{ route('items.qr.download', $item) }}"
+                            data-qr-label="{{ route('items.qr.label', $item) }}" data-qr-sku="{{ $item->sku }}"
+                            data-qr-name="{{ $item->name }}" data-qr-code="{{ $item->qr_code }}"><i class="bi bi-arrows-fullscreen me-1"></i>View</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                            onclick="asviDownloadQrPng(@js(route('items.qr.image', $item)), @js(\Illuminate\Support\Str::slug($item->sku ?: 'item').'-qr.png'))"><i class="bi bi-download me-1"></i>Download</button>
+                    <a href="{{ route('items.qr.label', ['item' => $item, 'print' => 1]) }}" target="_blank" rel="noopener" class="btn btn-sm btn-asvi-primary"><i class="bi bi-printer me-1"></i>Print label</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="asvi-card p-3 p-md-4">
         <h3 class="h6 fw-bold mb-3">Stock Transaction History</h3>
 
@@ -189,4 +209,5 @@
             @endif
         @endif
     </div>
+    @include('items.partials.qr-modal')
 @endsection

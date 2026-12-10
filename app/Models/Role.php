@@ -11,8 +11,12 @@ class Role extends Model
     use HasFactory;
 
     public const SLUG_ADMIN = 'admin';
+
     public const SLUG_CREW_LEAD = 'crew_lead';
+
     public const SLUG_STAFF = 'staff';
+
+    public const SLUG_WAREHOUSE = 'warehouse';
 
     protected $fillable = [
         'name',

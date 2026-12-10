@@ -268,6 +268,10 @@
             <button type="button" class="btn btn-sm btn-outline-secondary mt-1 add-line-btn">
                 <i class="bi bi-plus-lg me-1"></i>Add another item
             </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary mt-1 ms-1" id="drQrToggle" aria-expanded="false" aria-controls="drQrPanel">
+                <i class="bi bi-qr-code-scan me-1"></i>Scan QR
+            </button>
+            @include('qr._line-scanner')
         </div>
 
                             <div class="mt-3">

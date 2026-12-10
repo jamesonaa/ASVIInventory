@@ -8,15 +8,20 @@ use App\Models\Project;
 use App\Models\Role;
 use App\Models\SupplierReceipt;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         $user = $request->user();
+
+        // Warehouse staff have their own dashboard (Incoming / Count / Outgoing).
+        if ($user->hasRole(Role::SLUG_WAREHOUSE)) {
+            return redirect()->route('warehouse.dashboard');
+        }
 
         // 1. Summary Card Aggregates (soft-deleted items excluded automatically by SoftDeletes)
         $itemCounts = Item::query()
@@ -74,13 +79,13 @@ class DashboardController extends Controller
 
         $histRow = Item::query()
             ->where('is_active', true)
-            ->selectRaw("
+            ->selectRaw('
                 SUM(CASE WHEN current_stock <= 0 THEN 1 ELSE 0 END) as bucket_0,
                 SUM(CASE WHEN current_stock > 0 AND current_stock <= 10 THEN 1 ELSE 0 END) as bucket_1_10,
                 SUM(CASE WHEN current_stock > 10 AND current_stock <= 50 THEN 1 ELSE 0 END) as bucket_11_50,
                 SUM(CASE WHEN current_stock > 50 AND current_stock <= 100 THEN 1 ELSE 0 END) as bucket_51_100,
                 SUM(CASE WHEN current_stock > 100 THEN 1 ELSE 0 END) as bucket_100_plus
-            ")
+            ')
             ->first();
 
         $histogramChart = [

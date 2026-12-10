@@ -21,6 +21,11 @@ class RoleSeeder extends Seeder
                 'description' => 'Store personnel managing item catalog, stock receipts, issues, returns, adjustments, and physical counts.',
             ],
             [
+                'slug' => Role::SLUG_WAREHOUSE,
+                'name' => 'Warehouse Staff',
+                'description' => 'Warehouse personnel: own dashboard (Incoming, Count, Outgoing) and receiving deliveries against Purchase Orders.',
+            ],
+            [
                 'slug' => Role::SLUG_CREW_LEAD,
                 'name' => 'Crew Lead',
                 'description' => 'Field installation leads who view the catalog and submit/track site material requests.',

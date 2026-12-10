@@ -11,6 +11,7 @@ use App\Models\Supplier;
 use App\Models\User;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 use Tests\TestCase;
 
@@ -22,7 +23,7 @@ class DatabaseSchemaTest extends TestCase
     {
         $this->seed(DemoDataSeeder::class);
 
-        $this->assertDatabaseCount('roles', 3);
+        $this->assertDatabaseCount('roles', 4);
         $this->assertDatabaseCount('users', 3);
         $this->assertDatabaseCount('categories', 6);
         $this->assertDatabaseCount('suppliers', 4);
@@ -104,9 +105,9 @@ class DatabaseSchemaTest extends TestCase
 
     public function test_ledger_columns_exist(): void
     {
-        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasColumns('stock_transactions', ['source', 'sheet_tab', 'sheet_row', 'handled_by', 'reason']));
-        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasColumn('categories', 'boq_part'));
-        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable('lookup_values'));
-        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable('sheet_sync_runs'));
+        $this->assertTrue(Schema::hasColumns('stock_transactions', ['source', 'sheet_tab', 'sheet_row', 'handled_by', 'reason']));
+        $this->assertTrue(Schema::hasColumn('categories', 'boq_part'));
+        $this->assertTrue(Schema::hasTable('lookup_values'));
+        $this->assertTrue(Schema::hasTable('sheet_sync_runs'));
     }
 }

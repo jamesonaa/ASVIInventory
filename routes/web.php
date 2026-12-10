@@ -10,10 +10,14 @@ use App\Http\Controllers\ItemController;
 use App\Http\Controllers\MaterialRequestController;
 use App\Http\Controllers\PhysicalCountController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\PurchaseOrderController;
+use App\Http\Controllers\QrCodeController;
 use App\Http\Controllers\ReceiveStockController;
 use App\Http\Controllers\ReturnAdjustmentController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TransactionHistoryController;
+use App\Http\Controllers\DeliverController;
+use App\Http\Controllers\WarehouseController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
@@ -32,8 +36,32 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
 
     // Item Catalog (Admin & Staff can CRUD; Crew Lead can view only)
     Route::get('/items', [ItemController::class, 'index'])
-        ->middleware('role:admin,staff,crew_lead')
+        ->middleware('role:admin,staff,crew_lead,warehouse')
         ->name('items.index');
+
+    // Warehouse Staff: own dashboard (Incoming / Count / Outgoing) and Receive from a Purchase Order
+    Route::middleware('role:admin,warehouse')->group(function (): void {
+        Route::get('/warehouse', [WarehouseController::class, 'dashboard'])->name('warehouse.dashboard');
+        Route::get('/warehouse/receive', [WarehouseController::class, 'receiveIndex'])->name('warehouse.receive.index');
+        Route::get('/warehouse/receive/{purchaseOrder}', [WarehouseController::class, 'receiveShow'])->name('warehouse.receive.show');
+        Route::post('/warehouse/receive/{purchaseOrder}', [WarehouseController::class, 'receiveStore'])->name('warehouse.receive.store');
+        Route::get('/warehouse/deliver', [DeliverController::class, 'clients'])->name('warehouse.deliver.index');
+        Route::post('/warehouse/clients', [DeliverController::class, 'storeClient'])->name('warehouse.clients.store');
+        Route::get('/warehouse/deliver/items', [DeliverController::class, 'items'])->name('warehouse.deliver.items');
+        Route::post('/warehouse/deliver', [DeliverController::class, 'store'])->name('warehouse.deliver.store');
+        Route::get('/warehouse/schedules', [DeliverController::class, 'schedules'])->name('warehouse.schedules.index');
+        Route::put('/warehouse/deliveries/{delivery}/schedule', [DeliverController::class, 'schedule'])->name('warehouse.deliveries.schedule');
+        Route::post('/warehouse/deliveries/{delivery}/dispatch', [DeliverController::class, 'dispatch'])->name('warehouse.deliveries.dispatch');
+        Route::post('/warehouse/deliveries/{delivery}/cancel', [DeliverController::class, 'cancel'])->name('warehouse.deliveries.cancel');
+
+        // Purchase Orders: Admin and Warehouse Staff add them; only Admin cancels (below)
+        Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->name('purchase-orders.index');
+        Route::get('/purchase-orders/create', [PurchaseOrderController::class, 'create'])->name('purchase-orders.create');
+        Route::post('/purchase-orders/scan', [PurchaseOrderController::class, 'scan'])->middleware('throttle:20,1')->name('purchase-orders.scan');
+        Route::post('/purchase-orders', [PurchaseOrderController::class, 'store'])->name('purchase-orders.store');
+        Route::get('/purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'show'])->name('purchase-orders.show');
+        Route::get('/purchase-orders/{purchaseOrder}/print', [PurchaseOrderController::class, 'print'])->name('purchase-orders.print');
+    });
 
     // Material Requests (Admin, Staff [read-only], Crew Lead [scoped])
     Route::get('/material-requests', [MaterialRequestController::class, 'index'])
@@ -108,6 +136,9 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::post('/physical-count/counts/{physicalCount}/reject', [PhysicalCountController::class, 'reject'])->name('physical-count.counts.reject');
         Route::post('/transaction-history/{stockTransaction}/reverse', [TransactionHistoryController::class, 'reverse'])->name('transaction-history.reverse');
 
+        // Cancelling a Purchase Order stays with Admin
+        Route::post('/purchase-orders/{purchaseOrder}/cancel', [PurchaseOrderController::class, 'cancel'])->name('purchase-orders.cancel');
+
         Route::get('/admin', [AdminSettingsController::class, 'index'])->name('admin.index');
         Route::post('/admin/sheet-sync', [AdminSettingsController::class, 'runSheetSync'])->name('admin.sheet-sync.run');
         Route::post('/admin/users', [AdminSettingsController::class, 'storeUser'])->name('admin.users.store');
@@ -120,8 +151,18 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::post('/admin/import/commit', [AdminSettingsController::class, 'commitImport'])->name('admin.import.commit');
     });
 
+    // Item QR codes: view / download / print labels, and the scanner with its lookup
+    Route::middleware('role:admin,staff,crew_lead,warehouse')->group(function (): void {
+        Route::get('/items/qr/labels', [QrCodeController::class, 'labels'])->name('items.qr.labels');
+        Route::get('/items/{item}/qr.svg', [QrCodeController::class, 'image'])->name('items.qr.image');
+        Route::get('/items/{item}/qr/download', [QrCodeController::class, 'download'])->name('items.qr.download');
+        Route::get('/items/{item}/qr/label', [QrCodeController::class, 'label'])->name('items.qr.label');
+        Route::get('/qr/scan', [QrCodeController::class, 'scanner'])->name('qr.scan');
+        Route::get('/qr/lookup', [QrCodeController::class, 'lookup'])->middleware('throttle:120,1')->name('qr.lookup');
+    });
+
     Route::get('/items/{item}', [ItemController::class, 'show'])
-        ->middleware('role:admin,staff,crew_lead')
+        ->middleware('role:admin,staff,crew_lead,warehouse')
         ->name('items.show');
 
     // Upcoming module placeholders (protected by role middleware + Gate)

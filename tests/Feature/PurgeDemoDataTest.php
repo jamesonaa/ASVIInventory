@@ -31,7 +31,7 @@ class PurgeDemoDataTest extends TestCase
         $this->assertSame(0, Project::query()->count());
         $this->assertSame(0, StockTransaction::query()->count());
         $this->assertSame($users, User::query()->count());
-        $this->assertSame(3, Role::query()->count());
+        $this->assertSame(4, Role::query()->count());
     }
 
     public function test_purge_asks_for_confirmation(): void

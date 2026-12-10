@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Role;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -80,6 +82,24 @@ class PortalController extends Controller
                 'route_name' => 'transaction-history.index',
             ],
             [
+                'key' => 'purchase-orders',
+                'title' => 'Purchase Orders',
+                'description' => 'Copy Purchase Orders into the system so the warehouse can receive them (Warehouse Staff can add them too).',
+                'icon' => 'bi-receipt',
+                'roles' => ['Admin'],
+                'phase' => 'Active',
+                'route_name' => 'purchase-orders.index',
+            ],
+            [
+                'key' => 'warehouse',
+                'title' => 'Warehouse',
+                'description' => 'Warehouse dashboard: incoming, current and outgoing stock; receive against Purchase Orders.',
+                'icon' => 'bi-truck',
+                'roles' => ['Admin'],
+                'phase' => 'Active',
+                'route_name' => 'warehouse.dashboard',
+            ],
+            [
                 'key' => 'admin-settings',
                 'title' => 'Admin Settings',
                 'description' => 'Manage user accounts, role assignments, and system settings.',
@@ -114,8 +134,13 @@ class PortalController extends Controller
     /**
      * Display the Staff Portal landing page.
      */
-    public function index(): View
+    public function index(): View|RedirectResponse
     {
+        // Warehouse Staff only see their own dashboard.
+        if (auth()->user()?->hasRole(Role::SLUG_WAREHOUSE)) {
+            return redirect()->route('warehouse.dashboard');
+        }
+
         return view('portal.index', [
             'modules' => self::modulesForUser(auth()->user()),
         ]);

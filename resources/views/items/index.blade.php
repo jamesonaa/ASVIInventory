@@ -16,11 +16,18 @@
                 </div>
             </div>
 
-            @can('create', App\Models\Item::class)
-                <button type="button" class="btn btn-asvi-primary" data-bs-toggle="modal" data-bs-target="#addItemModal">
-                    <i class="bi bi-plus-lg me-1"></i>Add Item
-                </button>
-            @endcan
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ route('qr.scan') }}" class="btn btn-outline-secondary"><i class="bi bi-qr-code-scan me-1"></i>Scan QR</a>
+                @if($items->count() > 0)
+                    <a href="{{ route('items.qr.labels', ['ids' => $items->pluck('id')->all()]) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary"
+                       title="Print QR labels for the items on this page"><i class="bi bi-printer me-1"></i>QR labels</a>
+                @endif
+                @can('create', App\Models\Item::class)
+                    <button type="button" class="btn btn-asvi-primary" data-bs-toggle="modal" data-bs-target="#addItemModal">
+                        <i class="bi bi-plus-lg me-1"></i>Add Item
+                    </button>
+                @endcan
+            </div>
         </div>
 
         {{-- Search & Filters --}}
@@ -254,6 +261,7 @@
                                            title="View details & transactions">
                                             <i class="bi bi-eye"></i>
                                         </a>
+                                        @include('items.partials.qr-button', ['item' => $item])
 
                                         @can('update', $item)
                                             @php
@@ -450,4 +458,5 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 @endpush
 @endcan
+    @include('items.partials.qr-modal')
 @endsection

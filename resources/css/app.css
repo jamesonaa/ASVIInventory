@@ -2330,3 +2330,48 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
 @media (max-width: 899.98px) {
     .login-pallet { display: none; }
 }
+
+/* Dashboard "Items by Category" pie legend: swatch, name, count, share */
+.asvi-pie-legend {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    font-size: 0.8rem;
+}
+
+.asvi-pie-row {
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr) auto 3.4rem;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 2px;
+    border-top: 1px solid var(--asvi-border-subtle);
+}
+
+.asvi-pie-row:first-child { border-top: 0; }
+
+.asvi-pie-swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+}
+
+.asvi-pie-name {
+    color: var(--asvi-text);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.asvi-pie-value {
+    color: var(--asvi-text);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.asvi-pie-pct {
+    color: var(--asvi-text-muted);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}

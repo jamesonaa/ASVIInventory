@@ -162,7 +162,7 @@
             {{-- Pollo says which month is showing: pops up when the calendar opens, and again on hover. --}}
             <div class="ocal-pollo-wrap">
                 <div class="ocal-bubble" aria-hidden="true">This is <strong>{{ $currentMonth->format('F') }}</strong>!</div>
-                <img src="{{ asset('images/pollo-calendar.png') }}" alt="" class="ocal-pollo" aria-hidden="true" width="150" height="149">
+                <img src="{{ asset('images/pollo-calendar.png') }}" alt="" class="ocal-pollo" aria-hidden="true" width="190" height="200">
             </div>
 
             <div class="ocal-modal-head">

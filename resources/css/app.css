@@ -1546,16 +1546,16 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
 /* Modal */
 .ocal-modal .modal-dialog { max-width: 1180px; }
 @media (min-width: 992px) {
-    .ocal-modal .modal-dialog { margin-top: 150px; margin-bottom: 40px; min-height: calc(100% - 190px); }
+    .ocal-modal .modal-dialog { margin-top: 200px; margin-bottom: 40px; min-height: calc(100% - 240px); }
 }
 .ocal-modal-content { position: relative; border: 0; border-radius: 18px; padding: 22px 24px 24px; box-shadow: 0 24px 60px rgba(11, 42, 78, 0.22); overflow: visible; }
-.ocal-pollo-wrap { position: absolute; top: -140px; right: 70px; width: 150px; z-index: 2; }
-.ocal-pollo { display: block; width: 150px; height: auto; filter: drop-shadow(0 6px 10px rgba(11, 42, 78, 0.18)); animation: ocal-pollo-in 0.5s 0.15s cubic-bezier(0.2, 0.8, 0.3, 1.2) both; transition: transform 0.2s ease; transform-origin: 50% 100%; cursor: default; }
-.ocal-pollo-wrap:hover .ocal-pollo { transform: scale(1.06) rotate(-2deg); }
+.ocal-pollo-wrap { position: absolute; top: -188px; right: 72px; width: 190px; z-index: 2; } /* bust edge of the image lands on the modal top; hand and clipboard rest over it */
+.ocal-pollo { display: block; width: 190px; height: auto; filter: drop-shadow(0 6px 10px rgba(11, 42, 78, 0.18)); animation: ocal-pollo-in 0.5s 0.15s cubic-bezier(0.2, 0.8, 0.3, 1.2) both; transition: transform 0.2s ease; transform-origin: 50% 94%; cursor: default; }
+.ocal-pollo-wrap:hover .ocal-pollo { transform: scale(1.04); }
 /* Speech bubble: "This is December!" */
-.ocal-bubble { position: absolute; top: 26px; right: calc(100% + 6px); white-space: nowrap; background: var(--asvi-navy); color: #fff; font-size: 1rem; font-weight: 600; line-height: 1.2; padding: 10px 16px; border-radius: 14px; box-shadow: 0 8px 20px rgba(11, 42, 78, 0.25); opacity: 0; transform: translateX(8px) scale(0.92); transform-origin: right center; transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.2, 0.8, 0.3, 1.3); pointer-events: none; }
+.ocal-bubble { position: absolute; top: 52px; right: calc(100% - 4px); white-space: nowrap; background: var(--asvi-navy); color: #fff; font-size: 1.15rem; font-weight: 700; line-height: 1.2; padding: 11px 20px; border-radius: 16px; box-shadow: 0 8px 20px rgba(11, 42, 78, 0.25); opacity: 0; transform: translateX(8px) scale(0.92); transform-origin: right center; transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.2, 0.8, 0.3, 1.3); pointer-events: none; }
 .ocal-bubble strong { color: #F4B223; font-weight: 800; }
-.ocal-bubble::before { content: ""; position: absolute; right: -7px; top: 50%; margin-top: -7px; border-width: 7px 0 7px 8px; border-style: solid; border-color: transparent transparent transparent var(--asvi-navy); }
+.ocal-bubble::before { content: ""; position: absolute; right: -9px; top: 50%; margin-top: -9px; border-width: 9px 0 9px 10px; border-style: solid; border-color: transparent transparent transparent var(--asvi-navy); }
 .ocal-pollo-wrap:hover .ocal-bubble, .ocal-pollo-wrap.is-talking .ocal-bubble { opacity: 1; transform: none; }
 .ocal-modal-month { font-size: 1.3rem; font-weight: 800; color: var(--asvi-navy); line-height: 1.25; margin-top: 2px; }
 @keyframes ocal-pollo-in { from { transform: translateY(30px) scale(0.9); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -1862,4 +1862,46 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
 @media (min-width: 992px) {
     .asvi-topbar { display: none; }
     .asvi-content { padding-top: 24px; }
+}
+
+/* Active link: white pill with navy text (matches the reference). */
+.asvi-sidebar .asvi-nav-link,
+.asvi-offcanvas-sidebar .asvi-nav-link {
+    margin: 2px 10px;
+    border-radius: 999px;
+}
+
+.asvi-sidebar .asvi-nav-link.active,
+.asvi-offcanvas-sidebar .asvi-nav-link.active,
+.asvi-sidebar .asvi-nav-link.active:hover,
+.asvi-offcanvas-sidebar .asvi-nav-link.active:hover {
+    background: #FFFFFF;
+    color: var(--asvi-navy);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.asvi-sidebar .asvi-nav-link.active i,
+.asvi-offcanvas-sidebar .asvi-nav-link.active i {
+    color: var(--asvi-navy);
+}
+
+/* Login: warehouse pallets peeking out from behind the card's lower corners.
+   Same z-index as the card but earlier in the markup, so the card covers their inner part. */
+.login-pallet {
+    position: absolute;
+    bottom: -42px;
+    z-index: 1;
+    width: 280px;
+    height: auto;
+    pointer-events: none;
+    user-select: none;
+    filter: drop-shadow(0 10px 14px rgba(11, 42, 78, 0.16));
+}
+
+.login-pallet--left  { left: -185px; }
+.login-pallet--right { right: -185px; }
+
+/* Hidden on phones and narrow tablets, where they would run off the screen edge. */
+@media (max-width: 899.98px) {
+    .login-pallet { display: none; }
 }

@@ -105,11 +105,3 @@
 @endforeach
 
 @endif
-
-<div class="asvi-nav-section">Account</div>
-
-<a href="{{ route('account.password.edit') }}"
-   class="asvi-nav-link {{ request()->routeIs('account.password.*') ? 'active' : '' }}">
-    <i class="bi bi-key"></i>
-    <span>Change Password</span>
-</a>

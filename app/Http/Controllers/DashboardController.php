@@ -190,10 +190,10 @@ class DashboardController extends Controller
                 'allowed' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_STAFF]),
             ],
             [
-                'label' => 'Receive Stock',
+                'label' => 'Receive from PO',
                 'icon' => 'bi-box-arrow-in-down',
-                'url' => route('receive-stock.index'),
-                'allowed' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_STAFF]),
+                'url' => route('warehouse.receive.index'),
+                'allowed' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_WAREHOUSE]),
             ],
             [
                 'label' => 'New Request',
@@ -202,10 +202,10 @@ class DashboardController extends Controller
                 'allowed' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_CREW_LEAD]),
             ],
             [
-                'label' => 'Issue to Site',
-                'icon' => 'bi-box-arrow-up-right',
-                'url' => route('issue-release.index'),
-                'allowed' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_STAFF]),
+                'label' => 'Deliver',
+                'icon' => 'bi-truck',
+                'url' => route('warehouse.deliver.index'),
+                'allowed' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_WAREHOUSE]),
             ],
         ];
 

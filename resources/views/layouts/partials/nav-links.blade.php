@@ -63,7 +63,7 @@
 
     // Visual grouping only - keep in step with the groups in portal/index.blade.php.
     $navGroups = [
-        'Stock in & out' => ['receive-stock', 'issue-release', 'return-adjustment'],
+        'Stock in & out' => ['purchase-orders', 'warehouse'],
         'Planning & counts' => ['item-catalog', 'material-request', 'physical-count'],
         'Reports & admin' => ['dashboard', 'transaction-history', 'admin-settings'],
     ];
@@ -88,10 +88,7 @@
                 || ($navModule['key'] === 'item-catalog' && request()->routeIs('items.*', 'categories.*', 'suppliers.*'))
                 || ($navModule['key'] === 'warehouse' && request()->routeIs('warehouse.*'))
                 || ($navModule['key'] === 'purchase-orders' && request()->routeIs('purchase-orders.*'))
-                || ($navModule['key'] === 'receive-stock' && request()->routeIs('receive-stock.*'))
                 || ($navModule['key'] === 'material-request' && request()->routeIs('material-requests.*'))
-                || ($navModule['key'] === 'issue-release' && request()->routeIs('issue-release.*'))
-                || ($navModule['key'] === 'return-adjustment' && request()->routeIs('return-adjustment.*'))
                 || ($navModule['key'] === 'physical-count' && request()->routeIs('physical-count.*'))
                 || ($navModule['key'] === 'transaction-history' && request()->routeIs('transaction-history.*'))
                 || ($navModule['key'] === 'admin-settings' && request()->routeIs('admin.*'));

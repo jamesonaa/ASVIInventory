@@ -28,7 +28,7 @@
 
     // Visual grouping only; module data and permissions come from the controller unchanged.
     $moduleGroups = [
-        'Stock in & out' => ['receive-stock', 'issue-release', 'return-adjustment'],
+        'Stock in & out' => ['purchase-orders', 'warehouse'],
         'Planning & counts' => ['item-catalog', 'material-request', 'physical-count'],
         'Reports & admin' => ['dashboard', 'transaction-history', 'admin-settings'],
     ];

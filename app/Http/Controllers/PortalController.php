@@ -28,15 +28,6 @@ class PortalController extends Controller
                 'route_name' => 'items.index',
             ],
             [
-                'key' => 'receive-stock',
-                'title' => 'Receive Stock',
-                'description' => 'Log incoming deliveries from suppliers into main store inventory.',
-                'icon' => 'bi-box-arrow-in-down',
-                'roles' => ['Admin', 'Staff'],
-                'phase' => 'Active',
-                'route_name' => 'receive-stock.index',
-            ],
-            [
                 'key' => 'material-request',
                 'title' => 'Material Request',
                 'description' => 'Submit and track site material requests for solar installations.',
@@ -44,24 +35,6 @@ class PortalController extends Controller
                 'roles' => ['Admin', 'Staff', 'Crew Lead'],
                 'phase' => 'Active',
                 'route_name' => 'material-requests.index',
-            ],
-            [
-                'key' => 'issue-release',
-                'title' => 'Issue / Release',
-                'description' => 'Release approved materials from the main store to field crews.',
-                'icon' => 'bi-box-arrow-up-right',
-                'roles' => ['Admin', 'Staff'],
-                'phase' => 'Active',
-                'route_name' => 'issue-release.index',
-            ],
-            [
-                'key' => 'return-adjustment',
-                'title' => 'Return & Adjustment',
-                'description' => 'Record unused site returns, damaged units, and stock adjustments.',
-                'icon' => 'bi-arrow-left-right',
-                'roles' => ['Admin', 'Staff'],
-                'phase' => 'Active',
-                'route_name' => 'return-adjustment.index',
             ],
             [
                 'key' => 'physical-count',
@@ -112,7 +85,7 @@ class PortalController extends Controller
     }
 
     /**
-     * Return all 8 portal modules annotated with whether the given user can access each one.
+     * Return all portal modules annotated with whether the given user can access each one.
      *
      * @return array<int, array<string, mixed>>
      */

@@ -6,7 +6,6 @@ use App\Models\Item;
 use App\Models\MaterialRequest;
 use App\Models\Project;
 use App\Models\SheetSyncRun;
-use App\Models\StockTransaction;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Ledger\ExportFileLedgerSource;
@@ -31,27 +30,17 @@ class SheetMasterLockTest extends TestCase
         return User::query()->where('email', $email)->firstOrFail();
     }
 
-    private function deliveryPayload(): array
+    public function test_staff_cannot_add_supplier_when_sheet_is_master(): void
     {
-        return [
-            'supplier_id' => Supplier::query()->firstOrFail()->id,
-            'dr_number' => 'DR-LOCK-1',
-            'received_date' => now()->toDateString(),
-            'lines' => [['item_id' => Item::query()->firstOrFail()->id, 'quantity' => 5]],
-        ];
-    }
-
-    public function test_staff_cannot_post_delivery_when_sheet_is_master(): void
-    {
-        $before = StockTransaction::query()->count();
+        $before = Supplier::query()->count();
 
         $this->actingAs($this->user('staff@apollosolar.local'))
-            ->from(route('receive-stock.index'))
-            ->post(route('receive-stock.delivery.store'), $this->deliveryPayload())
-            ->assertRedirect(route('receive-stock.index'))
+            ->from(route('suppliers.index'))
+            ->post(route('suppliers.store'), ['name' => 'Locked Supplier Co.'])
+            ->assertRedirect(route('suppliers.index'))
             ->assertSessionHas('error', fn ($m) => str_contains($m, 'Google Sheet'));
 
-        $this->assertSame($before, StockTransaction::query()->count());
+        $this->assertSame($before, Supplier::query()->count());
     }
 
     public function test_item_and_project_edits_are_locked(): void
@@ -71,14 +60,14 @@ class SheetMasterLockTest extends TestCase
     public function test_writes_allowed_when_flag_off(): void
     {
         config(['inventory.sheet_is_master' => false]);
-        $before = StockTransaction::query()->count();
+        $before = Supplier::query()->count();
 
         $this->actingAs($this->user('staff@apollosolar.local'))
-            ->post(route('receive-stock.delivery.store'), $this->deliveryPayload())
+            ->post(route('suppliers.store'), ['name' => 'Unlocked Supplier Co.'])
             ->assertSessionHasNoErrors()
             ->assertSessionMissing('error');
 
-        $this->assertGreaterThan($before, StockTransaction::query()->count());
+        $this->assertGreaterThan($before, Supplier::query()->count());
     }
 
     public function test_material_requests_still_work_when_sheet_is_master(): void
@@ -98,7 +87,7 @@ class SheetMasterLockTest extends TestCase
     public function test_locked_pages_show_banner_and_flag_forms(): void
     {
         $this->actingAs($this->user('staff@apollosolar.local'))
-            ->get(route('receive-stock.index'))
+            ->get(route('physical-count.index'))
             ->assertOk()
             ->assertSee('Managed in the Google Sheet')
             ->assertSee('data-sheet-locked-patterns', false);

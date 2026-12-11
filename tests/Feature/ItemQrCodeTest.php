@@ -129,9 +129,6 @@ class ItemQrCodeTest extends TestCase
         $this->actingAs($this->warehouse())->get(route('qr.scan'))
             ->assertOk()->assertSee('Start Scanner')->assertSee('Stop Scanner')->assertSee('vendor/jsqr/jsQR.js', false);
 
-        $this->actingAs($this->user('staff@apollosolar.local'))->get(route('receive-stock.index'))
-            ->assertOk()->assertSee('drQrPanel', false)->assertSee('Scan QR');
-
         $po = PurchaseOrder::query()->create([
             'po_number' => 'PO-QR-1', 'supplier_id' => Supplier::query()->value('id'), 'order_date' => now()->toDateString(),
             'status' => PurchaseOrder::STATUS_OPEN, 'created_by' => $this->user('admin@apollosolar.local')->id,

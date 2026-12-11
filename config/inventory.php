@@ -16,9 +16,6 @@ return [
         'categories.store', 'categories.update', 'categories.destroy',
         'subcategories.store', 'subcategories.destroy',
         'suppliers.store', 'suppliers.update', 'suppliers.destroy',
-        'receive-stock.delivery.store', 'receive-stock.opening.store',
-        'issue-release.store', 'issue-release.pending.approve', 'issue-release.void',
-        'return-adjustment.return.store', 'return-adjustment.correction.store', 'return-adjustment.correction.approve',
         'physical-count.counts.approve',
         'transaction-history.reverse',
         'admin.projects.store', 'admin.projects.update', 'admin.projects.destroy',
@@ -27,7 +24,6 @@ return [
 
     /* Pages that show the "Managed in the Google Sheet" banner. */
     'sheet_locked_pages' => [
-        'items.*', 'categories.*', 'suppliers.*', 'receive-stock.*', 'issue-release.*',
-        'return-adjustment.*', 'physical-count.*', 'transaction-history.*',
+        'items.*', 'categories.*', 'suppliers.*', 'physical-count.*', 'transaction-history.*',
     ],
 ];

@@ -5,15 +5,12 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\IssueReleaseController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\MaterialRequestController;
 use App\Http\Controllers\PhysicalCountController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\QrCodeController;
-use App\Http\Controllers\ReceiveStockController;
-use App\Http\Controllers\ReturnAdjustmentController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TransactionHistoryController;
 use App\Http\Controllers\DeliverController;
@@ -99,22 +96,6 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::delete('/subcategories/{subcategory}', [CategoryController::class, 'destroySubcategory'])->name('subcategories.destroy');
         Route::resource('suppliers', SupplierController::class)->except(['show', 'create', 'edit']);
 
-        // Receive Stock
-        Route::get('/receive-stock', [ReceiveStockController::class, 'index'])->name('receive-stock.index');
-        Route::post('/receive-stock/delivery', [ReceiveStockController::class, 'storeDelivery'])->name('receive-stock.delivery.store');
-        Route::post('/receive-stock/opening', [ReceiveStockController::class, 'storeOpeningBalance'])->name('receive-stock.opening.store');
-
-        // Issue / Release
-        Route::get('/issue-release', [IssueReleaseController::class, 'index'])->name('issue-release.index');
-        Route::post('/issue-release', [IssueReleaseController::class, 'store'])->name('issue-release.store');
-        Route::post('/issue-release/pending/{issueDraft}/cancel', [IssueReleaseController::class, 'cancelDraft'])->name('issue-release.pending.cancel');
-        Route::get('/issue-release/receipts/{deliveryReceipt}', [IssueReleaseController::class, 'show'])->name('issue-release.show');
-
-        // Return & Adjustment
-        Route::get('/return-adjustment', [ReturnAdjustmentController::class, 'index'])->name('return-adjustment.index');
-        Route::post('/return-adjustment/returns', [ReturnAdjustmentController::class, 'storeReturn'])->name('return-adjustment.return.store');
-        Route::post('/return-adjustment/corrections', [ReturnAdjustmentController::class, 'storeCorrection'])->name('return-adjustment.correction.store');
-
         // Physical Count
         Route::get('/physical-count', [PhysicalCountController::class, 'index'])->name('physical-count.index');
         Route::post('/physical-count', [PhysicalCountController::class, 'store'])->name('physical-count.store');
@@ -125,13 +106,8 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::get('/transaction-history/export', [TransactionHistoryController::class, 'exportCsv'])->name('transaction-history.export');
     });
 
-    // Admin-only Issue Draft Approvals, Void DR, Stock Correction Approvals, Physical Count Approvals, Transaction Reversals & Admin Settings
+    // Admin-only Physical Count Approvals, Transaction Reversals & Admin Settings
     Route::middleware('role:admin')->group(function (): void {
-        Route::post('/issue-release/pending/{issueDraft}/approve', [IssueReleaseController::class, 'approveDraft'])->name('issue-release.pending.approve');
-        Route::post('/issue-release/pending/{issueDraft}/reject', [IssueReleaseController::class, 'rejectDraft'])->name('issue-release.pending.reject');
-        Route::post('/issue-release/receipts/{deliveryReceipt}/void', [IssueReleaseController::class, 'void'])->name('issue-release.void');
-        Route::post('/return-adjustment/corrections/{correction}/approve', [ReturnAdjustmentController::class, 'approveCorrection'])->name('return-adjustment.correction.approve');
-        Route::post('/return-adjustment/corrections/{correction}/reject', [ReturnAdjustmentController::class, 'rejectCorrection'])->name('return-adjustment.correction.reject');
         Route::post('/physical-count/counts/{physicalCount}/approve', [PhysicalCountController::class, 'approve'])->name('physical-count.counts.approve');
         Route::post('/physical-count/counts/{physicalCount}/reject', [PhysicalCountController::class, 'reject'])->name('physical-count.counts.reject');
         Route::post('/transaction-history/{stockTransaction}/reverse', [TransactionHistoryController::class, 'reverse'])->name('transaction-history.reverse');

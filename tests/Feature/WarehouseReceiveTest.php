@@ -129,7 +129,7 @@ class WarehouseReceiveTest extends TestCase
         $this->get(route('warehouse.receive.index'))->assertOk();
         $this->get(route('items.index'))->assertOk();
 
-        foreach (['receive-stock.index', 'issue-release.index', 'material-requests.index', 'physical-count.index',
+        foreach (['material-requests.index', 'physical-count.index',
             'transaction-history.index', 'admin.index'] as $route) {
             $this->get(route($route))->assertForbidden();
         }

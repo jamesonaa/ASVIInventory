@@ -116,7 +116,7 @@ class AuthAndRbacTest extends TestCase
             ->assertStatus(200);
 
         $this->actingAs($staff)
-            ->get(route('receive-stock.index'))
+            ->get(route('physical-count.index'))
             ->assertStatus(200);
     }
 
@@ -125,9 +125,6 @@ class AuthAndRbacTest extends TestCase
         $crewLead = User::query()->where('email', 'crewlead@apollosolar.local')->firstOrFail();
 
         foreach ([
-            route('receive-stock.index'),
-            route('issue-release.index'),
-            route('return-adjustment.index'),
             route('physical-count.index'),
             route('transaction-history.index'),
             route('admin.index'),

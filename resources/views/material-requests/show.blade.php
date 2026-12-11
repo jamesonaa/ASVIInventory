@@ -41,13 +41,6 @@
                 @endif
             @endcan
 
-            @can('manage-stock')
-                @if(in_array($materialRequest->status, [\App\Models\MaterialRequest::STATUS_APPROVED, \App\Models\MaterialRequest::STATUS_PARTIALLY_ISSUED], true))
-                    <a href="{{ route('issue-release.index', ['request_id' => $materialRequest->id]) }}" class="btn btn-asvi-primary btn-sm">
-                        Release Materials
-                    </a>
-                @endif
-            @endcan
         </div>
     </div>
 
@@ -138,7 +131,6 @@
                             <th>DR No.</th>
                             <th>Date</th>
                             <th>Status</th>
-                            <th class="text-end">Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -151,11 +143,6 @@
                                         <span class="asvi-dot {{ $dr->status === \App\Models\DeliveryReceipt::STATUS_VOIDED ? 'asvi-dot-danger' : 'asvi-dot-success' }}"></span>
                                         {{ ucfirst($dr->status) }}
                                     </span>
-                                </td>
-                                <td class="text-end">
-                                    @if(auth()->user()->hasRole(['admin', 'staff']))
-                                        <a href="{{ route('issue-release.show', $dr) }}" class="btn btn-sm btn-outline-secondary py-0 px-2">View / Print</a>
-                                    @endif
                                 </td>
                             </tr>
                         @endforeach

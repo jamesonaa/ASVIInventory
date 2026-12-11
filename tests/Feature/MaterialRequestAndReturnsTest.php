@@ -2,14 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\DeliveryReceipt;
-use App\Models\IssueDraft;
 use App\Models\Item;
 use App\Models\MaterialRequest;
 use App\Models\Project;
 use App\Models\Role;
-use App\Models\StockCorrectionRequest;
-use App\Models\StockTransaction;
 use App\Models\User;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,7 +25,6 @@ class MaterialRequestAndReturnsTest extends TestCase
     {
         $admin = User::query()->where('email', 'admin@apollosolar.local')->firstOrFail();
         $crewLead = User::query()->where('email', 'crewlead@apollosolar.local')->firstOrFail();
-        $staff = User::query()->where('email', 'staff@apollosolar.local')->firstOrFail();
         $project = Project::query()->firstOrFail();
         $panel = Item::query()->where('sku', 'ASVI-PNL-0001')->firstOrFail(); // 64 on hand
         $shortPanel = Item::query()->where('sku', 'ASVI-PNL-0002')->firstOrFail(); // 12 on hand
@@ -62,33 +57,6 @@ class MaterialRequestAndReturnsTest extends TestCase
         $this->assertSame(MaterialRequest::STATUS_APPROVED, $mr->fresh()->status);
         $this->assertSame('10.00', $panel->fresh()->reserved_stock);
         $this->assertSame('12.00', $shortPanel->fresh()->reserved_stock);
-
-        // Ready to release queue in Issue/Release shows approved request, and releasing goes through draft -> Admin approve
-        $this->actingAs($staff)->get(route('issue-release.index'))
-            ->assertStatus(200)
-            ->assertSee($mr->request_number);
-
-        $mrItem1 = $mr->items()->where('item_id', $panel->id)->firstOrFail();
-        $this->actingAs($staff)->post(route('issue-release.store'), [
-            'material_request_id' => $mr->id,
-            'released_date' => now()->toDateString(),
-            'lines' => [
-                ['item_id' => $panel->id, 'material_request_item_id' => $mrItem1->id, 'quantity' => 10],
-            ],
-        ])->assertRedirect(route('issue-release.index'));
-
-        // Still untouched until Admin approves the issue draft
-        $this->assertSame('64.00', $panel->fresh()->current_stock);
-        $this->assertSame('10.00', $panel->fresh()->reserved_stock);
-
-        $issueDraft = IssueDraft::query()->latest('id')->firstOrFail();
-        $this->actingAs($admin)->post(route('issue-release.pending.approve', $issueDraft))
-            ->assertRedirect();
-
-        $this->assertSame('54.00', $panel->fresh()->current_stock);
-        $this->assertSame('0.00', $panel->fresh()->reserved_stock);
-        $this->assertSame('0.00', $mrItem1->fresh()->quantity_reserved);
-        $this->assertSame(MaterialRequest::STATUS_PARTIALLY_ISSUED, $mr->fresh()->status);
     }
 
     public function test_reject_requires_reason_and_releases_reservation_and_cancel_releases_reservation(): void
@@ -181,110 +149,6 @@ class MaterialRequestAndReturnsTest extends TestCase
         $this->actingAs($admin)->get(route('material-requests.index'))
             ->assertStatus(200)
             ->assertSee($mr1->request_number);
-    }
-
-    public function test_site_returns_unused_to_stock_and_defective_to_quarantine_only(): void
-    {
-        $staff = User::query()->where('email', 'staff@apollosolar.local')->firstOrFail();
-        $project = Project::query()->firstOrFail();
-        $panel = Item::query()->where('sku', 'ASVI-PNL-0001')->firstOrFail(); // 64 on hand, 0 quarantine
-
-        // Unused return adds to current_stock
-        $this->actingAs($staff)->post(route('return-adjustment.return.store'), [
-            'project_id' => $project->id,
-            'returned_date' => now()->toDateString(),
-            'condition' => 'unused',
-            'remarks' => 'Leftover modules',
-            'lines' => [
-                ['item_id' => $panel->id, 'quantity' => 3],
-            ],
-        ])->assertRedirect(route('return-adjustment.index'))->assertSessionHas('success');
-
-        $panel->refresh();
-        $this->assertSame('67.00', $panel->current_stock);
-        $this->assertSame('0.00', $panel->quarantine_stock);
-
-        // Defective return adds to quarantine_stock only
-        $this->actingAs($staff)->post(route('return-adjustment.return.store'), [
-            'project_id' => $project->id,
-            'returned_date' => now()->toDateString(),
-            'condition' => 'defective',
-            'remarks' => 'Cracked glass on site',
-            'lines' => [
-                ['item_id' => $panel->id, 'quantity' => 2],
-            ],
-        ])->assertRedirect(route('return-adjustment.index'))->assertSessionHas('success');
-
-        $panel->refresh();
-        $this->assertSame('67.00', $panel->current_stock);
-        $this->assertSame('2.00', $panel->quarantine_stock);
-    }
-
-    public function test_stock_correction_approval_reject_negative_block_and_crew_lead_403(): void
-    {
-        $admin = User::query()->where('email', 'admin@apollosolar.local')->firstOrFail();
-        $staff = User::query()->where('email', 'staff@apollosolar.local')->firstOrFail();
-        $crewLead = User::query()->where('email', 'crewlead@apollosolar.local')->firstOrFail();
-        $panel = Item::query()->where('sku', 'ASVI-PNL-0002')->firstOrFail(); // 12 on hand
-
-        // Crew Lead gets 403 on returns & adjustments
-        $this->actingAs($crewLead)->get(route('return-adjustment.index'))->assertStatus(403);
-        $this->actingAs($crewLead)->post(route('return-adjustment.return.store'), [])->assertStatus(403);
-        $this->actingAs($crewLead)->post(route('return-adjustment.correction.store'), [])->assertStatus(403);
-
-        // Negative stock removal blocked on submission
-        $this->actingAs($staff)->post(route('return-adjustment.correction.store'), [
-            'item_id' => $panel->id,
-            'direction' => 'remove',
-            'quantity' => 99,
-            'reason' => 'Damaged in warehouse',
-            'notes' => 'Too many removed',
-        ])->assertSessionHasErrors('quantity');
-
-        // Valid correction submitted -> stock NOT changed until Admin approves
-        $this->actingAs($staff)->post(route('return-adjustment.correction.store'), [
-            'item_id' => $panel->id,
-            'direction' => 'remove',
-            'quantity' => 2,
-            'reason' => 'Damaged in warehouse',
-            'notes' => '2 panels cracked in rack',
-        ])->assertRedirect(route('return-adjustment.index'));
-
-        $corr1 = StockCorrectionRequest::query()->latest('id')->firstOrFail();
-        $this->assertSame('12.00', $panel->fresh()->current_stock);
-        $this->assertSame(StockCorrectionRequest::STATUS_PENDING, $corr1->status);
-
-        // Staff cannot approve
-        $this->actingAs($staff)->post(route('return-adjustment.correction.approve', $corr1))->assertStatus(403);
-
-        // Admin approves -> stock updates via adjustment transaction
-        $this->actingAs($admin)->post(route('return-adjustment.correction.approve', $corr1))
-            ->assertRedirect(route('return-adjustment.index'))
-            ->assertSessionHas('success');
-
-        $this->assertSame('10.00', $panel->fresh()->current_stock);
-        $this->assertSame(StockCorrectionRequest::STATUS_APPROVED, $corr1->fresh()->status);
-
-        // Reject needs note
-        $this->actingAs($staff)->post(route('return-adjustment.correction.store'), [
-            'item_id' => $panel->id,
-            'direction' => 'add',
-            'quantity' => 5,
-            'reason' => 'Found unrecorded stock',
-            'notes' => 'Found behind pallet',
-        ]);
-        $corr2 = StockCorrectionRequest::query()->latest('id')->firstOrFail();
-
-        $this->actingAs($admin)->post(route('return-adjustment.correction.reject', $corr2), [
-            'review_notes' => '',
-        ])->assertSessionHasErrors('review_notes');
-
-        $this->actingAs($admin)->post(route('return-adjustment.correction.reject', $corr2), [
-            'review_notes' => 'Belongs to another project',
-        ])->assertSessionHas('success');
-
-        $this->assertSame(StockCorrectionRequest::STATUS_REJECTED, $corr2->fresh()->status);
-        $this->assertSame('10.00', $panel->fresh()->current_stock);
     }
 
     public function test_admin_material_request_no_longer_auto_approves_and_allows_past_needed_date_while_crew_lead_cannot_backdate(): void

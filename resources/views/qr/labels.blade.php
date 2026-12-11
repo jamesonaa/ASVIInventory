@@ -17,8 +17,8 @@
         .label .brand { font-size: 7pt; letter-spacing: .08em; text-transform: uppercase; color: #5b6b7d; margin-bottom: 1.5mm; }
         .label .qr { width: 40mm; height: 40mm; margin: 0 auto; }
         .label .qr svg { width: 100%; height: 100%; display: block; }
-        .label .sku { font-family: Consolas, "Courier New", monospace; font-weight: 700; font-size: 11pt; margin-top: 2mm; }
-        .label .name { font-size: 8.5pt; font-weight: 600; line-height: 1.25; margin-top: 1mm; max-height: 3.8em; overflow: hidden; }
+        .label .sku { font-family: Consolas, "Courier New", monospace; font-weight: 700; font-size: 13pt; margin-top: 2mm; }
+        .label .name { font-size: 10.5pt; font-weight: 700; line-height: 1.25; margin-top: 1mm; max-height: 2.5em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
         .label .id { font-family: Consolas, "Courier New", monospace; font-size: 6.5pt; color: #5b6b7d; margin-top: 1.5mm; }
         @media print {
             body { background: #fff; }

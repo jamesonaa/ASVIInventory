@@ -143,6 +143,7 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::get('/items/qr/labels', [QrCodeController::class, 'labels'])->name('items.qr.labels');
         Route::get('/items/{item}/qr.svg', [QrCodeController::class, 'image'])->name('items.qr.image');
         Route::get('/items/{item}/qr/download', [QrCodeController::class, 'download'])->name('items.qr.download');
+        Route::get('/items/{item}/qr-label.svg', [QrCodeController::class, 'labelImage'])->name('items.qr.label-image');
         Route::get('/items/{item}/qr/label', [QrCodeController::class, 'label'])->name('items.qr.label');
         Route::get('/qr/scan', [QrCodeController::class, 'scanner'])->name('qr.scan');
         Route::get('/qr/lookup', [QrCodeController::class, 'lookup'])->middleware('throttle:120,1')->name('qr.lookup');

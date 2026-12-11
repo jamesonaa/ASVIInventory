@@ -44,17 +44,17 @@
         bootstrap.Modal.getOrCreateInstance(modal).show();
     });
 
-    // PNG is drawn in the browser from the SVG, so the server needs no Imagick.
+    // PNG is drawn in the browser from the label SVG (QR, item code and name), so the server needs no Imagick.
     window.asviDownloadQrPng = function (svgUrl, fileName) {
+        const labelUrl = svgUrl.replace(/qr\.svg$/, 'qr-label.svg');
         const img = new Image();
         img.onload = function () {
-            const size = 600, pad = 24;
+            const w = 1000, h = Math.round(w * (img.naturalHeight || 760) / (img.naturalWidth || 600));
             const c = document.createElement('canvas');
-            c.width = size + pad * 2; c.height = size + pad * 2;
+            c.width = w; c.height = h;
             const ctx = c.getContext('2d');
-            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-            ctx.imageSmoothingEnabled = false;
-            ctx.drawImage(img, pad, pad, size, size);
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
             c.toBlob(function (blob) {
                 const a = document.createElement('a');
                 a.href = URL.createObjectURL(blob);
@@ -64,7 +64,7 @@
             }, 'image/png');
         };
         img.onerror = function () { window.location.href = svgUrl.replace(/qr\.svg$/, 'qr/download'); };
-        img.src = svgUrl;
+        img.src = labelUrl;
     };
     document.getElementById('itemQrPng').addEventListener('click', function () {
         if (current) window.asviDownloadQrPng(current.qrImage, (current.qrSku || 'item').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-qr.png');

@@ -150,4 +150,37 @@ class ItemQrCodeTest extends TestCase
         $this->assertStringNotContainsString('PRIVATE KEY', (string) file_get_contents(public_path('asvi-local-ca.crt')));
         $this->assertFileDoesNotExist(public_path('asvi-local-ca.key'));
     }
+
+    public function test_downloaded_qr_is_a_label_with_the_item_code_and_name(): void
+    {
+        $item = Item::query()->firstOrFail();
+        $item->forceFill(['name' => 'Panel <Mono> & "Bifacial" 670W Tier-1 module for rooftop arrays'])->save();
+        $user = $this->user('crewlead@apollosolar.local');
+
+        foreach (['items.qr.download', 'items.qr.label-image'] as $route) {
+            $svg = $this->actingAs($user)->get(route($route, $item))->assertOk()
+                ->assertHeader('Content-Type', 'image/svg+xml')->getContent();
+
+            $doc = simplexml_load_string($svg); // escaped well enough to be valid XML
+            $this->assertNotFalse($doc, $route.' is not valid SVG');
+            $this->assertStringContainsString('>'.$item->sku.'</text>', $svg);
+            $this->assertStringContainsString('Panel &lt;Mono&gt; &amp; &quot;Bifacial&quot;', $svg);
+            $this->assertStringNotContainsString('<Mono>', $svg);
+            $this->assertStringContainsString('ASVI INVENTORY', $svg);
+            $this->assertStringContainsString('fill-rule="evenodd"', $svg); // the QR itself is still there
+            $this->assertSame(1, substr_count($svg, '<?xml'));
+        }
+
+        // The on-screen QR stays the bare code.
+        $this->actingAs($user)->get(route('items.qr.image', $item))->assertOk()->assertDontSee('ASVI INVENTORY');
+    }
+
+    public function test_long_names_wrap_to_two_lines_with_an_ellipsis(): void
+    {
+        $lines = \App\Http\Controllers\QrCodeController::wrapName('Solis S6 Hybrid Inverter 10kW three phase with WiFi stick and CT meter kit', 34, 2);
+        $this->assertCount(2, $lines);
+        $this->assertStringEndsWith('…', $lines[1]);
+        foreach ($lines as $l) { $this->assertLessThanOrEqual(34, mb_strlen($l)); }
+        $this->assertSame(['Short name'], \App\Http\Controllers\QrCodeController::wrapName('Short name', 34, 2));
+    }
 }

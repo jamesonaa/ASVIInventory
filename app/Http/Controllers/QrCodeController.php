@@ -51,10 +51,90 @@ class QrCodeController extends Controller
         Gate::authorize('view', $item);
         $file = Str::slug($item->sku ?: 'item').'-qr.svg';
 
-        return response(self::svg($this->ensureCode($item), 600, false), 200, [
+        $this->ensureCode($item);
+
+        return response(self::labelSvg($item), 200, [
             'Content-Type' => 'image/svg+xml',
             'Content-Disposition' => 'attachment; filename="'.$file.'"',
         ]);
+    }
+
+    /** The printable label as an image (QR, item code, item name): used to draw the PNG download. */
+    public function labelImage(Item $item): Response
+    {
+        Gate::authorize('view', $item);
+        $this->ensureCode($item);
+
+        return response(self::labelSvg($item), 200, [
+            'Content-Type' => 'image/svg+xml',
+            'Cache-Control' => 'private, no-cache',
+        ]);
+    }
+
+    /**
+     * A label image for printing: the QR (which still holds only the permanent ASVI-QR- code), then the item
+     * code in bold, the item name on up to two lines, and a small brand line, inside a thin border.
+     */
+    public static function labelSvg(Item $item): string
+    {
+        $w = 600;
+        $qrSize = 480;
+        $qrX = ($w - $qrSize) / 2;
+        $qrY = 36;
+        $qr = (string) preg_replace('/^<\?xml[^>]*>\s*/', '', self::svg((string) $item->qr_code, $qrSize, false));
+        $qr = (string) preg_replace('/^<svg /', '<svg x="'.$qrX.'" y="'.$qrY.'" ', $qr, 1);
+
+        $x = fn (?string $t): string => htmlspecialchars((string) $t, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        $y = $qrY + $qrSize + 46;
+        $parts = [];
+        if ($item->sku) {
+            $parts[] = '<text x="300" y="'.$y.'" text-anchor="middle" font-family="Consolas, \'Courier New\', monospace" font-size="40" font-weight="700" fill="#0b2d50">'.$x($item->sku).'</text>';
+            $y += 44;
+        }
+        foreach (self::wrapName((string) $item->name, 34, 2) as $line) {
+            $parts[] = '<text x="300" y="'.$y.'" text-anchor="middle" font-family="Arial, \'Helvetica Neue\', sans-serif" font-size="27" font-weight="700" fill="#0b2d50">'.$x($line).'</text>';
+            $y += 34;
+        }
+        $y += 8;
+        $parts[] = '<text x="300" y="'.$y.'" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" letter-spacing="2" fill="#5b6b7d">ASVI INVENTORY</text>';
+        $h = $y + 26;
+
+        return '<?xml version="1.0" encoding="UTF-8"?>'."\n"
+            .'<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="'.$w.'" height="'.$h.'" viewBox="0 0 '.$w.' '.$h.'">'
+            .'<title>'.$x(trim(($item->sku ? $item->sku.' ' : '').$item->name)).'</title>'
+            .'<rect x="1" y="1" width="'.($w - 2).'" height="'.($h - 2).'" rx="18" fill="#ffffff" stroke="#9aa3ad" stroke-width="2"/>'
+            .$qr.implode('', $parts).'</svg>';
+    }
+
+    /** @return list<string> the name split into at most $maxLines lines, the last one ending in "…" if cut. */
+    public static function wrapName(string $name, int $perLine, int $maxLines): array
+    {
+        $words = preg_split('/\s+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $lines = [];
+        $line = '';
+        $cut = false;
+        foreach ($words as $i => $word) {
+            while (mb_strlen($word) > $perLine) { // one very long word: break it
+                if ($line !== '') { $lines[] = $line; $line = ''; }
+                $lines[] = mb_substr($word, 0, $perLine);
+                $word = mb_substr($word, $perLine);
+            }
+            $try = $line === '' ? $word : $line.' '.$word;
+            if (mb_strlen($try) <= $perLine) { $line = $try; continue; }
+            $lines[] = $line;
+            $line = $word;
+        }
+        if ($line !== '') { $lines[] = $line; }
+        if (count($lines) > $maxLines) {
+            $lines = array_slice($lines, 0, $maxLines);
+            $cut = true;
+        }
+        if ($cut) {
+            $last = rtrim(mb_substr($lines[$maxLines - 1], 0, $perLine - 1), ' -,');
+            $lines[$maxLines - 1] = $last.'…';
+        }
+
+        return $lines;
     }
 
     public function label(Item $item): View

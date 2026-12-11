@@ -48,37 +48,57 @@
     <i class="bi bi-qr-code-scan"></i>
     <span>Scan QR</span>
 </a>
-@else
-<a href="{{ route('portal.index') }}"
-   class="asvi-nav-link mt-1 {{ request()->routeIs('portal.index') ? 'active' : '' }}">
-    <i class="bi bi-grid-1x2"></i>
-    <span>Home</span>
-</a>
 
+<div class="asvi-nav-section">Account</div>
+
+<a href="{{ route('account.password.edit') }}"
+   class="asvi-nav-link {{ request()->routeIs('account.password.*') ? 'active' : '' }}">
+    <i class="bi bi-key"></i>
+    <span>Change Password</span>
+</a>
+@else
 @php
     $portalModules = \App\Http\Controllers\PortalController::modulesForUser(auth()->user());
 
     // Dashboard is listed with the modules, as on the Home page.
-    $navModules = collect($portalModules)->keyBy('key')->put('dashboard', [
-        'key' => 'dashboard',
-        'title' => 'Dashboard',
-        'icon' => 'bi-speedometer2',
-        'url' => route('dashboard'),
-        'allowed' => true,
-    ]);
+    // Home and Change Password are listed with the modules so they can sit in the groups below.
+    $navModules = collect($portalModules)->keyBy('key')
+        ->put('home', [
+            'key' => 'home',
+            'title' => 'Home',
+            'icon' => 'bi-grid-1x2',
+            'url' => route('portal.index'),
+            'allowed' => true,
+        ])
+        ->put('dashboard', [
+            'key' => 'dashboard',
+            'title' => 'Dashboard',
+            'icon' => 'bi-speedometer2',
+            'url' => route('dashboard'),
+            'allowed' => true,
+        ])
+        ->put('change-password', [
+            'key' => 'change-password',
+            'title' => 'Change Password',
+            'icon' => 'bi-key',
+            'url' => route('account.password.edit'),
+            'allowed' => true,
+        ]);
 
     // Visual grouping only - keep in step with the groups in portal/index.blade.php.
     $navGroups = [
+        'Overview' => ['home', 'dashboard', 'transaction-history'],
         'Stock in & out' => ['purchase-orders', 'warehouse'],
-        (config('inventory.modules.physical_count') ? 'Planning & counts' : 'Inventory') => ['item-catalog', 'project-materials', 'material-request', 'physical-count'],
-        'Reports & admin' => ['dashboard', 'transaction-history', 'admin-settings'],
+        'Inventory' => ['item-catalog', 'project-materials', 'material-request', 'physical-count'],
     ];
+    $navSettings = ['admin-settings', 'change-password'];
 
-    // Any module not listed above (e.g. added later) still shows, in its own group.
-    $navUngrouped = $navModules->keys()->diff(collect($navGroups)->flatten());
+    // Any module not listed (e.g. added later) still shows, under "More"; Settings stays last.
+    $navUngrouped = $navModules->keys()->diff(collect($navGroups)->flatten())->diff($navSettings);
     if ($navUngrouped->isNotEmpty()) {
         $navGroups['More'] = $navUngrouped->all();
     }
+    $navGroups['Settings'] = $navSettings;
 @endphp
 
 @foreach($navGroups as $navGroupTitle => $navKeys)
@@ -90,6 +110,8 @@
     @foreach($navGroupModules as $navModule)
         @php
             $isActive = request()->is('coming-soon/' . $navModule['key'])
+                || ($navModule['key'] === 'home' && request()->routeIs('portal.index'))
+                || ($navModule['key'] === 'change-password' && request()->routeIs('account.password.*'))
                 || ($navModule['key'] === 'dashboard' && request()->routeIs('dashboard'))
                 || ($navModule['key'] === 'item-catalog' && request()->routeIs('items.*', 'categories.*', 'suppliers.*'))
                 || ($navModule['key'] === 'warehouse' && request()->routeIs('warehouse.*'))
@@ -112,11 +134,3 @@
 @endforeach
 
 @endif
-
-<div class="asvi-nav-section">Account</div>
-
-<a href="{{ route('account.password.edit') }}"
-   class="asvi-nav-link {{ request()->routeIs('account.password.*') ? 'active' : '' }}">
-    <i class="bi bi-key"></i>
-    <span>Change Password</span>
-</a>

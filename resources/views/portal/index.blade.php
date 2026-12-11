@@ -28,16 +28,18 @@
 
     // Visual grouping only; module data and permissions come from the controller unchanged.
     $moduleGroups = [
+        'Overview' => ['dashboard', 'transaction-history'],
         'Stock in & out' => ['purchase-orders', 'warehouse'],
-        (config('inventory.modules.physical_count') ? 'Planning & counts' : 'Inventory') => ['item-catalog', 'project-materials', 'material-request', 'physical-count'],
-        'Reports & admin' => ['dashboard', 'transaction-history', 'admin-settings'],
+        'Inventory' => ['item-catalog', 'project-materials', 'material-request', 'physical-count'],
     ];
+    $settingsGroup = ['admin-settings'];
 
-    // Any module not listed above (e.g. added later) still shows, in its own group.
-    $ungrouped = $moduleCards->keys()->diff(collect($moduleGroups)->flatten());
+    // Any module not listed (e.g. added later) still shows, under "More"; Settings stays last.
+    $ungrouped = $moduleCards->keys()->diff(collect($moduleGroups)->flatten())->diff($settingsGroup);
     if ($ungrouped->isNotEmpty()) {
         $moduleGroups['More'] = $ungrouped->all();
     }
+    $moduleGroups['Settings'] = $settingsGroup;
 @endphp
 
 @section('content')

@@ -125,6 +125,7 @@
                         <button class="btn btn-outline-secondary" type="button" id="scanGo">OK</button>
                     </div>
                     <div id="scanResult" class="small mt-2" role="status"></div>
+                    <div class="mt-2"><span data-asvi-sound-toggle></span></div>
                 </div>
             </div>
         </div>
@@ -203,6 +204,7 @@
             if (!res.ok || !res.data.item) {
                 result.className = 'small mt-2 text-danger';
                 result.textContent = (res.data.message || 'Unknown QR code.') + ' (' + raw + ')';
+                AsviQr.feedback('error', res.data.message || 'Unknown QR code.');
                 return;
             }
             raw = String(res.data.item.sku || '').toUpperCase();
@@ -212,6 +214,7 @@
             document.getElementById('scanBadge').classList.remove('d-none');
             result.className = 'small mt-2 text-success fw-semibold';
             result.textContent = 'PO ' + poNumber + ' confirmed.';
+            if (window.AsviQr) AsviQr.feedback('ok', 'PO ' + poNumber + ' confirmed');
             return;
         }
         const row = rows.find(function (r) { return r.dataset.sku === raw; });
@@ -220,15 +223,24 @@
             if (box.disabled) {
                 result.className = 'small mt-2 text-muted';
                 result.textContent = raw + ' is already fully received.';
+                if (window.AsviQr) AsviQr.feedback('duplicate', raw + ' is already fully received');
+                return;
+            }
+            if (box.checked) {
+                result.className = 'small mt-2 text-muted';
+                result.textContent = raw + ' is already ticked. Check the quantity.';
+                if (window.AsviQr) AsviQr.feedback('duplicate', 'Already scanned: ' + raw);
                 return;
             }
             box.checked = true; sync(row);
+            if (window.AsviQr) AsviQr.feedback('ok', 'Ticked: ' + raw);
             result.className = 'small mt-2 text-success fw-semibold';
             result.textContent = raw + ' ticked. Check the quantity.';
             return;
         }
         result.className = 'small mt-2 text-danger';
         result.textContent = raw + ' is not on PO ' + poNumber + '.';
+        if (window.AsviQr) AsviQr.feedback('error', raw + ' is not on PO ' + poNumber);
     }
 
     if (window.AsviQr) {

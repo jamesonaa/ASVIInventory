@@ -30,6 +30,7 @@
                 </div>
                 <label class="btn btn-outline-primary w-100 mb-2" for="qrPhoto" style="min-height: 44px;"><i class="bi bi-camera me-1"></i>Take a photo of the label</label>
                     <input type="file" id="qrPhoto" accept="image/*" capture="environment" class="d-none">
+                <div class="d-flex justify-content-end mb-2"><span data-asvi-sound-toggle></span></div>
                 <div id="qrStatus" class="small text-muted mb-3" role="status"></div>
 
                 <label for="qrManual" class="form-label small fw-semibold mb-1">USB scanner or type the code</label>
@@ -127,9 +128,10 @@
         if (res.ok && res.data.item) {
             showItem(res.data.code, res.data.item);
             setStatus(cam.isRunning() ? 'Found. Scan another label any time.' : 'Found.', 'info');
-            if (navigator.vibrate) navigator.vibrate(60);
+            AsviQr.feedback('ok', 'Found: ' + (res.data.item.sku ? res.data.item.sku + ' ' : '') + res.data.item.name);
         } else {
             showError(res.data.code || code, res.data.message || 'Unknown QR code.');
+            AsviQr.feedback('error', res.data.message || 'Unknown QR code.');
             setStatus(cam.isRunning() ? 'Scanner still on. Try another label.' : '', 'info');
         }
     }

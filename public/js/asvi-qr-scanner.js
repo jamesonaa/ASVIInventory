@@ -179,6 +179,7 @@
             status('Reading the photo…', 'info');
             const code = await fromImageFile(file);
             if (!code) {
+                feedback('error', 'No QR code found in the photo');
                 status('No QR code found in the photo. Try again closer, so the label fills most of the picture, in good light.', 'error');
                 return;
             }
@@ -186,8 +187,99 @@
         });
     }
 
+    /* ---- Scan feedback: a beep, a buzz on phones, and a big banner, so staff know what happened ---- */
+    const SOUND_KEY = 'asviScanSound';
+    let audio = null;
+    function soundOn() { try { return window.localStorage.getItem(SOUND_KEY) !== 'off'; } catch (e) { return true; } }
+    function unlockAudio() {
+        // Phones only allow sound after a tap: create / wake the audio engine on the first one.
+        try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            if (!audio) audio = new Ctx();
+            if (audio.state === 'suspended') audio.resume();
+        } catch (e) { /* no sound on this browser */ }
+    }
+    ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, unlockAudio, { passive: true }); });
+
+    function tone(freq, start, ms, type, gain) {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = type; o.frequency.value = freq;
+        const t = audio.currentTime + start;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+        o.connect(g); g.connect(audio.destination);
+        o.start(t); o.stop(t + ms / 1000 + 0.02);
+    }
+    function beep(kind) {
+        if (!soundOn()) return;
+        unlockAudio();
+        if (!audio || audio.state !== 'running') return;
+        if (kind === 'ok') tone(1000, 0, 120, 'sine', 0.35);
+        else if (kind === 'duplicate') { tone(620, 0, 110, 'sine', 0.35); tone(620, 0.18, 110, 'sine', 0.35); }
+        else tone(250, 0, 250, 'square', 0.18);
+    }
+
+    let toastEl = null, toastTimer = null;
+    function toast(kind, text) {
+        if (!toastEl) {
+            toastEl = document.createElement('div');
+            toastEl.setAttribute('role', 'status');
+            toastEl.setAttribute('aria-live', 'polite');
+            toastEl.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:2000;max-width:min(92vw,560px);'
+                + 'padding:14px 18px;border-radius:12px;font:700 1.05rem/1.35 "IBM Plex Sans",system-ui,sans-serif;'
+                + 'box-shadow:0 10px 30px rgba(0,0,0,.25);display:none;align-items:center;gap:10px;pointer-events:none;';
+            document.body.appendChild(toastEl);
+        }
+        const look = {
+            ok: ['#1F7A44', '#fff', '✔'],
+            duplicate: ['#F6B719', '#3a2a00', '↺'],
+            error: ['#B42318', '#fff', '✖'],
+        }[kind] || ['#082B51', '#fff', 'ℹ'];
+        toastEl.style.background = look[0];
+        toastEl.style.color = look[1];
+        toastEl.innerHTML = '<span style="font-size:1.5rem;line-height:1" aria-hidden="true">' + look[2] + '</span><span></span>';
+        toastEl.lastChild.textContent = text;
+        toastEl.style.display = 'flex';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.style.display = 'none'; }, kind === 'error' ? 3200 : 2200);
+    }
+
+    /* kind: 'ok' (added / found), 'duplicate' (already scanned), 'error' (unknown or invalid code). */
+    function feedback(kind, text) {
+        beep(kind);
+        if (navigator.vibrate) { try { navigator.vibrate(kind === 'ok' ? 80 : kind === 'duplicate' ? [60, 60, 60] : 200); } catch (e) { /* ignore */ } }
+        if (text) toast(kind, text);
+    }
+
+    /* "Sound on / off" buttons: any element with data-asvi-sound-toggle becomes one (remembered on this device). */
+    function initSoundToggles() {
+        document.querySelectorAll('[data-asvi-sound-toggle]:not([data-ready])').forEach(function (el) {
+            el.setAttribute('data-ready', '1');
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-sm btn-outline-secondary';
+            function paint() {
+                const on = soundOn();
+                b.innerHTML = '<i class="bi ' + (on ? 'bi-volume-up' : 'bi-volume-mute') + ' me-1" aria-hidden="true"></i>Sound ' + (on ? 'on' : 'off');
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            }
+            b.addEventListener('click', function () {
+                try { window.localStorage.setItem(SOUND_KEY, soundOn() ? 'off' : 'on'); } catch (e) { /* ignore */ }
+                document.querySelectorAll('[data-asvi-sound-toggle] button').forEach(function (x) { x.dispatchEvent(new Event('asvi-repaint')); });
+                if (soundOn()) beep('ok');
+            });
+            b.addEventListener('asvi-repaint', paint);
+            paint();
+            el.appendChild(b);
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSoundToggles); else initSoundToggles();
+
     window.AsviQr = {
         camera: camera, lookup: lookup, keyboardWedge: keyboardWedge,
         canUseLiveCamera: canUseLiveCamera, fromImageFile: fromImageFile, photoInput: photoInput,
+        feedback: feedback, soundOn: soundOn,
     };
 })(window);

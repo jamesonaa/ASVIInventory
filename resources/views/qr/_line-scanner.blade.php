@@ -13,6 +13,7 @@
             <input type="text" class="form-control font-monospace" id="drQrInput" placeholder="USB scanner or type ASVI-QR-…" autocomplete="off" spellcheck="false">
             <button type="button" class="btn btn-outline-secondary" id="drQrGo">Add</button>
         </div>
+        <span data-asvi-sound-toggle></span>
     </div>
     <video id="drQrVideo" class="w-100 rounded d-none" style="max-height: 220px; object-fit: cover; background: #000;" playsinline muted></video>
     <div class="small mt-1" id="drQrMsg" role="status">Scan an item's QR label to put it on the next empty line. Then enter the quantity.</div>
@@ -61,11 +62,13 @@ document.addEventListener('DOMContentLoaded', function () {
         busy = false;
         if (!res.ok || !res.data.item) {
             say((res.data.message || 'Unknown QR code.') + ' (' + (res.data.code || code) + ')', 'error');
+            AsviQr.feedback('error', res.data.message || 'Unknown QR code.');
             return;
         }
         const item = res.data.item;
         if (!item.is_active) {
             say(item.sku + ' ' + item.name + ' is inactive and cannot be received.', 'error');
+            AsviQr.feedback('error', item.sku + ' is inactive and cannot be received');
             return;
         }
         const already = Array.from(rows.querySelectorAll('.line-item-id')).find(function (h) { return h.value === String(item.id); });
@@ -73,6 +76,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const qty = already.closest('.line-row').querySelector('.line-qty');
             qty.focus();
             say(item.sku + ' is already on a line. Update its quantity.', 'ok');
+            AsviQr.feedback('duplicate', 'Already scanned: ' + item.sku + ' ' + item.name);
             return;
         }
         const row = nextEmptyRow();
@@ -83,6 +87,7 @@ document.addEventListener('DOMContentLoaded', function () {
         qty.step = decimalUnits.includes(item.unit) ? '0.01' : '1';
         if (!cam.isRunning()) qty.focus();
         say('Added ' + item.sku + ' ' + item.name + '. Enter the quantity, then scan the next item.', 'ok');
+        AsviQr.feedback('ok', 'Added: ' + item.sku + ' ' + item.name);
     }
 
     function stopCam() {

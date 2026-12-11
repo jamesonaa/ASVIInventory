@@ -129,7 +129,8 @@ class ItemQrCodeTest extends TestCase
         $this->actingAs($this->warehouse())->get(route('qr.scan'))
             ->assertOk()->assertSee('Start Scanner')->assertSee('Stop Scanner')->assertSee('vendor/jsqr/jsQR.js', false)
             // Phones on a plain http:// address can't use the live camera: a photo of the label works instead.
-            ->assertSee('Take a photo of the label')->assertSee('capture="environment"', false);
+            ->assertSee('Take a photo of the label')->assertSee('capture="environment"', false)
+            ->assertSee('data-asvi-sound-toggle', false); // beep / buzz / banner on each scan, with a Sound on/off button
 
         $po = PurchaseOrder::query()->create([
             'po_number' => 'PO-QR-1', 'supplier_id' => Supplier::query()->value('id'), 'order_date' => now()->toDateString(),

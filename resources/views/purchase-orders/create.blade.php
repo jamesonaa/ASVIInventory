@@ -227,7 +227,8 @@
             <div class="po-section-title">Items {!! $req !!}</div>
             <div class="po-scanbar">
                 <button type="button" class="btn btn-asvi-primary" id="openQr" data-bs-toggle="modal" data-bs-target="#poQrModal"><i class="bi bi-qr-code-scan me-1"></i>Scan QR</button>
-                <span class="small text-muted">Scan an item's QR label to add it, or type the code or name below. A USB scanner works too.</span>
+                <span class="small text-muted me-auto">Scan an item's QR label to add it, or type the code or name below. A USB scanner works too.</span>
+                <span data-asvi-sound-toggle></span>
             </div>
             <datalist id="itemOptions">
                 @foreach($items as $item)
@@ -306,6 +307,7 @@
                     <div id="poQrResult" class="small mt-2" role="status" aria-live="polite"></div>
                 </div>
                 <div class="modal-footer">
+                    <span class="me-auto" data-asvi-sound-toggle></span>
                     <button type="button" class="btn btn-asvi-primary" data-bs-dismiss="modal">Done</button>
                 </div>
             </div>
@@ -527,10 +529,12 @@
         if (!res.ok || !res.data.item) {
             qrResult.className = 'small mt-2 text-danger';
             qrResult.textContent = (res.data && res.data.message) || 'That code could not be read.';
+            AsviQr.feedback('error', qrResult.textContent);
             return;
         }
         const r = addScannedItem(res.data.item);
         const msg = (r.added ? 'Added ' : 'Already on the list: ') + r.label + (res.data.item.is_active ? '' : ' (inactive item)');
+        AsviQr.feedback(r.added ? 'ok' : 'duplicate', (r.added ? 'Added: ' : 'Already scanned: ') + r.label);
         qrResult.className = 'small mt-2 text-success';
         qrResult.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>' + esc(msg) + '. Scan the next one, or press Done.';
         toast.className = 'small mb-2 text-success';

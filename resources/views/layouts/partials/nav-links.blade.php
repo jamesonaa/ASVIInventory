@@ -37,6 +37,12 @@
     <span>Current Inventory</span>
 </a>
 
+<a href="{{ route('project-materials.index') }}"
+   class="asvi-nav-link {{ request()->routeIs('project-materials.*') ? 'active' : '' }}">
+    <i class="bi bi-buildings"></i>
+    <span>Project Materials</span>
+</a>
+
 <a href="{{ route('qr.scan') }}"
    class="asvi-nav-link {{ request()->routeIs('qr.*') ? 'active' : '' }}">
     <i class="bi bi-qr-code-scan"></i>
@@ -64,7 +70,7 @@
     // Visual grouping only - keep in step with the groups in portal/index.blade.php.
     $navGroups = [
         'Stock in & out' => ['purchase-orders', 'warehouse'],
-        (config('inventory.modules.physical_count') ? 'Planning & counts' : 'Inventory') => ['item-catalog', 'material-request', 'physical-count'],
+        (config('inventory.modules.physical_count') ? 'Planning & counts' : 'Inventory') => ['item-catalog', 'project-materials', 'material-request', 'physical-count'],
         'Reports & admin' => ['dashboard', 'transaction-history', 'admin-settings'],
     ];
 
@@ -88,6 +94,7 @@
                 || ($navModule['key'] === 'item-catalog' && request()->routeIs('items.*', 'categories.*', 'suppliers.*'))
                 || ($navModule['key'] === 'warehouse' && request()->routeIs('warehouse.*'))
                 || ($navModule['key'] === 'purchase-orders' && request()->routeIs('purchase-orders.*'))
+                || ($navModule['key'] === 'project-materials' && request()->routeIs('project-materials.*'))
                 || ($navModule['key'] === 'material-request' && request()->routeIs('material-requests.*'))
                 || ($navModule['key'] === 'physical-count' && request()->routeIs('physical-count.*'))
                 || ($navModule['key'] === 'transaction-history' && request()->routeIs('transaction-history.*'))

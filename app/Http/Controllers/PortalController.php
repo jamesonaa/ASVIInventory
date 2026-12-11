@@ -28,6 +28,15 @@ class PortalController extends Controller
                 'route_name' => 'items.index',
             ],
             [
+                'key' => 'project-materials',
+                'title' => 'Project Materials',
+                'description' => 'See every item issued to each project, with totals per item; print or export to CSV.',
+                'icon' => 'bi-buildings',
+                'roles' => ['Admin', 'Staff', 'Crew Lead', 'Warehouse Staff'],
+                'phase' => 'Active',
+                'route_name' => 'project-materials.index',
+            ],
+            [
                 'key' => 'material-request',
                 'title' => 'Material Request',
                 'description' => 'Submit and track site material requests for solar installations.',

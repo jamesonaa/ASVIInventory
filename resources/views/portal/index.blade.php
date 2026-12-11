@@ -29,7 +29,7 @@
     // Visual grouping only; module data and permissions come from the controller unchanged.
     $moduleGroups = [
         'Stock in & out' => ['purchase-orders', 'warehouse'],
-        (config('inventory.modules.physical_count') ? 'Planning & counts' : 'Inventory') => ['item-catalog', 'material-request', 'physical-count'],
+        (config('inventory.modules.physical_count') ? 'Planning & counts' : 'Inventory') => ['item-catalog', 'project-materials', 'material-request', 'physical-count'],
         'Reports & admin' => ['dashboard', 'transaction-history', 'admin-settings'],
     ];
 

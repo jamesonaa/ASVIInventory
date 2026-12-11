@@ -8,6 +8,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\MaterialRequestController;
 use App\Http\Controllers\PhysicalCountController;
+use App\Http\Controllers\ProjectMaterialsController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\QrCodeController;
@@ -142,6 +143,14 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::get('/items/{item}/qr/label', [QrCodeController::class, 'label'])->name('items.qr.label');
         Route::get('/qr/scan', [QrCodeController::class, 'scanner'])->name('qr.scan');
         Route::get('/qr/lookup', [QrCodeController::class, 'lookup'])->middleware('throttle:120,1')->name('qr.lookup');
+    });
+
+    // Project Materials (read-only): what was issued to each project, from the ledger's Issued tab
+    Route::middleware('role:admin,staff,crew_lead,warehouse')->group(function (): void {
+        Route::get('/project-materials', [ProjectMaterialsController::class, 'index'])->name('project-materials.index');
+        Route::get('/project-materials/{project}', [ProjectMaterialsController::class, 'show'])->name('project-materials.show');
+        Route::get('/project-materials/{project}/print', [ProjectMaterialsController::class, 'print'])->name('project-materials.print');
+        Route::get('/project-materials/{project}/export', [ProjectMaterialsController::class, 'export'])->name('project-materials.export');
     });
 
     Route::get('/items/{item}', [ItemController::class, 'show'])

@@ -8,6 +8,8 @@
     };
 @endphp
 
+@php $ledgerStatusText = ['OK' => 'Approved', 'Reorder' => 'Pending']; @endphp
+
 {{-- Phone: one card per item (code, name, on hand, status). --}}
 <div class="d-md-none catalog-cards">
     @foreach($items as $item)
@@ -22,7 +24,7 @@
             <div class="catalog-card-side">
                 <span class="catalog-card-qty">{{ \App\Models\Item::formatQuantity((float) $item->current_stock, $item->unit) }} <small>{{ $item->unit }}</small></span>
                 <span class="catalog-status catalog-status-{{ $statusKey($ledgerStatus) }}">
-                    <span class="catalog-dot catalog-dot-{{ $statusKey($ledgerStatus) }}"></span>{{ $ledgerStatus }}
+                    <span class="catalog-dot catalog-dot-{{ $statusKey($ledgerStatus) }}"></span>{{ $ledgerStatusText[$ledgerStatus] ?? $ledgerStatus }}
                 </span>
                 @include('items.partials.qr-button', ['item' => $item])
             </div>
@@ -74,7 +76,7 @@
                     <td class="asvi-num{{ $zero($item->min_stock_level) }}">{{ $fmt($item->min_stock_level) }}</td>
                     <td class="text-nowrap">
                         <span class="catalog-status catalog-status-{{ $statusKey($ledgerStatus) }}">
-                            <span class="catalog-dot catalog-dot-{{ $statusKey($ledgerStatus) }}"></span>{{ $ledgerStatus }}
+                            <span class="catalog-dot catalog-dot-{{ $statusKey($ledgerStatus) }}"></span>{{ $ledgerStatusText[$ledgerStatus] ?? $ledgerStatus }}
                         </span>
                         @unless($item->is_active)
                             <span class="badge text-bg-secondary ms-1">Inactive</span>

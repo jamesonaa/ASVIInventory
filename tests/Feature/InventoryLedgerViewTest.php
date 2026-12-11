@@ -45,7 +45,7 @@ class InventoryLedgerViewTest extends TestCase
             ->get(route('items.index', ['q' => 'ASVI-001']))
             ->assertOk()
             ->assertSeeInOrder(['Item Code', 'Particular', 'Specs', 'Unit', 'BOQ Part', 'Category', 'Beginning', 'Delivered', 'Issued', 'Adjustments', 'On Hand', 'Reorder Level', 'Status'])
-            ->assertSeeInOrder(['ASVI-001', 'IAN SOLAR IAN670-132BCDGF - Solar Panel', '670W N-Type Bifacial BC', 'pc', 'A. MAIN COMPONENTS', 'Solar Panels', '40', '60', '60', '-1', '39', '20', 'OK']);
+            ->assertSeeInOrder(['ASVI-001', 'IAN SOLAR IAN670-132BCDGF - Solar Panel', '670W N-Type Bifacial BC', 'pc', 'A. MAIN COMPONENTS', 'Solar Panels', '40', '60', '60', '-1', '39', '20', 'Approved']);
     }
 
     public function test_status_filters_use_sheet_labels(): void

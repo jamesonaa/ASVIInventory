@@ -116,7 +116,7 @@
                     @if($ledgerMode)
                         @foreach($ledgerStatusFilters as $key => $label)
                             <a href="{{ $chipQuery($key) }}" data-status="{{ $key }}" class="catalog-chip {{ $status === $key ? 'is-active' : '' }}" @if($status === $key) aria-current="true" @endif>
-                                <span class="catalog-dot catalog-dot-{{ $chipDot($label) }}"></span>{{ $label }}
+                                <span class="catalog-dot catalog-dot-{{ $chipDot($label) }}"></span>{{ ['OK' => 'Approved', 'Reorder' => 'Pending'][$label] ?? $label }}
                                 <span class="catalog-chip-count">{{ $ledgerCounts[$key] ?? 0 }}</span>
                             </a>
                         @endforeach

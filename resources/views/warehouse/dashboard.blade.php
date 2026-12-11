@@ -37,17 +37,17 @@
 
     <div class="wh-actions">
         <a href="{{ route('warehouse.receive.index') }}" class="wh-action primary">
-            <span class="wh-action-icon"><i class="bi bi-box-arrow-in-down"></i></span>
+            <span class="wh-action-icon wh-action-pollo"><img src="{{ asset('images/pollo-receive.jpg') }}" alt="" width="64" height="64"></span>
             <span class="wh-action-text"><span class="wh-action-title">Receive</span><span class="wh-action-sub">Check in a delivery against its PO</span></span>
             <i class="bi bi-chevron-right wh-action-go"></i>
         </a>
         <a href="{{ route('warehouse.deliver.index') }}" class="wh-action deliver">
-            <span class="wh-action-icon"><i class="bi bi-truck"></i></span>
+            <span class="wh-action-icon wh-action-pollo"><img src="{{ asset('images/pollo-deliver.jpg') }}" alt="" width="64" height="64"></span>
             <span class="wh-action-text"><span class="wh-action-title">Deliver</span><span class="wh-action-sub">Send items out to a client site</span></span>
             <i class="bi bi-chevron-right wh-action-go"></i>
         </a>
         <a href="{{ route('warehouse.schedules.index') }}" class="wh-action schedules">
-            <span class="wh-action-icon"><i class="bi bi-calendar-week"></i></span>
+            <span class="wh-action-icon wh-action-pollo"><img src="{{ asset('images/pollo-schedules.jpg') }}" alt="" width="64" height="64"></span>
             <span class="wh-action-text"><span class="wh-action-title">Schedules</span><span class="wh-action-sub">@if($outgoing['unscheduled'] > 0){{ $outgoing['unscheduled'] }} waiting for a dispatch date @else Dispatch dates and list of schedule @endif</span></span>
             <i class="bi bi-chevron-right wh-action-go"></i>
         </a>
@@ -56,7 +56,7 @@
     <div class="asvi-card">
         <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
             <span class="fw-bold small">Last received</span>
-            <a href="{{ route('items.index') }}" class="small">Current inventory &rsaquo;</a>
+            <a href="{{ route('items.index') }}" class="small wh-card-link">Current inventory &rsaquo;</a>
         </div>
         @if($recent->isEmpty())
             <div class="p-4 text-center small text-muted">Nothing received yet. Tap Receive to start.</div>

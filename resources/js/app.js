@@ -1,4 +1,5 @@
 import './bootstrap';
+import './page-loader';
 import * as bootstrap from 'bootstrap';
 import Chart from 'chart.js/auto';
 

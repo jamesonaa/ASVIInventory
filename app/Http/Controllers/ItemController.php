@@ -100,6 +100,8 @@ class ItemController extends Controller
         $outOfStockCount = (clone $baseCountQuery)
             ->whereRaw('(current_stock - reserved_stock) <= 0')
             ->count();
+        // "In stock": the same items the warehouse dashboard's Count tile counts (on hand above zero).
+        $inStockCount = (clone $baseCountQuery)->where('current_stock', '>', 0)->count();
 
         $ledgerMode = (bool) config('inventory.sheet_is_master');
         $boqPart = trim($request->string('boq_part')->toString());
@@ -120,6 +122,8 @@ class ItemController extends Controller
             }
             if (isset(self::LEDGER_STATUS_FILTERS[$status])) {
                 $this->applyLedgerStatus($itemsQuery, $status);
+            } elseif ($status === 'in_stock') {
+                $itemsQuery->where('items.current_stock', '>', 0);
             }
         } else {
             match ($status) {
@@ -128,6 +132,7 @@ class ItemController extends Controller
                     ->whereRaw('(current_stock - reserved_stock) > 0')
                     ->whereRaw('(current_stock - reserved_stock) <= min_stock_level'),
                 'out_of_stock' => $itemsQuery->whereRaw('(current_stock - reserved_stock) <= 0'),
+                'in_stock' => $itemsQuery->where('items.current_stock', '>', 0),
                 default => null,
             };
         }
@@ -156,6 +161,7 @@ class ItemController extends Controller
                 'all' => $allCount,
                 'below_min' => $belowMinCount,
                 'out_of_stock' => $outOfStockCount,
+                'in_stock' => $inStockCount,
             ],
             'ledgerMode' => $ledgerMode,
             'ledgerCounts' => $ledgerCounts ?? [],

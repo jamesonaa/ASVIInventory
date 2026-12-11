@@ -315,6 +315,28 @@ class WarehouseReceiveTest extends TestCase
             ->assertSee('let step = 2;', false);
     }
 
+    public function test_dashboard_tiles_open_the_lists_they_count(): void
+    {
+        Item::query()->update(['current_stock' => 0]);
+        $inStock = Item::query()->where('is_active', true)->orderBy('id')->take(3)->get();
+        $inStock->each(fn (Item $i) => $i->forceFill(['current_stock' => 5])->save());
+
+        foreach ([$this->warehouseUser(), $this->admin()] as $user) {
+            $page = $this->actingAs($user)->get(route('warehouse.dashboard'))->assertOk()
+                ->assertSee('href="'.route('warehouse.receive.index').'"', false)
+                ->assertSee('href="'.e(route('items.index', ['status' => 'in_stock'])).'"', false)
+                ->assertSee('href="'.route('warehouse.schedules.index').'"', false)
+                ->assertSee('wh-tile-link', false);
+
+            // Count tile = the Inventory List "In stock" filter.
+            $this->actingAs($user)->get(route('items.index', ['status' => 'in_stock']))->assertOk()
+                ->assertSee($inStock[0]->sku)->assertSee($inStock[2]->sku)
+                ->assertViewHas('items', fn ($items) => $items->total() === 3);
+            $this->actingAs($user)->get(route('warehouse.receive.index'))->assertOk();
+            $this->actingAs($user)->get(route('warehouse.schedules.index'))->assertOk();
+        }
+    }
+
     public function test_admin_enters_a_purchase_order_with_checks(): void
     {
         $admin = $this->admin();

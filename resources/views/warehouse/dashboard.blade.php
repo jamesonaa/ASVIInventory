@@ -19,21 +19,24 @@
 
     <div class="d-flex justify-content-end small text-muted mb-1" aria-live="off"><span data-live-stamp><i class="bi bi-arrow-repeat me-1"></i>Updates by itself</span></div>
     <div class="wh-tiles" data-live-refresh="wh-tiles">
-        <div class="wh-tile incoming">
+        <a href="{{ route('warehouse.receive.index') }}" class="wh-tile wh-tile-link incoming">
             <div class="wh-tile-top"><span class="wh-tile-label">Incoming</span><span class="wh-tile-icon"><i class="bi bi-box-arrow-in-down"></i></span></div>
             <div class="wh-tile-value">{{ number_format($incoming['pos']) }}</div>
             <div class="wh-tile-note">PO{{ $incoming['pos'] === 1 ? '' : 's' }} waiting &middot; {{ $fmt($incoming['units']) }} units not yet received</div>
-        </div>
-        <div class="wh-tile current">
+            <span class="wh-tile-view">View <i class="bi bi-chevron-right"></i></span>
+        </a>
+        <a href="{{ route('items.index', ['status' => 'in_stock']) }}" class="wh-tile wh-tile-link current">
             <div class="wh-tile-top"><span class="wh-tile-label">Count</span><span class="wh-tile-icon"><i class="bi bi-boxes"></i></span></div>
             <div class="wh-tile-value">{{ number_format($current['items']) }}</div>
             <div class="wh-tile-note">items in stock now &middot; {{ $fmt($current['units']) }} units on hand</div>
-        </div>
-        <div class="wh-tile outgoing">
+            <span class="wh-tile-view">View <i class="bi bi-chevron-right"></i></span>
+        </a>
+        <a href="{{ route('warehouse.schedules.index') }}" class="wh-tile wh-tile-link outgoing">
             <div class="wh-tile-top"><span class="wh-tile-label">Outgoing</span><span class="wh-tile-icon"><i class="bi bi-box-arrow-up"></i></span></div>
             <div class="wh-tile-value">{{ number_format($outgoing['count']) }}</div>
             <div class="wh-tile-note">deliver{{ $outgoing['count'] === 1 ? 'y' : 'ies' }} to go out &middot; {{ $fmt($outgoing['units']) }} units set aside</div>
-        </div>
+            <span class="wh-tile-view">View <i class="bi bi-chevron-right"></i></span>
+        </a>
     </div>
 
     <div class="wh-actions">

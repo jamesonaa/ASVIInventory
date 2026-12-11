@@ -9,6 +9,15 @@
     .wh-tile.incoming { --tone: var(--asvi-gold); --tint: rgba(246, 183, 25, .16); }
     .wh-tile.current { --tone: #2E7D4F; --tint: rgba(46, 125, 79, .12); }
     .wh-tile.outgoing { --tone: #8A97A6; --tint: rgba(138, 151, 166, .14); }
+    a.wh-tile-link { display: block; color: inherit; text-decoration: none; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+    a.wh-tile-link:hover { color: inherit; border-color: var(--tone); box-shadow: 0 10px 22px rgba(8, 43, 81, .12); transform: translateY(-2px); }
+    a.wh-tile-link:focus-visible { outline: 3px solid var(--asvi-gold); outline-offset: 2px; }
+    a.wh-tile-link { padding-bottom: 34px; }
+    .wh-tile-view { position: absolute; right: 16px; bottom: 12px; font-size: 12px; font-weight: 700; color: var(--tone); opacity: .85; }
+    .wh-tile.incoming .wh-tile-view { color: #8A6400; }
+    .wh-tile.outgoing .wh-tile-view { color: #5b6573; }
+    a.wh-tile-link:hover .wh-tile-view { opacity: 1; }
+    @media (prefers-reduced-motion: reduce) { a.wh-tile-link, a.wh-tile-link:hover { transition: none; transform: none; } }
     .wh-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .wh-tile-label { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--asvi-text-muted); }
     .wh-tile-icon { width: 38px; height: 38px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: var(--tint); color: var(--tone); font-size: 1.2rem; flex-shrink: 0; }

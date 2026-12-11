@@ -113,7 +113,7 @@
                         @foreach($ledgerStatusFilters as $key => $label)
                             <a href="{{ $chipQuery($key) }}"
                                class="btn btn-sm {{ $status === $key ? 'btn-asvi-primary' : 'btn-outline-secondary bg-white' }}">
-                                <span class="badge {{ \App\Services\Ledger\StockStatus::badgeClass($label) }} me-1">&nbsp;</span>{{ $label }} <span class="ms-1 opacity-75">{{ $ledgerCounts[$key] ?? 0 }}</span>
+                                <span class="badge {{ \App\Services\Ledger\StockStatus::badgeClass($label) }} me-1">&nbsp;</span>{{ ['OK' => 'Approved', 'Reorder' => 'Pending'][$label] ?? $label }} <span class="ms-1 opacity-75">{{ $ledgerCounts[$key] ?? 0 }}</span>
                             </a>
                         @endforeach
                     @else

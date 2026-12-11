@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'ASVI Inventory') — Apollo Solar Ventures Inc.</title>
-    <link rel="icon" type="image/png" href="{{ asset('images/asvi-logo.png') }}">
-    <link rel="shortcut icon" type="image/png" href="{{ asset('images/asvi-logo.png') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32.png') }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/favicon-192.png') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/apple-touch-icon.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
 </head>
@@ -30,6 +31,8 @@
             </footer>
         </div>
     </div>
+
+    @include('layouts.partials.page-loader')
 
     @stack('scripts')
 </body>

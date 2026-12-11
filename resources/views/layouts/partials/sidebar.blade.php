@@ -1,7 +1,7 @@
 {{-- Desktop Sidebar --}}
 <aside class="asvi-sidebar d-none d-lg-flex">
     <a href="{{ route('portal.index') }}" class="asvi-sidebar-brand">
-        <img src="{{ asset('images/asvi-logo.png') }}" alt="Apollo Solar Ventures Inc." class="asvi-brand-logo bg-white rounded-circle p-1">
+        <img src="{{ asset('images/asvi-logo-pollo.png') }}" alt="Apollo Solar Ventures Inc." class="asvi-brand-logo asvi-brand-logo--pollo" width="50" height="36">
         <div>
             <div class="asvi-brand-title">ASVI Inventory</div>
             <div class="asvi-brand-subtitle">Apollo Solar Ventures Inc.</div>
@@ -25,7 +25,7 @@
      aria-labelledby="asviMobileSidebarLabel">
     <div class="offcanvas-header border-bottom border-light border-opacity-10">
         <a href="{{ route('portal.index') }}" class="d-flex align-items-center gap-2 text-decoration-none text-white" id="asviMobileSidebarLabel">
-            <img src="{{ asset('images/asvi-logo.png') }}" alt="Apollo Solar Ventures Inc." class="asvi-brand-logo bg-white rounded-circle p-1">
+            <img src="{{ asset('images/asvi-logo-pollo.png') }}" alt="Apollo Solar Ventures Inc." class="asvi-brand-logo asvi-brand-logo--pollo" width="50" height="36">
             <div>
                 <div class="asvi-brand-title">ASVI Inventory</div>
                 <div class="asvi-brand-subtitle">Apollo Solar Ventures Inc.</div>

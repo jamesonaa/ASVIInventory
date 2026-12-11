@@ -1459,3 +1459,123 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) {
     .asvi-user-btn { transition: none; }
 }
+
+/* =========================================================
+   Sidebar: Pollo logo and bolder, easier-to-read nav text
+   ========================================================= */
+.asvi-brand-logo.asvi-brand-logo--pollo {
+    width: auto;
+    height: 36px;
+    max-width: 52px;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+}
+
+.asvi-sidebar-brand {
+    gap: 10px;
+    padding-left: 12px;
+    padding-right: 12px;
+}
+
+.asvi-sidebar .asvi-brand-title,
+.asvi-offcanvas-sidebar .asvi-brand-title {
+    font-size: 0.95rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+}
+
+.asvi-sidebar .asvi-brand-subtitle,
+.asvi-offcanvas-sidebar .asvi-brand-subtitle {
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.asvi-nav-section {
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.62);
+}
+
+.asvi-nav-link {
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.asvi-nav-link i {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.asvi-nav-link.active {
+    font-weight: 700;
+}
+
+.asvi-sidebar-footer {
+    font-weight: 500;
+}
+
+/* =========================================================
+   Page-change loader (resources/js/page-loader.js)
+   Thin gold bar at the top after 0.3s.
+   ========================================================= */
+.asvi-loadbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    z-index: 2000;
+    pointer-events: none;
+    opacity: 0;
+    transform: scaleX(0);
+    transform-origin: left center;
+    background: linear-gradient(90deg, #F4B223, #ffd36b);
+    box-shadow: 0 0 8px rgba(244, 178, 35, 0.6);
+}
+
+.asvi-loadbar.is-active {
+    opacity: 1;
+    animation: asvi-loadbar-grow 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+
+@keyframes asvi-loadbar-grow {
+    0% { transform: scaleX(0); }
+    15% { transform: scaleX(0.35); }
+    50% { transform: scaleX(0.7); }
+    100% { transform: scaleX(0.92); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .asvi-loadbar.is-active {
+        animation: none;
+        transform: scaleX(0.6);
+    }
+}
+
+/* =========================================================
+   Breadcrumbs (.asvi-page-context): brand colours instead of
+   the browser's default blue underlined links.
+   ========================================================= */
+.asvi-page-context {
+    font-weight: 600;
+    color: #6b7785;
+}
+
+.asvi-page-context a {
+    color: var(--asvi-navy);
+    font-weight: 700;
+    text-decoration: none;
+    border-radius: 4px;
+    padding: 2px 0;
+    transition: color 0.12s ease;
+}
+
+.asvi-page-context a:hover {
+    color: #b07f00;
+    text-decoration: underline;
+    text-decoration-color: #F4B223;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+}
+
+.asvi-page-context a:focus-visible {
+    outline: 2px solid #F4B223;
+    outline-offset: 2px;
+}

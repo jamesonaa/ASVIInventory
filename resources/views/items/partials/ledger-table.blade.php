@@ -1,4 +1,6 @@
 {{-- Same columns as the "Stock On Hand" tab of the ASVI Inventory Ledger Google Sheet. --}}
+{{-- Display names only; the status values from the sheet stay OK / Reorder. --}}
+@php $ledgerStatusText = ['OK' => 'Approved', 'Reorder' => 'Pending']; @endphp
 {{-- Phone: one compact row per item (code, name, on hand, status). --}}
 <div class="d-md-none">
     @foreach($items as $item)
@@ -11,7 +13,7 @@
             </span>
             <span class="text-end flex-shrink-0">
                 <span class="d-block fw-bold fs-5">{{ \App\Models\Item::formatQuantity((float) $item->current_stock, $item->unit) }} <small class="fw-normal text-muted fs-6">{{ $item->unit }}</small></span>
-                <span class="badge {{ \App\Services\Ledger\StockStatus::badgeClass($ledgerStatus) }}">{{ $ledgerStatus }}</span>
+                <span class="badge {{ \App\Services\Ledger\StockStatus::badgeClass($ledgerStatus) }}">{{ $ledgerStatusText[$ledgerStatus] ?? $ledgerStatus }}</span>
             </span>
         </a>
     @endforeach
@@ -58,7 +60,7 @@
                     <td class="asvi-num fw-bold">{{ $fmt($item->current_stock) }}</td>
                     <td class="asvi-num text-muted">{{ $fmt($item->min_stock_level) }}</td>
                     <td class="text-nowrap">
-                        <span class="badge {{ \App\Services\Ledger\StockStatus::badgeClass($ledgerStatus) }}">{{ $ledgerStatus }}</span>
+                        <span class="badge {{ \App\Services\Ledger\StockStatus::badgeClass($ledgerStatus) }}">{{ $ledgerStatusText[$ledgerStatus] ?? $ledgerStatus }}</span>
                         @unless($item->is_active)
                             <span class="badge text-bg-secondary ms-1">Inactive</span>
                         @endunless

@@ -18,6 +18,9 @@ use App\Http\Controllers\DeliverController;
 use App\Http\Controllers\WarehouseController;
 use Illuminate\Support\Facades\Route;
 
+// One-time phone setup for the https:// scanner address (read-only, no sign-in needed).
+Route::view('/phone-setup', 'phone.setup')->name('phone.setup');
+
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->name('login.attempt');

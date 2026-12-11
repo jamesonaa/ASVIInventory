@@ -139,4 +139,15 @@ class ItemQrCodeTest extends TestCase
         $this->actingAs(User::query()->where('email', 'wh@example.test')->first())->get(route('warehouse.receive.show', $po))
             ->assertOk()->assertSee('asvi-qr-scanner.js', false)->assertSee('ASVI-QR-')->assertSee('Take a photo of the label');
     }
+
+    public function test_phone_setup_page_is_open_and_offers_only_the_public_certificate(): void
+    {
+        $this->get(route('phone.setup'))->assertOk()
+            ->assertSee('Download certificate')->assertSee('asvi-local-ca.crt', false)
+            ->assertSee('Certificate Trust Settings')->assertSee('https://192.168.101.29:8443', false);
+
+        $this->assertFileExists(public_path('asvi-local-ca.crt'));
+        $this->assertStringNotContainsString('PRIVATE KEY', (string) file_get_contents(public_path('asvi-local-ca.crt')));
+        $this->assertFileDoesNotExist(public_path('asvi-local-ca.key'));
+    }
 }

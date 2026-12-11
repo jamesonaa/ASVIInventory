@@ -21,6 +21,10 @@ class SheetMasterLockTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // These tests cover the Material Request and Physical Count modules, which are hidden by
+        // default (config/inventory.php "modules"); switch them on to keep testing their rules.
+        config(['inventory.modules.material_requests' => true, 'inventory.modules.physical_count' => true]);
         $this->seed(DemoDataSeeder::class);
         config(['inventory.sheet_is_master' => true]);
     }

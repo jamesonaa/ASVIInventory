@@ -199,7 +199,8 @@ class DashboardController extends Controller
                 'label' => 'New Request',
                 'icon' => 'bi-clipboard-plus',
                 'url' => route('material-requests.index'),
-                'allowed' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_CREW_LEAD]),
+                'allowed' => config('inventory.modules.material_requests')
+                    && $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_CREW_LEAD]),
             ],
             [
                 'label' => 'Deliver',

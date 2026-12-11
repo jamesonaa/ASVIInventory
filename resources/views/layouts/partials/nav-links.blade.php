@@ -64,7 +64,7 @@
     // Visual grouping only - keep in step with the groups in portal/index.blade.php.
     $navGroups = [
         'Stock in & out' => ['purchase-orders', 'warehouse'],
-        'Planning & counts' => ['item-catalog', 'material-request', 'physical-count'],
+        (config('inventory.modules.physical_count') ? 'Planning & counts' : 'Inventory') => ['item-catalog', 'material-request', 'physical-count'],
         'Reports & admin' => ['dashboard', 'transaction-history', 'admin-settings'],
     ];
 

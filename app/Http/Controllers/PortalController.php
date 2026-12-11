@@ -17,7 +17,7 @@ class PortalController extends Controller
      */
     public static function modules(): array
     {
-        return [
+        $modules = [
             [
                 'key' => 'item-catalog',
                 'title' => 'Inventory List',
@@ -82,6 +82,15 @@ class PortalController extends Controller
                 'route_name' => 'admin.index',
             ],
         ];
+
+        // Modules switched off in config/inventory.php ("modules") are left out of Home and the menus.
+        $switches = ['material-request' => 'material_requests', 'physical-count' => 'physical_count'];
+
+        return array_values(array_filter(
+            $modules,
+            fn (array $module): bool => ! isset($switches[$module['key']])
+                || (bool) config('inventory.modules.'.$switches[$module['key']], false),
+        ));
     }
 
     /**

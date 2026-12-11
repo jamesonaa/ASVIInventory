@@ -2,6 +2,16 @@
 
 return [
     /*
+     | Optional modules. Material Request and Physical Count were removed from the app on
+     | 2026-12-11 at the owner's request: their menus, Home cards and pages are hidden, but the
+     | code, tables and data are kept. Set the switch to true (or the env value) to bring one back.
+     */
+    'modules' => [
+        'material_requests' => (bool) env('INVENTORY_MODULE_MATERIAL_REQUESTS', false),
+        'physical_count' => (bool) env('INVENTORY_MODULE_PHYSICAL_COUNT', false),
+    ],
+
+    /*
      | When true, the Google Sheet ledger is the master copy of the inventory. The routes below
      | are refused and their forms are greyed out, because anything entered in the app would be
      | overwritten or contradicted by the next sync. Set INVENTORY_SHEET_IS_MASTER=false to

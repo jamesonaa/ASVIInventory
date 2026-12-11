@@ -60,7 +60,9 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::get('/purchase-orders/{purchaseOrder}/print', [PurchaseOrderController::class, 'print'])->name('purchase-orders.print');
     });
 
-    // Material Requests (Admin, Staff [read-only], Crew Lead [scoped])
+    // Material Requests (Admin, Staff [read-only], Crew Lead [scoped]).
+    // Hidden unless config('inventory.modules.material_requests') is on.
+    Route::middleware('module:material_requests')->group(function (): void {
     Route::get('/material-requests', [MaterialRequestController::class, 'index'])
         ->middleware('role:admin,staff,crew_lead')
         ->name('material-requests.index');
@@ -83,6 +85,7 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::post('/material-requests/{materialRequest}/reject', [MaterialRequestController::class, 'reject'])
             ->name('material-requests.reject');
     });
+    });
 
     Route::middleware('role:admin,staff')->group(function (): void {
         Route::post('/items', [ItemController::class, 'store'])->name('items.store');
@@ -96,10 +99,12 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::delete('/subcategories/{subcategory}', [CategoryController::class, 'destroySubcategory'])->name('subcategories.destroy');
         Route::resource('suppliers', SupplierController::class)->except(['show', 'create', 'edit']);
 
-        // Physical Count
-        Route::get('/physical-count', [PhysicalCountController::class, 'index'])->name('physical-count.index');
-        Route::post('/physical-count', [PhysicalCountController::class, 'store'])->name('physical-count.store');
-        Route::get('/physical-count/sessions/{session}', [PhysicalCountController::class, 'show'])->name('physical-count.show');
+        // Physical Count (hidden unless config('inventory.modules.physical_count') is on)
+        Route::middleware('module:physical_count')->group(function (): void {
+            Route::get('/physical-count', [PhysicalCountController::class, 'index'])->name('physical-count.index');
+            Route::post('/physical-count', [PhysicalCountController::class, 'store'])->name('physical-count.store');
+            Route::get('/physical-count/sessions/{session}', [PhysicalCountController::class, 'show'])->name('physical-count.show');
+        });
 
         // Transaction History
         Route::get('/transaction-history', [TransactionHistoryController::class, 'index'])->name('transaction-history.index');
@@ -108,8 +113,10 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
 
     // Admin-only Physical Count Approvals, Transaction Reversals & Admin Settings
     Route::middleware('role:admin')->group(function (): void {
-        Route::post('/physical-count/counts/{physicalCount}/approve', [PhysicalCountController::class, 'approve'])->name('physical-count.counts.approve');
-        Route::post('/physical-count/counts/{physicalCount}/reject', [PhysicalCountController::class, 'reject'])->name('physical-count.counts.reject');
+        Route::middleware('module:physical_count')->group(function (): void {
+            Route::post('/physical-count/counts/{physicalCount}/approve', [PhysicalCountController::class, 'approve'])->name('physical-count.counts.approve');
+            Route::post('/physical-count/counts/{physicalCount}/reject', [PhysicalCountController::class, 'reject'])->name('physical-count.counts.reject');
+        });
         Route::post('/transaction-history/{stockTransaction}/reverse', [TransactionHistoryController::class, 'reverse'])->name('transaction-history.reverse');
 
         // Cancelling a Purchase Order stays with Admin

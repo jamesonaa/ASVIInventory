@@ -85,15 +85,15 @@
         @php $groupCards = collect($keys)->map(fn ($key) => $moduleCards->get($key))->filter(); @endphp
         @continue($groupCards->isEmpty())
 
-        <section class="home-group" aria-labelledby="home-group-{{ $loop->index }}">
+        <section class="home-group home-group-{{ \Illuminate\Support\Str::slug($groupTitle) }}" aria-labelledby="home-group-{{ $loop->index }}">
             <h3 id="home-group-{{ $loop->index }}" class="home-section-title">{{ $groupTitle }}</h3>
 
-            <div class="row row-cols-1 row-cols-md-3 g-3">
+            <div class="home-grid">
                 @foreach($groupCards as $module)
-                    <div class="col">
+                    <div>
                         <a href="{{ $module['url'] }}"
-                           class="home-module {{ ! $module['allowed'] ? 'is-restricted' : '' }}">
-                            <i class="bi {{ $module['icon'] }} home-module-icon" aria-hidden="true"></i>
+                           class="home-module home-accent-{{ $module['key'] }} {{ ! $module['allowed'] ? 'is-restricted' : '' }}">
+                            <span class="home-module-tile" aria-hidden="true"><i class="bi {{ $module['icon'] }} home-module-icon"></i></span>
                             <span class="home-module-body">
                                 <span class="home-module-title">
                                     {{ $module['title'] }}

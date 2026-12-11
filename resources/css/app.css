@@ -1758,3 +1758,130 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
         flex-shrink: 0;
     }
 }
+
+/* ---------------------------------------------------------------
+   Home: a colour for each module card, fuller grid, gentle hover
+   --------------------------------------------------------------- */
+.home-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+}
+
+.home-grid > div {
+    display: flex;
+}
+
+/* Each card reads its colours from these three variables. */
+.home-module {
+    --accent: var(--asvi-navy);
+    --accent-tint: #E6ECF3;
+    --accent-ink: var(--asvi-navy);
+
+    position: relative;
+    width: 100%;
+    min-height: 104px;
+    padding: 18px 18px 18px 22px;
+    overflow: hidden;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.home-module::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 5px;
+    background: var(--accent);
+}
+
+.home-module:hover {
+    border-color: var(--accent);
+    box-shadow: 0 8px 20px rgba(11, 45, 80, 0.10);
+    transform: translateY(-2px);
+}
+
+.home-module-tile {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: var(--accent-tint);
+}
+
+.home-module .home-module-icon {
+    width: auto;
+    font-size: 1.45rem;
+    color: var(--accent-ink);
+}
+
+.home-module-title {
+    font-size: 15px;
+}
+
+.home-module-go {
+    color: var(--accent-ink);
+    background: var(--accent-tint);
+}
+
+.home-module:hover .home-module-go {
+    color: #FFFFFF;
+    background: var(--accent-ink);
+}
+
+.home-accent-dashboard           { --accent: #082B51; --accent-tint: #E6ECF3; --accent-ink: #082B51; }
+.home-accent-transaction-history { --accent: #4F46E5; --accent-tint: #EEEFFE; --accent-ink: #3730A3; }
+.home-accent-purchase-orders     { --accent: #F6B719; --accent-tint: #FFF5D6; --accent-ink: #7A5600; }
+.home-accent-warehouse           { --accent: #2E7D4F; --accent-tint: #E5F3EA; --accent-ink: #1F5C39; }
+.home-accent-item-catalog        { --accent: #0F8B8D; --accent-tint: #DFF3F3; --accent-ink: #0B5F61; }
+.home-accent-project-materials   { --accent: #E8711A; --accent-tint: #FDEDE0; --accent-ink: #9A4409; }
+.home-accent-material-request    { --accent: #9333EA; --accent-tint: #F4EAFE; --accent-ink: #6B21A8; }
+.home-accent-physical-count      { --accent: #DB2777; --accent-tint: #FDE8F1; --accent-ink: #9D174D; }
+.home-accent-admin-settings      { --accent: #475569; --accent-tint: #ECEFF3; --accent-ink: #334155; }
+
+/* Restricted cards stay muted, whatever their colour. */
+.home-module.is-restricted {
+    --accent: #B8C0CA;
+    --accent-tint: #EEF1F4;
+    --accent-ink: #6B7785;
+}
+
+.home-module.is-restricted:hover {
+    transform: none;
+}
+
+/* Section headings: short coloured underline per group. */
+.home-group .home-section-title {
+    position: relative;
+    padding-bottom: 8px;
+}
+
+.home-group .home-section-title::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    bottom: 0;
+    width: 44px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--home-group-accent, var(--asvi-gold));
+}
+
+.home-group-overview       { --home-group-accent: #4F46E5; }
+.home-group-stock-in-out   { --home-group-accent: #F6B719; }
+.home-group-inventory      { --home-group-accent: #0F8B8D; }
+.home-group-settings       { --home-group-accent: #475569; }
+
+@media (max-width: 575.98px) {
+    .home-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .home-module:hover {
+        transform: none;
+    }
+}

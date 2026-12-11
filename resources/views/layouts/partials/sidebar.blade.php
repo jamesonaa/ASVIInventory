@@ -8,13 +8,14 @@
         </div>
     </a>
 
-    <nav class="flex-grow-1 overflow-auto py-2" aria-label="Main navigation">
-        @include('layouts.partials.nav-links')
-    </nav>
+    <div class="asvi-sidebar-panel">
+        <nav class="asvi-sidebar-nav" aria-label="Main navigation">
+            @include('layouts.partials.nav-links')
+        </nav>
 
-    <div class="asvi-sidebar-footer">
-        <div class="fw-semibold text-white-50">Main Store Operations</div>
-        <div>Internal use only</div>
+        <div class="asvi-sidebar-footer">
+            @include('layouts.partials.user-menu', ['placement' => 'sidebar'])
+        </div>
     </div>
 </aside>
 

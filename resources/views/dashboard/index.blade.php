@@ -128,131 +128,110 @@
         </div>
     </div>
 
-    {{-- Month-View Calendar --}}
-    <div class="asvi-card p-3">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-            <div>
-                <h2 class="h6 fw-bold mb-0">Operations Calendar &mdash; {{ $currentMonth->format('F Y') }}</h2>
-                <div class="text-muted" style="font-size: var(--asvi-font-label);">Supplier deliveries and project timelines by status</div>
-            </div>
-
-            <div class="d-flex flex-wrap align-items-center gap-1">
-                <a href="{{ route('dashboard', ['month' => $prevMonth]) }}" class="btn btn-sm btn-outline-secondary py-1 px-2">
-                    <i class="bi bi-chevron-left"></i> Prev
-                </a>
-                <a href="{{ route('dashboard', ['month' => now()->format('Y-m')]) }}" class="btn btn-sm btn-outline-secondary py-1 px-2">
-                    Today
-                </a>
-                <a href="{{ route('dashboard', ['month' => $nextMonth]) }}" class="btn btn-sm btn-outline-secondary py-1 px-2">
-                    Next <i class="bi bi-chevron-right"></i>
-                </a>
-            </div>
-        </div>
-
-        {{-- Color-coded Legend --}}
-        <div class="d-flex flex-wrap gap-3 mb-2" style="font-size: var(--asvi-font-label);">
-            <span class="d-inline-flex align-items-center gap-1">
-                <span class="asvi-cal-event asvi-cal-delivery d-inline-block" style="width: 12px; height: 12px; padding: 0;"></span>
-                Supplier Delivery
-            </span>
-            <span class="d-inline-flex align-items-center gap-1">
-                <span class="asvi-cal-event asvi-cal-pending d-inline-block" style="width: 12px; height: 12px; padding: 0;"></span>
-                Project: Pending
-            </span>
-            <span class="d-inline-flex align-items-center gap-1">
-                <span class="asvi-cal-event asvi-cal-ongoing d-inline-block" style="width: 12px; height: 12px; padding: 0;"></span>
-                Project: Ongoing
-            </span>
-            <span class="d-inline-flex align-items-center gap-1">
-                <span class="asvi-cal-event asvi-cal-finished d-inline-block" style="width: 12px; height: 12px; padding: 0;"></span>
-                Project: Finished
-            </span>
-        </div>
-
-        @php
-            $gridStart = $currentMonth->copy()->startOfMonth()->startOfWeek(\Carbon\CarbonInterface::SUNDAY);
-            $gridEnd = $currentMonth->copy()->endOfMonth()->endOfWeek(\Carbon\CarbonInterface::SATURDAY);
-            $todayStr = now()->toDateString();
-        @endphp
-
-        <div class="asvi-cal-scroll">
-            <div class="asvi-cal-grid">
-                @foreach(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as $dayHeader)
-                    <div class="asvi-cal-head">{{ $dayHeader }}</div>
-                @endforeach
-
-                @for($day = $gridStart->copy(); $day->lte($gridEnd); $day->addDay())
-                    @php
-                        $dayKey = $day->toDateString();
-                        $isOutside = $day->month !== $currentMonth->month;
-                        $isToday = $dayKey === $todayStr;
-                        $dayEvents = $eventsByDay[$dayKey] ?? [];
-                    @endphp
-                    <div class="asvi-cal-cell {{ $isOutside ? 'is-outside' : '' }} {{ $isToday ? 'is-today' : '' }}">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <span style="font-size: 0.72rem;" class="{{ $isToday ? 'fw-bold text-dark' : '' }}">{{ $day->day }}</span>
-                        </div>
-
-                        @foreach(array_slice($dayEvents, 0, 3) as $ev)
-                            <button type="button"
-                                    class="asvi-cal-event {{ $ev['badge_class'] }}"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#calEventModal"
-                                    data-ev-type="{{ $ev['detail_type'] }}"
-                                    data-ev-name="{{ $ev['detail_name'] }}"
-                                    data-ev-status="{{ $ev['detail_status'] }}"
-                                    data-ev-dates="{{ $ev['detail_dates'] }}"
-                                    data-ev-meta="{{ $ev['detail_meta'] }}"
-                                    title="{{ $ev['title'] }}">
-                                {{ $ev['title'] }}
-                            </button>
-                        @endforeach
-
-                        @if(count($dayEvents) > 3)
-                            <span class="text-muted" style="font-size: 0.68rem;">+{{ count($dayEvents) - 3 }} more</span>
-                        @endif
-                    </div>
-                @endfor
-            </div>
-        </div>
-    </div>
-
-    {{-- Calendar Event Detail Modal --}}
-    <div class="modal fade" id="calEventModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title fw-bold" id="calEvType">Event Details</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body small">
-                    <div class="mb-2"><span class="text-muted">Name:</span> <strong id="calEvName">—</strong></div>
-                    <div class="mb-2"><span class="text-muted">Status:</span> <strong id="calEvStatus">—</strong></div>
-                    <div class="mb-2"><span class="text-muted">Date(s):</span> <strong id="calEvDates">—</strong></div>
-                    <div><span class="text-muted">Details:</span> <span id="calEvMeta">—</span></div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>
-                </div>
-            </div>
-        </div>
-    </div>
+    {{-- Operations Calendar: compact view + full-calendar modal --}}
+    @include('dashboard.partials.operations-calendar')
 @endsection
 
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    const calModal = document.getElementById('calEventModal');
-    if (calModal) {
-        calModal.addEventListener('show.bs.modal', (event) => {
-            const btn = event.relatedTarget;
-            if (!btn) return;
-            document.getElementById('calEvType').textContent = btn.dataset.evType || 'Event Details';
-            document.getElementById('calEvName').textContent = btn.dataset.evName || '—';
-            document.getElementById('calEvStatus').textContent = btn.dataset.evStatus || '—';
-            document.getElementById('calEvDates').textContent = btn.dataset.evDates || '—';
-            document.getElementById('calEvMeta').textContent = btn.dataset.evMeta || '—';
+    // ----- Operations Calendar (full-calendar modal) -----
+    const calRoot = document.getElementById('opsCalendarModal');
+    const calDataEl = document.getElementById('opsCalData');
+    if (calRoot && calDataEl) {
+        const calData = JSON.parse(calDataEl.textContent);
+        const sideList = calRoot.querySelector('[data-ocal-side="list"]');
+        const sideDetail = calRoot.querySelector('[data-ocal-side="detail"]');
+        const setText = (key, value) => { calRoot.querySelector(`[data-ocal-d="${key}"]`).textContent = value || '—'; };
+
+        const showDetail = (id) => {
+            const ev = calData.events[id];
+            if (!ev) return;
+            const badge = calRoot.querySelector('[data-ocal-d="badge"]');
+            badge.className = `ocal-badge ocal-badge--${ev.k}`;
+            badge.textContent = calData.labels[ev.k] || ev.type;
+            setText('title', ev.title);
+            setText('nameLabel', ev.k === 'delivery' ? 'Supplier' : 'Project');
+            setText('name', ev.name);
+            setText('type', ev.type);
+            setText('status', ev.status);
+            setText('dates', ev.dates);
+            setText('meta', ev.meta);
+            calRoot.querySelectorAll('.ocal-ev.is-selected, .ocal-up.is-selected, .ocal-list-row.is-selected').forEach((el) => el.classList.remove('is-selected'));
+            calRoot.querySelectorAll(`[data-ocal-ev="${id}"]`).forEach((el) => el.classList.add('is-selected'));
+            sideList.hidden = true;
+            sideDetail.hidden = false;
+            sideDetail.querySelector('[data-ocal-back]').focus({ preventScroll: true });
+            if (window.matchMedia('(max-width: 991.98px)').matches) {
+                sideDetail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        };
+        const showList = () => {
+            sideDetail.hidden = true;
+            sideList.hidden = false;
+            calRoot.querySelectorAll('.is-selected').forEach((el) => el.classList.remove('is-selected'));
+        };
+
+        calRoot.addEventListener('click', (event) => {
+            const evBtn = event.target.closest('[data-ocal-ev]');
+            if (evBtn) { showDetail(evBtn.dataset.ocalEv); return; }
+            if (event.target.closest('[data-ocal-back]')) { showList(); return; }
+
+            const more = event.target.closest('[data-ocal-more]');
+            if (more) { more.closest('.ocal-grid-cell').classList.add('is-expanded'); return; }
+
+            const viewBtn = event.target.closest('[data-ocal-view]');
+            if (viewBtn) {
+                const view = viewBtn.dataset.ocalView;
+                calRoot.querySelectorAll('[data-ocal-view]').forEach((b) => {
+                    const on = b === viewBtn;
+                    b.classList.toggle('is-active', on);
+                    b.setAttribute('aria-selected', on ? 'true' : 'false');
+                });
+                calRoot.querySelectorAll('[data-ocal-pane]').forEach((pane) => { pane.hidden = pane.dataset.ocalPane !== view; });
+                return;
+            }
+
+            const filter = event.target.closest('[data-ocal-filter]');
+            if (filter) {
+                const on = filter.getAttribute('aria-pressed') !== 'true';
+                filter.setAttribute('aria-pressed', on ? 'true' : 'false');
+                calRoot.classList.toggle(`ocal-hide-${filter.dataset.ocalFilter}`, !on);
+            }
         });
+
+        calRoot.addEventListener('hidden.bs.modal', showList);
+
+        // Pollo announces the month when the calendar opens (the bubble also shows on hover).
+        const polloWrap = calRoot.querySelector('.ocal-pollo-wrap');
+        let polloTimer = null;
+        if (polloWrap) {
+            calRoot.addEventListener('shown.bs.modal', () => {
+                clearTimeout(polloTimer);
+                setTimeout(() => polloWrap.classList.add('is-talking'), 450);
+                polloTimer = setTimeout(() => polloWrap.classList.remove('is-talking'), 4200);
+            });
+            calRoot.addEventListener('hidden.bs.modal', () => {
+                clearTimeout(polloTimer);
+                polloWrap.classList.remove('is-talking');
+            });
+        }
+
+        // The compact calendar opens the modal with Enter/Space too.
+        const mini = document.querySelector('.ocal-mini');
+        if (mini) {
+            mini.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    window.bootstrap.Modal.getOrCreateInstance(calRoot).show();
+                }
+            });
+        }
+
+        // Prev / Today / Next inside the modal reload the page; open the modal again afterwards.
+        if (new URLSearchParams(window.location.search).has('calendar') && window.bootstrap) {
+            window.bootstrap.Modal.getOrCreateInstance(calRoot).show();
+        }
     }
 
     if (typeof window.Chart === 'undefined') return;

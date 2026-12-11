@@ -52,6 +52,10 @@
         {{-- Screen-reader announcement for sign-in errors shown without a page reload --}}
         <div id="loginStatus" class="visually-hidden" aria-live="assertive"></div>
 
+        {{-- Decorative warehouse pallets peeking out from behind the card's lower corners (hidden on phones) --}}
+        <img src="{{ asset('images/pallet-panels.png') }}" class="login-pallet login-pallet--left" alt="" aria-hidden="true" width="480" height="456" decoding="async">
+        <img src="{{ asset('images/pallet-boxes.png') }}" class="login-pallet login-pallet--right" alt="" aria-hidden="true" width="480" height="452" decoding="async">
+
         <div class="login-card">
             <div class="login-brand">
                 <img src="{{ asset('images/asvi-logo.png') }}"

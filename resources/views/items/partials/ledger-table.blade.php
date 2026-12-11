@@ -1,23 +1,37 @@
 {{-- Same columns as the "Stock On Hand" tab of the ASVI Inventory Ledger Google Sheet. --}}
-{{-- Phone: one compact row per item (code, name, on hand, status). --}}
-<div class="d-md-none">
+@php
+    $statusKey = fn (string $label): string => match ($label) {
+        \App\Services\Ledger\StockStatus::OK => 'ok',
+        \App\Services\Ledger\StockStatus::REORDER => 'reorder',
+        \App\Services\Ledger\StockStatus::NEGATIVE => 'negative',
+        default => 'out',
+    };
+@endphp
+
+{{-- Phone: one card per item (code, name, on hand, status). --}}
+<div class="d-md-none catalog-cards">
     @foreach($items as $item)
         @php $ledgerStatus = \App\Services\Ledger\StockStatus::label($item->current_stock, $item->min_stock_level); @endphp
-        <a href="{{ route('items.show', $item) }}" class="d-flex justify-content-between align-items-center gap-2 px-1 py-2 border-bottom text-decoration-none text-dark {{ $item->is_active ? '' : 'opacity-75' }}">
-            <span style="min-width: 0;">
-                <span class="d-block asvi-code small text-muted">{{ $item->sku }}</span>
-                <span class="d-block fw-semibold">{{ $item->name }}</span>
-                @if($item->spec)<span class="d-block small text-muted">{{ $item->spec }}</span>@endif
-            </span>
-            <span class="text-end flex-shrink-0">
-                <span class="d-block fw-bold fs-5">{{ \App\Models\Item::formatQuantity((float) $item->current_stock, $item->unit) }} <small class="fw-normal text-muted fs-6">{{ $item->unit }}</small></span>
-                <span class="badge {{ \App\Services\Ledger\StockStatus::badgeClass($ledgerStatus) }}">{{ $ledgerStatus }}</span>
-            </span>
-        </a>
+        <div class="catalog-card {{ $item->is_active ? '' : 'is-inactive' }}">
+            <a href="{{ route('items.show', $item) }}" class="catalog-card-main text-decoration-none text-reset">
+                <span class="catalog-code">{{ $item->sku }}</span>
+                <span class="d-block fw-semibold mt-1">{{ $item->name }}</span>
+                @if($item->spec)<span class="d-block small text-muted text-truncate">{{ $item->spec }}</span>@endif
+                <span class="d-block small text-muted mt-1">{{ $item->category->name ?? '' }}</span>
+            </a>
+            <div class="catalog-card-side">
+                <span class="catalog-card-qty">{{ \App\Models\Item::formatQuantity((float) $item->current_stock, $item->unit) }} <small>{{ $item->unit }}</small></span>
+                <span class="catalog-status catalog-status-{{ $statusKey($ledgerStatus) }}">
+                    <span class="catalog-dot catalog-dot-{{ $statusKey($ledgerStatus) }}"></span>{{ $ledgerStatus }}
+                </span>
+                @include('items.partials.qr-button', ['item' => $item])
+            </div>
+        </div>
     @endforeach
 </div>
-<div class="table-responsive d-none d-md-block">
-    <table class="table asvi-table table-hover table-sm mb-0">
+
+<div class="table-responsive catalog-table-wrap d-none d-md-block">
+    <table class="table asvi-table catalog-table table-hover mb-0">
         <thead>
             <tr>
                 <th>Item Code</th>
@@ -30,7 +44,7 @@
                 <th class="asvi-num">Delivered</th>
                 <th class="asvi-num">Issued</th>
                 <th class="asvi-num">Adjustments</th>
-                <th class="asvi-num">On Hand</th>
+                <th class="asvi-num catalog-col-onhand">On Hand</th>
                 <th class="asvi-num">Reorder Level</th>
                 <th>Status</th>
                 <th class="text-center">QR</th>
@@ -40,25 +54,28 @@
             @foreach($items as $item)
                 @php
                     $fmt = fn ($v) => \App\Models\Item::formatQuantity((float) $v, $item->unit);
+                    $zero = fn ($v) => round((float) $v, 2) == 0 ? ' catalog-zero' : '';
                     $ledgerStatus = \App\Services\Ledger\StockStatus::label($item->current_stock, $item->min_stock_level);
                 @endphp
-                <tr class="{{ $item->is_active ? '' : 'opacity-75' }}">
-                    <td class="asvi-code fw-semibold text-nowrap">{{ $item->sku }}</td>
-                    <td>
-                        <a href="{{ route('items.show', $item) }}" class="fw-semibold text-decoration-none text-dark">{{ $item->name }}</a>
+                <tr class="{{ $item->is_active ? '' : 'is-inactive' }}">
+                    <td class="text-nowrap"><span class="catalog-code">{{ $item->sku }}</span></td>
+                    <td class="catalog-col-name">
+                        <a href="{{ route('items.show', $item) }}" class="catalog-item-link">{{ $item->name }}</a>
                     </td>
-                    <td class="small text-muted">{{ $item->spec }}</td>
-                    <td class="font-monospace">{{ $item->unit }}</td>
-                    <td class="small text-nowrap">{{ $item->category->boq_part ?? '' }}</td>
-                    <td class="small">{{ $item->category->name ?? '' }}</td>
-                    <td class="asvi-num">{{ $fmt($item->ledger_beginning ?? 0) }}</td>
-                    <td class="asvi-num">{{ $fmt($item->ledger_delivered ?? 0) }}</td>
-                    <td class="asvi-num">{{ $fmt($item->ledger_issued ?? 0) }}</td>
-                    <td class="asvi-num">{{ $fmt($item->ledger_adjustments ?? 0) }}</td>
-                    <td class="asvi-num fw-bold">{{ $fmt($item->current_stock) }}</td>
-                    <td class="asvi-num text-muted">{{ $fmt($item->min_stock_level) }}</td>
+                    <td class="catalog-col-spec">{{ $item->spec }}</td>
+                    <td><span class="catalog-unit">{{ $item->unit }}</span></td>
+                    <td class="catalog-col-meta text-nowrap">{{ $item->category->boq_part ?? '' }}</td>
+                    <td class="catalog-col-meta">{{ $item->category->name ?? '' }}</td>
+                    <td class="asvi-num{{ $zero($item->ledger_beginning ?? 0) }}">{{ $fmt($item->ledger_beginning ?? 0) }}</td>
+                    <td class="asvi-num{{ $zero($item->ledger_delivered ?? 0) }}">{{ $fmt($item->ledger_delivered ?? 0) }}</td>
+                    <td class="asvi-num{{ $zero($item->ledger_issued ?? 0) }}">{{ $fmt($item->ledger_issued ?? 0) }}</td>
+                    <td class="asvi-num{{ $zero($item->ledger_adjustments ?? 0) }}">{{ $fmt($item->ledger_adjustments ?? 0) }}</td>
+                    <td class="asvi-num catalog-col-onhand">{{ $fmt($item->current_stock) }}</td>
+                    <td class="asvi-num{{ $zero($item->min_stock_level) }}">{{ $fmt($item->min_stock_level) }}</td>
                     <td class="text-nowrap">
-                        <span class="badge {{ \App\Services\Ledger\StockStatus::badgeClass($ledgerStatus) }}">{{ $ledgerStatus }}</span>
+                        <span class="catalog-status catalog-status-{{ $statusKey($ledgerStatus) }}">
+                            <span class="catalog-dot catalog-dot-{{ $statusKey($ledgerStatus) }}"></span>{{ $ledgerStatus }}
+                        </span>
                         @unless($item->is_active)
                             <span class="badge text-bg-secondary ms-1">Inactive</span>
                         @endunless

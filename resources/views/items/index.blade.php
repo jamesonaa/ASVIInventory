@@ -11,7 +11,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
             <div>
                 <h2 class="h5 fw-bold mb-0">Inventory List</h2>
-                <div class="small text-muted">
+                <div class="small text-muted" data-live-region="count">
                     Showing {{ $items->firstItem() ?? 0 }}–{{ $items->lastItem() ?? 0 }} of {{ $items->total() }} {{ \Illuminate\Support\Str::plural('item', $items->total()) }}
                 </div>
             </div>
@@ -30,28 +30,33 @@
             </div>
         </div>
 
-        {{-- Search & Filters --}}
-        <form method="GET" action="{{ route('items.index') }}" id="catalogFilterForm" class="mb-3">
+        {{-- Search & Filters: results update live as you type or pick (see the script at the bottom). --}}
+        @php
+            $hasFilters = $search !== '' || $categoryId > 0 || $status !== '' || $showInactive || ($boqPart ?? '') !== '';
+        @endphp
+        <form method="GET" action="{{ route('items.index') }}" id="catalogFilterForm" class="catalog-filters mb-3" role="search">
             <input type="hidden" name="status" value="{{ $status }}">
 
-            <div class="row g-2 align-items-end mb-3">
-                <div class="col-12 col-lg-5">
-                    <label for="q" class="form-label small fw-semibold mb-1">Search</label>
-                    <div class="input-group">
-                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                        <input type="text"
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-xl-5">
+                    <label for="q" class="form-label catalog-filter-label">Search</label>
+                    <div class="catalog-search">
+                        <i class="bi bi-search catalog-search-icon" aria-hidden="true"></i>
+                        <input type="search"
                                id="q"
                                name="q"
                                value="{{ $search }}"
                                class="form-control"
+                               autocomplete="off"
                                placeholder="Name, code, brand, model, spec, or old name...">
+                        <span class="spinner-border spinner-border-sm catalog-search-spinner" role="status" aria-hidden="true" data-catalog-spinner></span>
                     </div>
                 </div>
 
                 @if($ledgerMode)
-                    <div class="col-12 col-sm-6 col-lg-3">
-                        <label for="boq_part" class="form-label small fw-semibold mb-1">BOQ Part</label>
-                        <select id="boq_part" name="boq_part" class="form-select" onchange="this.form.submit()">
+                    <div class="col-12 col-sm-6 col-xl-3">
+                        <label for="boq_part" class="form-label catalog-filter-label">BOQ Part</label>
+                        <select id="boq_part" name="boq_part" class="form-select">
                             <option value="">All BOQ parts</option>
                             @foreach($boqParts as $part)
                                 <option value="{{ $part }}" {{ $boqPart === $part ? 'selected' : '' }}>{{ $part }}</option>
@@ -60,8 +65,8 @@
                     </div>
                 @endif
 
-                <div class="col-12 col-sm-6 col-lg-3">
-                    <label for="category_id" class="form-label small fw-semibold mb-1">Category</label>
+                <div class="col-12 col-sm-6 col-xl-{{ $ledgerMode ? '3' : '5' }}">
+                    <label for="category_id" class="form-label catalog-filter-label">Category</label>
                     <select id="category_id" name="category_id" class="form-select">
                         <option value="">All categories</option>
                         @foreach($categories as $category)
@@ -72,28 +77,22 @@
                     </select>
                 </div>
 
-                <div class="col-12 col-sm-6 col-lg-2">
-                    <label for="per_page" class="form-label small fw-semibold mb-1">Rows per page</label>
-                    <select id="per_page" name="per_page" class="form-select" onchange="this.form.submit()">
+                <div class="col-6 col-sm-4 col-xl-1">
+                    <label for="per_page" class="form-label catalog-filter-label">Rows</label>
+                    <select id="per_page" name="per_page" class="form-select">
                         @foreach([10, 25, 50, 100] as $size)
                             <option value="{{ $size }}" {{ $perPage === $size ? 'selected' : '' }}>{{ $size }}</option>
                         @endforeach
                     </select>
                 </div>
-
-                <div class="col-12 col-lg-2 d-flex gap-2">
-                    <button type="submit" class="btn btn-outline-secondary flex-grow-1">Apply</button>
-                    @if($search !== '' || $categoryId > 0 || $status !== '' || $showInactive)
-                        <a href="{{ route('items.index') }}" class="btn btn-outline-secondary" title="Reset filters">
-                            <i class="bi bi-x-lg"></i>
-                        </a>
-                    @endif
-                </div>
             </div>
 
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                {{-- Filter Chips --}}
-                <div class="d-flex flex-wrap gap-2">
+            {{-- Enter in the search box still works, also without JavaScript. --}}
+            <button type="submit" class="visually-hidden">Search</button>
+            <noscript><button type="submit" class="btn btn-outline-secondary btn-sm mt-2">Apply filters</button></noscript>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                <div data-live-region="chips" class="catalog-chips" role="group" aria-label="Filter by stock status">
                     @php
                         $chipQuery = fn (string $targetStatus): string => route('items.index', array_filter([
                             'q' => $search !== '' ? $search : null,
@@ -103,46 +102,48 @@
                             'per_page' => $perPage !== 25 ? $perPage : null,
                             'status' => $targetStatus !== '' ? $targetStatus : null,
                         ]));
+                        $chipDot = fn (string $label): string => match ($label) {
+                            \App\Services\Ledger\StockStatus::OK => 'ok',
+                            \App\Services\Ledger\StockStatus::REORDER => 'reorder',
+                            \App\Services\Ledger\StockStatus::NEGATIVE => 'negative',
+                            default => 'out',
+                        };
                     @endphp
 
+                    <a href="{{ $chipQuery('') }}" data-status="" class="catalog-chip {{ $status === '' ? 'is-active' : '' }}" @if($status === '') aria-current="true" @endif>
+                        All <span class="catalog-chip-count">{{ $counts['all'] }}</span>
+                    </a>
                     @if($ledgerMode)
-                        <a href="{{ $chipQuery('') }}"
-                           class="btn btn-sm {{ $status === '' ? 'btn-asvi-primary' : 'btn-outline-secondary bg-white' }}">
-                            All <span class="ms-1 opacity-75">{{ $counts['all'] }}</span>
-                        </a>
                         @foreach($ledgerStatusFilters as $key => $label)
-                            <a href="{{ $chipQuery($key) }}"
-                               class="btn btn-sm {{ $status === $key ? 'btn-asvi-primary' : 'btn-outline-secondary bg-white' }}">
-                                <span class="badge {{ \App\Services\Ledger\StockStatus::badgeClass($label) }} me-1">&nbsp;</span>{{ $label }} <span class="ms-1 opacity-75">{{ $ledgerCounts[$key] ?? 0 }}</span>
+                            <a href="{{ $chipQuery($key) }}" data-status="{{ $key }}" class="catalog-chip {{ $status === $key ? 'is-active' : '' }}" @if($status === $key) aria-current="true" @endif>
+                                <span class="catalog-dot catalog-dot-{{ $chipDot($label) }}"></span>{{ $label }}
+                                <span class="catalog-chip-count">{{ $ledgerCounts[$key] ?? 0 }}</span>
                             </a>
                         @endforeach
                     @else
-                    <a href="{{ $chipQuery('') }}"
-                       class="btn btn-sm {{ $status === '' ? 'btn-asvi-primary' : 'btn-outline-secondary bg-white' }}">
-                        All <span class="ms-1 opacity-75">{{ $counts['all'] }}</span>
-                    </a>
+                        <a href="{{ $chipQuery('below_min') }}" data-status="below_min" class="catalog-chip {{ $status === 'below_min' ? 'is-active' : '' }}">
+                            <span class="catalog-dot catalog-dot-reorder"></span>Below minimum <span class="catalog-chip-count">{{ $counts['below_min'] }}</span>
+                        </a>
+                        <a href="{{ $chipQuery('out_of_stock') }}" data-status="out_of_stock" class="catalog-chip {{ $status === 'out_of_stock' ? 'is-active' : '' }}">
+                            <span class="catalog-dot catalog-dot-negative"></span>Out of stock <span class="catalog-chip-count">{{ $counts['out_of_stock'] }}</span>
+                        </a>
+                    @endif
 
-                    <a href="{{ $chipQuery('below_min') }}"
-                       class="btn btn-sm {{ $status === 'below_min' ? 'btn-asvi-primary' : 'btn-outline-secondary bg-white' }}">
-                        <span class="asvi-dot asvi-dot-warning me-1"></span>Below minimum <span class="ms-1 opacity-75">{{ $counts['below_min'] }}</span>
-                    </a>
-
-                    <a href="{{ $chipQuery('out_of_stock') }}"
-                       class="btn btn-sm {{ $status === 'out_of_stock' ? 'btn-asvi-primary' : 'btn-outline-secondary bg-white' }}">
-                        <span class="asvi-dot asvi-dot-danger me-1"></span>Out of stock <span class="ms-1 opacity-75">{{ $counts['out_of_stock'] }}</span>
-                    </a>
+                    @if($hasFilters)
+                        <a href="{{ route('items.index') }}" class="catalog-clear" data-catalog-clear>
+                            <i class="bi bi-x-circle me-1"></i>Clear filters
+                        </a>
                     @endif
                 </div>
 
-                {{-- Show Inactive & Removed --}}
-                <div class="form-check mb-0">
+                <div class="form-check form-switch mb-0">
                     <input class="form-check-input"
                            type="checkbox"
+                           role="switch"
                            id="show_inactive"
                            name="show_inactive"
                            value="1"
-                           {{ $showInactive ? 'checked' : '' }}
-                           onchange="this.form.submit()">
+                           {{ $showInactive ? 'checked' : '' }}>
                     <label class="form-check-label small fw-semibold" for="show_inactive">
                         Show inactive &amp; removed
                     </label>
@@ -150,6 +151,7 @@
             </div>
         </form>
 
+        <div data-live-region="results" class="catalog-results" aria-live="polite">
         {{-- Items Table --}}
         @if($items->isEmpty())
             <div class="text-center py-5 border rounded bg-light bg-opacity-50">
@@ -337,6 +339,7 @@
                 </div>
             </div>
         @endif
+        </div>
     </div>
 
     @include('layouts.partials.delete-modal')
@@ -429,8 +432,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const editContainer = editModalEl.querySelector('[data-item-fields]');
         const { filterSubs, syncStep } = syncContainerControls(editContainer);
 
-        document.querySelectorAll('.edit-item-btn').forEach((btn) => {
-            btn.addEventListener('click', () => {
+        // One listener for the whole page, so rows swapped in by the live filters work too.
+        document.addEventListener('click', (event) => {
+            const btn = event.target.closest('.edit-item-btn');
+            if (!btn) return;
+            {
                 const data = JSON.parse(btn.dataset.item || '{}');
                 editForm.setAttribute('action', data.action || '#');
                 document.getElementById('edit_item_id').value = data.id || '';
@@ -451,7 +457,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.getElementById('edit_old_name').value = data.old_name || '';
                 document.getElementById('edit_description').value = data.description || '';
                 document.getElementById('edit_is_active').checked = Boolean(data.is_active);
-            });
+            }
         });
     }
 });
@@ -459,4 +465,123 @@ document.addEventListener('DOMContentLoaded', () => {
 @endpush
 @endcan
     @include('items.partials.qr-modal')
+    @push('scripts')
+    <script>
+// Live filters for the Inventory List: no Apply button. Typing waits ~300 ms, other
+// filters apply at once. The page's results are fetched as HTML and swapped in place,
+// and the address bar keeps the same query string so links, paging and Back still work.
+(() => {
+    const form = document.getElementById('catalogFilterForm');
+    if (!form || !window.fetch || !window.DOMParser) return;
+
+    const statusInput = form.querySelector('input[name="status"]');
+    const searchInput = form.querySelector('input[name="q"]');
+    const defaults = { per_page: '25' };
+    let typingTimer = null;
+    let controller = null;
+
+    const buildUrl = () => {
+        const params = new URLSearchParams();
+        for (const [key, raw] of new FormData(form)) {
+            const value = String(raw).trim();
+            if (value === '' || defaults[key] === value) continue;
+            params.set(key, value);
+        }
+        const qs = params.toString();
+        return form.action + (qs ? '?' + qs : '');
+    };
+
+    const setBusy = (busy) => {
+        document.body.classList.toggle('catalog-loading', busy);
+        document.querySelectorAll('[data-live-region="results"]').forEach((el) => el.setAttribute('aria-busy', busy ? 'true' : 'false'));
+    };
+
+    const syncFormFrom = (url) => {
+        const params = new URL(url, window.location.origin).searchParams;
+        searchInput.value = params.get('q') || '';
+        statusInput.value = params.get('status') || '';
+        ['boq_part', 'category_id'].forEach((name) => {
+            const el = form.elements[name];
+            if (el) el.value = params.get(name) || '';
+        });
+        form.elements.per_page.value = params.get('per_page') || defaults.per_page;
+        form.elements.show_inactive.checked = params.get('show_inactive') === '1';
+    };
+
+    const load = async (url, historyMode = 'push') => {
+        if (controller) controller.abort();
+        controller = new AbortController();
+        setBusy(true);
+        try {
+            const response = await fetch(url, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'text/html' },
+                credentials: 'same-origin',
+                signal: controller.signal,
+            });
+            const landed = new URL(response.url);
+            if (!response.ok || landed.pathname !== new URL(form.action).pathname) {
+                window.location.href = url; // e.g. signed out: let the browser follow it
+                return;
+            }
+            const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+            document.querySelectorAll('[data-live-region]').forEach((el) => {
+                const fresh = doc.querySelector('[data-live-region="' + el.dataset.liveRegion + '"]');
+                if (fresh) el.replaceWith(document.importNode(fresh, true));
+            });
+            if (historyMode === 'push') history.pushState({ catalog: true }, '', url);
+            if (historyMode === 'replace') history.replaceState({ catalog: true }, '', url);
+        } catch (error) {
+            if (error.name !== 'AbortError') window.location.href = url;
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const applyNow = (historyMode = 'push') => {
+        clearTimeout(typingTimer);
+        load(buildUrl(), historyMode);
+    };
+
+    searchInput.addEventListener('input', () => {
+        clearTimeout(typingTimer);
+        // Typing updates the address bar without adding a Back step per keystroke.
+        typingTimer = setTimeout(() => load(buildUrl(), 'replace'), 300);
+    });
+
+    form.addEventListener('change', (event) => {
+        if (event.target === searchInput) return; // handled by the typing timer
+        applyNow();
+    });
+
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        applyNow();
+    });
+
+    document.addEventListener('click', (event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest('[data-live-region] a[href]');
+        if (!link) return;
+
+        if (link.matches('[data-status]')) {
+            event.preventDefault();
+            statusInput.value = link.dataset.status;
+            applyNow();
+        } else if (link.matches('[data-catalog-clear]')) {
+            event.preventDefault();
+            syncFormFrom(link.href);
+            applyNow();
+        } else if (link.closest('.pagination')) {
+            event.preventDefault();
+            load(link.href).then(() => form.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+        }
+    });
+
+    window.addEventListener('popstate', () => {
+        syncFormFrom(window.location.href);
+        load(window.location.href, 'none');
+    });
+})();
+    </script>
+    @endpush
 @endsection

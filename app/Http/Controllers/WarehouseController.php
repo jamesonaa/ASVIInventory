@@ -130,14 +130,14 @@ class WarehouseController extends Controller
         $lines = $result['receipt']->lines()->count();
         $message = "Received {$lines} item".($lines === 1 ? '' : 's')." from PO {$purchaseOrder->po_number}. Added to the Google Sheet (Deliveries).";
 
-        // Pull the new rows back so the stock count updates now instead of at the next scheduled sync (1 AM / 1 PM).
+        // Pull the new rows back so the stock count updates now.
         $run = $sync->run($source, SheetSyncRun::TRIGGER_MANUAL);
         if ($run->status === SheetSyncRun::STATUS_FAILED) {
-            $message .= ' Stock on hand will update at the next sync (1 AM or 1 PM), or when an admin presses Sync now.';
+            $message .= ' Stock on hand will update at the next sync (it runs again within a couple of minutes when the dashboard is open), or when an admin presses Sync now.';
         } else {
             $message .= ' Stock on hand is updated.';
         }
 
-        return redirect()->route('warehouse.dashboard')->with('success', $message);
+        return redirect()->route('warehouse.dashboard')->with('success', $message)->with('stock_changed', true);
     }
 }

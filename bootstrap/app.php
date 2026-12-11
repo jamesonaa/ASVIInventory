@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureUserHasRole::class,
             'sheet.editable' => EnsureSheetIsNotMaster::class,
             'module' => EnsureModuleEnabled::class,
+            'sheet.autosync' => \App\Http\Middleware\AutoSyncSheet::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

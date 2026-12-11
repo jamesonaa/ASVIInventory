@@ -30,7 +30,7 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
     Route::get('/', [PortalController::class, 'index'])->name('portal.index');
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('sheet.autosync')->name('dashboard');
 
     Route::get('/account/password', [PasswordController::class, 'edit'])->name('account.password.edit');
     Route::put('/account/password', [PasswordController::class, 'update'])->name('account.password.update');
@@ -38,11 +38,12 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
     // Item Catalog (Admin & Staff can CRUD; Crew Lead can view only)
     Route::get('/items', [ItemController::class, 'index'])
         ->middleware('role:admin,staff,crew_lead,warehouse')
+        ->middleware('sheet.autosync')
         ->name('items.index');
 
     // Warehouse Staff: own dashboard (Incoming / Count / Outgoing) and Receive from a Purchase Order
     Route::middleware('role:admin,warehouse')->group(function (): void {
-        Route::get('/warehouse', [WarehouseController::class, 'dashboard'])->name('warehouse.dashboard');
+        Route::get('/warehouse', [WarehouseController::class, 'dashboard'])->middleware('sheet.autosync')->name('warehouse.dashboard');
         Route::get('/warehouse/receive', [WarehouseController::class, 'receiveIndex'])->name('warehouse.receive.index');
         Route::get('/warehouse/receive/{purchaseOrder}', [WarehouseController::class, 'receiveShow'])->name('warehouse.receive.show');
         Route::post('/warehouse/receive/{purchaseOrder}', [WarehouseController::class, 'receiveStore'])->name('warehouse.receive.store');
@@ -151,8 +152,8 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
 
     // Project Materials (read-only): what was issued to each project, from the ledger's Issued tab
     Route::middleware('role:admin,staff,crew_lead,warehouse')->group(function (): void {
-        Route::get('/project-materials', [ProjectMaterialsController::class, 'index'])->name('project-materials.index');
-        Route::get('/project-materials/{project}', [ProjectMaterialsController::class, 'show'])->name('project-materials.show');
+        Route::get('/project-materials', [ProjectMaterialsController::class, 'index'])->middleware('sheet.autosync')->name('project-materials.index');
+        Route::get('/project-materials/{project}', [ProjectMaterialsController::class, 'show'])->middleware('sheet.autosync')->name('project-materials.show');
         Route::get('/project-materials/{project}/print', [ProjectMaterialsController::class, 'print'])->name('project-materials.print');
         Route::get('/project-materials/{project}/export', [ProjectMaterialsController::class, 'export'])->name('project-materials.export');
     });

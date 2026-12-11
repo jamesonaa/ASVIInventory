@@ -644,7 +644,7 @@
         <div class="asvi-page-header">
             <div>
                 <h2>Google Sheet Sync</h2>
-                <p>The ASVI Inventory Ledger Google Sheet is the master copy. The database updates from it at 1 AM and 1 PM (Windows Task Scheduler, "ASVI Sheet Sync"), and right away when stock is received or you press Sync now.</p>
+                <p>The ASVI Inventory Ledger Google Sheet is the master copy. The database updates from it right away when stock is received or dispatched, when you press Sync now, and automatically when someone opens the dashboard, Inventory List or Project Materials and the last sync is more than 2 minutes old. There is no fixed 1 AM / 1 PM schedule any more.</p>
             </div>
             <form method="POST" action="{{ route('admin.sheet-sync.run') }}">
                 @csrf

@@ -17,7 +17,8 @@
         <div class="wh-hello-date">{{ now()->format('l, F j, Y') }}</div>
     </div>
 
-    <div class="wh-tiles">
+    <div class="d-flex justify-content-end small text-muted mb-1" aria-live="off"><span data-live-stamp><i class="bi bi-arrow-repeat me-1"></i>Updates by itself</span></div>
+    <div class="wh-tiles" data-live-refresh="wh-tiles">
         <div class="wh-tile incoming">
             <div class="wh-tile-top"><span class="wh-tile-label">Incoming</span><span class="wh-tile-icon"><i class="bi bi-box-arrow-in-down"></i></span></div>
             <div class="wh-tile-value">{{ number_format($incoming['pos']) }}</div>
@@ -53,7 +54,7 @@
         </a>
     </div>
 
-    <div class="asvi-card">
+    <div class="asvi-card" data-live-refresh="wh-last-received">
         <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
             <span class="fw-bold small">Last received</span>
             <a href="{{ route('items.index') }}" class="small wh-card-link">Current inventory &rsaquo;</a>

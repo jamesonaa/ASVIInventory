@@ -17,6 +17,9 @@ class SheetSyncRun extends Model
     public const TRIGGER_MANUAL = 'manual';
     public const TRIGGER_CLI = 'cli';
 
+    /** Started by someone opening a stock page when the data was older than a couple of minutes. */
+    public const TRIGGER_AUTO = 'auto';
+
     protected $fillable = [
         'trigger',
         'status',

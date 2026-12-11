@@ -184,10 +184,10 @@ class DeliverController extends Controller
         $message = "Dispatched {$delivery->delivery_no} to {$delivery->client->name}. Written to the Google Sheet (Issued) and taken out of stock.";
         $run = $sync->run($source, SheetSyncRun::TRIGGER_MANUAL);
         if ($run->status === SheetSyncRun::STATUS_FAILED) {
-            $message .= ' The sheet check will run again at the next sync.';
+            $message .= ' The sheet check will run again within a couple of minutes.';
         }
 
-        return redirect()->route('warehouse.schedules.index')->with('success', $message);
+        return redirect()->route('warehouse.schedules.index')->with('success', $message)->with('stock_changed', true);
     }
 
     public function cancel(Request $request, Delivery $delivery, DeliveryService $service): RedirectResponse

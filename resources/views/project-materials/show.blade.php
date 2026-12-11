@@ -80,7 +80,7 @@
                     <i class="bi bi-truck fs-1 text-muted d-block mb-2"></i>
                     <h3 class="h6 fw-bold mb-1">{{ $hasFilters ? 'Nothing matches these filters' : 'No materials issued yet' }}</h3>
                     <p class="small text-muted mb-0">
-                        Rows appear here when this project is used in the ledger's Issued tab (the app syncs at 1 AM and 1 PM, and right after a dispatch).
+                        Rows appear here when this project is used in the ledger's Issued tab (the app syncs right after a dispatch).
                     </p>
                 </div>
             @else

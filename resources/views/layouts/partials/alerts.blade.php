@@ -46,7 +46,7 @@
             <div class="fw-semibold">Managed in the Google Sheet</div>
             Stock and catalog changes are made in the
             <a href="https://docs.google.com/spreadsheets/d/{{ config('google_sheets.spreadsheet_id') }}/edit" target="_blank" rel="noopener">ASVI Inventory Ledger</a>.
-            This page updates from the sheet at 1 AM and 1 PM, and right away when stock is received here or an admin presses Sync now.
+            This page updates from the sheet right away when stock is received or dispatched here, and every couple of minutes while it is open.
             Last update: {{ $sheetLastSync ? $sheetLastSync->diffForHumans() : 'not synced yet' }}.
         </div>
     </div>

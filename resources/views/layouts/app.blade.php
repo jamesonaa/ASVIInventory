@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @if(session('stock_changed'))<meta name="asvi-stock-changed" content="1">@endif
     <title>@yield('title', 'ASVI Inventory') — Apollo Solar Ventures Inc.</title>
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32.png') }}">
     <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/favicon-192.png') }}">
@@ -34,6 +35,7 @@
 
     @include('layouts.partials.page-loader')
 
+    <script src="{{ asset('js/asvi-live-refresh.js') }}" defer></script>
     @stack('scripts')
 </body>
 </html>

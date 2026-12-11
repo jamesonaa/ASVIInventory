@@ -27,7 +27,8 @@
     </div>
 
     {{-- Summary Strip --}}
-    <div class="asvi-stat-strip mb-3">
+    <div class="d-flex justify-content-end small text-muted mb-1"><span data-live-stamp><i class="bi bi-arrow-repeat me-1"></i>Updates by itself</span></div>
+    <div class="asvi-stat-strip mb-3" data-live-refresh="dash-summary">
         <div class="row row-cols-2 row-cols-lg-4 g-0">
             <div class="col border-bottom border-lg-bottom-0 border-end">
                 <div class="asvi-stat-cell">
@@ -65,6 +66,9 @@
             </div>
         </div>
     </div>
+
+    {{-- Chart figures, refreshed with the summary --}}
+    <div data-live-refresh="dash-chart-data" hidden><script type="application/json" id="dashChartData">@json(['pie' => $pieChart, 'bar' => $barChart, 'hist' => $histogramChart])</script></div>
 
     {{-- Charts Row --}}
     <div class="row g-3 mb-3">
@@ -295,6 +299,24 @@ document.addEventListener('DOMContentLoaded', () => {
             },
         });
     };
+
+    // Live refresh: put the new figures into the charts already on the page.
+    document.addEventListener('asvi:live-refreshed', () => {
+        const el = document.getElementById('dashChartData');
+        if (!el) return;
+        let fresh;
+        try { fresh = JSON.parse(el.textContent); } catch (e) { return; }
+        const pie = pieCanvas && window.Chart.getChart(pieCanvas);
+        if (pie) { pie.data.labels = fresh.pie.labels; pie.data.datasets[0].data = fresh.pie.data; pie.update('none'); }
+        const hist = histCanvas && window.Chart.getChart(histCanvas);
+        if (hist) { hist.data.labels = fresh.hist.labels; hist.data.datasets[0].data = fresh.hist.data; hist.update('none'); }
+        if (barChartInstance) {
+            Object.assign(barData, fresh.bar);
+            const mode = (document.querySelector('[data-bar-mode].active') || {}).dataset?.barMode || 'by_category';
+            const series = barData[mode];
+            if (series) { barChartInstance.data.labels = series.labels; barChartInstance.data.datasets[0].data = series.data; barChartInstance.update('none'); }
+        }
+    });
 
     if (barCanvas) {
         renderBar('by_category');

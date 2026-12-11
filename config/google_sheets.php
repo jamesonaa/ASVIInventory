@@ -18,5 +18,12 @@ return [
 
     'sync_every_minutes' => (int) env('GOOGLE_SHEETS_SYNC_MINUTES', 5),
 
+    /*
+     | No fixed schedule: receiving and dispatching sync at once, and opening the dashboard, Inventory List or
+     | Project Materials syncs (after the page is sent) when the last sync is older than this many seconds.
+     */
+    'auto_sync_on_open' => (bool) env('GOOGLE_SHEETS_AUTO_SYNC', true),
+    'auto_sync_after_seconds' => (int) env('GOOGLE_SHEETS_AUTO_SYNC_SECONDS', 120),
+
     'timeout_seconds' => 30,
 ];

@@ -127,7 +127,9 @@ class ItemQrCodeTest extends TestCase
     public function test_scanner_page_and_receiving_forms_offer_scanning(): void
     {
         $this->actingAs($this->warehouse())->get(route('qr.scan'))
-            ->assertOk()->assertSee('Start Scanner')->assertSee('Stop Scanner')->assertSee('vendor/jsqr/jsQR.js', false);
+            ->assertOk()->assertSee('Start Scanner')->assertSee('Stop Scanner')->assertSee('vendor/jsqr/jsQR.js', false)
+            // Phones on a plain http:// address can't use the live camera: a photo of the label works instead.
+            ->assertSee('Take a photo of the label')->assertSee('capture="environment"', false);
 
         $po = PurchaseOrder::query()->create([
             'po_number' => 'PO-QR-1', 'supplier_id' => Supplier::query()->value('id'), 'order_date' => now()->toDateString(),
@@ -135,6 +137,6 @@ class ItemQrCodeTest extends TestCase
         ]);
         $po->items()->create(['item_id' => Item::query()->value('id'), 'quantity_ordered' => 2, 'quantity_received' => 0, 'unit_price' => 1]);
         $this->actingAs(User::query()->where('email', 'wh@example.test')->first())->get(route('warehouse.receive.show', $po))
-            ->assertOk()->assertSee('asvi-qr-scanner.js', false)->assertSee('ASVI-QR-');
+            ->assertOk()->assertSee('asvi-qr-scanner.js', false)->assertSee('ASVI-QR-')->assertSee('Take a photo of the label');
     }
 }

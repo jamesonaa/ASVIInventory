@@ -46,11 +46,11 @@
             async start() {
                 if (running) return true;
                 if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-                    status('The camera only works on https:// or on this computer (localhost). Use a USB scanner or type the code.', 'error');
+                    status('The live camera only works on https:// or on this computer (localhost). Use "Take a photo of the label" instead, or a USB scanner, or type the code.', 'error');
                     return false;
                 }
                 if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                    status('This browser cannot use the camera. Use a USB scanner or type the code.', 'error');
+                    status('This browser cannot use the live camera. Use "Take a photo of the label" instead, or a USB scanner, or type the code.', 'error');
                     return false;
                 }
                 try {
@@ -112,5 +112,82 @@
         });
     }
 
-    window.AsviQr = { camera: camera, lookup: lookup, keyboardWedge: keyboardWedge };
+    /* Can this page use the live camera? Phones allow it only on https:// or localhost. */
+    function canUseLiveCamera() {
+        const local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        return (window.isSecureContext || local) && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    }
+
+    async function loadImage(file) {
+        // createImageBitmap turns the photo the right way up (EXIF) where the browser supports it.
+        if (window.createImageBitmap) {
+            try { return await window.createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { /* fall back */ }
+        }
+        const url = URL.createObjectURL(file);
+        try {
+            return await new Promise(function (resolve, reject) {
+                const i = new Image();
+                i.onload = function () { resolve(i); };
+                i.onerror = reject;
+                i.src = url;
+            });
+        } finally {
+            setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+        }
+    }
+
+    /* Read a QR code from a photo (the phone's camera app or a picture file). Works on plain http too.
+       Resolves to the text in the QR code, or null if none was found. */
+    async function fromImageFile(file) {
+        if (!file || !window.jsQR) return null;
+        let img;
+        try { img = await loadImage(file); } catch (e) { return null; }
+        const w = img.width || img.naturalWidth, h = img.height || img.naturalHeight;
+        if (!w || !h) return null;
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+        function attempt(sx, sy, sw, sh, max) {
+            const scale = Math.min(1, max / Math.max(sw, sh));
+            canvas.width = Math.max(1, Math.round(sw * scale));
+            canvas.height = Math.max(1, Math.round(sh * scale));
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+            const d = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const found = window.jsQR(d.data, d.width, d.height, { inversionAttempts: 'attemptBoth' });
+            return found && found.data ? String(found.data).trim() : null;
+        }
+
+        // Whole photo at about 1200 px, then smaller and larger, then the middle of the photo.
+        const tries = [
+            [0, 0, w, h, 1200], [0, 0, w, h, 800], [0, 0, w, h, 1800],
+            [w * 0.2, h * 0.2, w * 0.6, h * 0.6, 1200], [w * 0.3, h * 0.3, w * 0.4, h * 0.4, 1000],
+        ];
+        for (const t of tries) {
+            const code = attempt(t[0], t[1], t[2], t[3], t[4]);
+            if (code) return code;
+        }
+        return null;
+    }
+
+    /* Wire a "Take a photo of the label" file input: the decoded text goes to onCode, like a live scan. */
+    function photoInput(input, opts) {
+        const status = opts.onStatus || function () {};
+        input.addEventListener('change', async function () {
+            const file = input.files && input.files[0];
+            input.value = '';
+            if (!file) return;
+            status('Reading the photo…', 'info');
+            const code = await fromImageFile(file);
+            if (!code) {
+                status('No QR code found in the photo. Try again closer, so the label fills most of the picture, in good light.', 'error');
+                return;
+            }
+            opts.onCode(code);
+        });
+    }
+
+    window.AsviQr = {
+        camera: camera, lookup: lookup, keyboardWedge: keyboardWedge,
+        canUseLiveCamera: canUseLiveCamera, fromImageFile: fromImageFile, photoInput: photoInput,
+    };
 })(window);

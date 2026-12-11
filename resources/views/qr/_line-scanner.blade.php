@@ -7,6 +7,8 @@
     <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
         <button type="button" class="btn btn-sm btn-asvi-primary" id="drQrStart"><i class="bi bi-camera-video me-1"></i>Start Scanner</button>
         <button type="button" class="btn btn-sm btn-outline-secondary" id="drQrStop" disabled><i class="bi bi-stop-circle me-1"></i>Stop Scanner</button>
+        <label class="btn btn-sm btn-outline-primary mb-0" for="drQrPhoto"><i class="bi bi-camera me-1"></i>Take a photo of the label</label>
+        <input type="file" id="drQrPhoto" accept="image/*" capture="environment" class="d-none">
         <div class="input-group input-group-sm flex-grow-1" style="min-width: 200px; max-width: 320px;">
             <input type="text" class="form-control font-monospace" id="drQrInput" placeholder="USB scanner or type ASVI-QR-…" autocomplete="off" spellcheck="false">
             <button type="button" class="btn btn-outline-secondary" id="drQrGo">Add</button>
@@ -102,6 +104,11 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('drQrStop').disabled = false;
         }
     });
+    AsviQr.photoInput(document.getElementById('drQrPhoto'), { onCode: handle, onStatus: say });
+    if (!AsviQr.canUseLiveCamera()) {
+        document.querySelector('label[for="drQrPhoto"]').classList.replace('btn-outline-primary', 'btn-asvi-primary');
+        document.getElementById('drQrStart').classList.replace('btn-asvi-primary', 'btn-outline-secondary');
+    }
     document.getElementById('drQrStop').addEventListener('click', function () { stopCam(); say('Scanner off.'); });
     document.getElementById('drQrGo').addEventListener('click', function () { handle(input.value); input.value = ''; input.focus(); });
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); handle(input.value); input.value = ''; } });

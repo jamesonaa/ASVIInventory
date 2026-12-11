@@ -28,6 +28,8 @@
                     <button type="button" class="btn btn-asvi-primary flex-fill" id="qrStart"><i class="bi bi-camera-video me-1"></i>Start Scanner</button>
                     <button type="button" class="btn btn-outline-secondary flex-fill" id="qrStop" disabled><i class="bi bi-stop-circle me-1"></i>Stop Scanner</button>
                 </div>
+                <label class="btn btn-outline-primary w-100 mb-2" for="qrPhoto" style="min-height: 44px;"><i class="bi bi-camera me-1"></i>Take a photo of the label</label>
+                    <input type="file" id="qrPhoto" accept="image/*" capture="environment" class="d-none">
                 <div id="qrStatus" class="small text-muted mb-3" role="status"></div>
 
                 <label for="qrManual" class="form-label small fw-semibold mb-1">USB scanner or type the code</label>
@@ -153,6 +155,13 @@
         $('qrAgain').classList.add('d-none');
         if (!cam.isRunning()) manual.focus();
     });
+    AsviQr.photoInput($('qrPhoto'), { onCode: handle, onStatus: setStatus });
+    if (!AsviQr.canUseLiveCamera()) {
+        // A phone on http://: the live camera is blocked, so the photo button is the main action.
+        document.querySelector('label[for="qrPhoto"]').classList.replace('btn-outline-primary', 'btn-asvi-primary');
+        $('qrStart').classList.replace('btn-asvi-primary', 'btn-outline-secondary');
+        $('qrIdle').innerHTML = '<i class="bi bi-camera d-block mb-2" style="font-size: 2.5rem;"></i>Press <strong>Take a photo of the label</strong>: your camera opens and the code is read from the photo.';
+    }
     AsviQr.keyboardWedge(handle);
     window.addEventListener('pagehide', function () { cam.stop(); });
 })();

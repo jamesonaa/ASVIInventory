@@ -294,6 +294,10 @@
                 <div class="modal-body">
                     <video id="poQrVideo" class="po-qr-video d-none mb-2" playsinline muted></video>
                     <div id="poQrNote" class="small text-muted mb-2"></div>
+                    <label class="btn btn-outline-primary w-100 mb-3" for="poQrPhoto" style="min-height: 44px;">
+                        <i class="bi bi-camera me-1"></i>Take a photo of the label
+                    </label>
+                    <input type="file" id="poQrPhoto" accept="image/*" capture="environment" class="d-none">
                     <label for="poQrInput" class="form-label small fw-semibold">Or scan with a handheld scanner / type the code</label>
                     <div class="input-group">
                         <input type="text" id="poQrInput" class="form-control" placeholder="ASVI-QR-…" autocomplete="off">
@@ -535,6 +539,16 @@
         else qrModal.dataset.focusRow = Array.from(box.children).indexOf(r.row);
     }
 
+    const photoLabel = document.querySelector('label[for="poQrPhoto"]');
+    if (window.AsviQr) {
+        AsviQr.photoInput(document.getElementById('poQrPhoto'), {
+            onCode: handleCode,
+            onStatus: function (t, kind) { qrResult.className = 'small mt-2 ' + (kind === 'error' ? 'text-danger' : 'text-muted'); qrResult.textContent = t; },
+        });
+        // No live camera on this address (e.g. a phone on http://): the photo button becomes the main action.
+        if (!AsviQr.canUseLiveCamera()) { photoLabel.classList.replace('btn-outline-primary', 'btn-asvi-primary'); }
+    }
+
     document.getElementById('poQrGo').addEventListener('click', function () { handleCode(qrInput.value); qrInput.value = ''; qrInput.focus(); });
     qrInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('poQrGo').click(); } });
 
@@ -542,7 +556,12 @@
         qrResult.textContent = ''; qrModal.dataset.focusRow = '';
         qrInput.focus();
         if (!window.AsviQr) { qrNote.textContent = 'The camera scanner is not available. Use a handheld scanner or type the code.'; return; }
-        cam = cam || AsviQr.camera({ video: qrVideo, onCode: handleCode, onStatus: function (t) { qrNote.textContent = String(t).replace('press Start Scanner again', 'open Scan QR again'); } });
+        if (!AsviQr.canUseLiveCamera()) { qrNote.textContent = 'The live camera only works on https:// or on this computer. Press "Take a photo of the label": your phone\'s camera opens, and the code is read from the photo.'; return; }
+        cam = cam || AsviQr.camera({ video: qrVideo, onCode: handleCode, onStatus: function (t, kind) {
+            qrNote.textContent = kind === 'error'
+                ? 'The live camera is not available here. Press "Take a photo of the label" instead, or use a USB scanner / type the code.'
+                : String(t).replace('press Start Scanner again', 'open Scan QR again');
+        } });
         const ok = await cam.start();
         qrVideo.classList.toggle('d-none', !ok);
     });

@@ -269,7 +269,8 @@ class WarehouseReceiveTest extends TestCase
             ->assertSeeInOrder(['PO details', 'Items', 'Tracking details', 'Approved by', 'Next: Add items', 'Scan QR', 'Save PO'])
             ->assertSee('js/asvi-qr-scanner.js', false)
             ->assertSee('vendor/jsqr/jsQR.js', false)
-            ->assertSee('AsviQrLookupUrl', false);
+            ->assertSee('AsviQrLookupUrl', false)
+            ->assertSee('Take a photo of the label');
     }
 
     public function test_scanning_an_item_qr_on_the_po_form_finds_the_item_and_the_po_saves_with_it(): void

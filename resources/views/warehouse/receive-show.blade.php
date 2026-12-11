@@ -117,6 +117,8 @@
                 <div class="modal-body">
                     <video id="scanVideo" class="wh-video d-none" playsinline muted></video>
                     <div id="scanCameraNote" class="small text-muted mb-2"></div>
+                    <label class="btn btn-outline-primary w-100 mb-2" for="scanPhoto" style="min-height: 44px;"><i class="bi bi-camera me-1"></i>Take a photo of the label</label>
+                    <input type="file" id="scanPhoto" accept="image/*" capture="environment" class="d-none">
                     <label for="scanInput" class="form-label small fw-semibold">Scan with a handheld scanner, or type the code</label>
                     <div class="input-group">
                         <input type="text" id="scanInput" class="form-control" placeholder="PO number, item code or item QR" autocomplete="off">
@@ -229,6 +231,14 @@
         result.textContent = raw + ' is not on PO ' + poNumber + '.';
     }
 
+    if (window.AsviQr) {
+        AsviQr.photoInput(document.getElementById('scanPhoto'), {
+            onCode: handle,
+            onStatus: function (t, kind) { result.className = 'small mt-2 ' + (kind === 'error' ? 'text-danger' : 'text-muted'); result.textContent = t; },
+        });
+        if (!AsviQr.canUseLiveCamera()) document.querySelector('label[for="scanPhoto"]').classList.replace('btn-outline-primary', 'btn-asvi-primary');
+    }
+
     document.getElementById('scanGo').addEventListener('click', function () { handle(input.value); input.value = ''; input.focus(); });
     input.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') { e.preventDefault(); handle(input.value); input.value = ''; }
@@ -244,6 +254,10 @@
     modal.addEventListener('shown.bs.modal', async function () {
         result.textContent = '';
         input.focus();
+        if (window.AsviQr && !AsviQr.canUseLiveCamera()) {
+            note.textContent = 'The live camera only works on https:// or on this computer. Press "Take a photo of the label": your camera opens and the code is read from the photo.';
+            return;
+        }
         if (!('BarcodeDetector' in window) || !navigator.mediaDevices) {
             // Browsers without the built-in detector (e.g. Chrome or Edge on Windows): read QR codes with jsQR.
             if (window.AsviQr) {

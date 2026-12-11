@@ -263,6 +263,57 @@ class WarehouseReceiveTest extends TestCase
         $this->actingAs($user)->get(route('warehouse.receive.index'))->assertSee('PO # PO-STAFF-1');
     }
 
+    public function test_new_po_form_has_a_details_step_and_an_items_step_with_qr_scan(): void
+    {
+        $this->actingAs($this->warehouseUser())->get(route('purchase-orders.create'))->assertOk()
+            ->assertSeeInOrder(['PO details', 'Items', 'Tracking details', 'Approved by', 'Next: Add items', 'Scan QR', 'Save PO'])
+            ->assertSee('js/asvi-qr-scanner.js', false)
+            ->assertSee('vendor/jsqr/jsQR.js', false)
+            ->assertSee('AsviQrLookupUrl', false);
+    }
+
+    public function test_scanning_an_item_qr_on_the_po_form_finds_the_item_and_the_po_saves_with_it(): void
+    {
+        $user = $this->warehouseUser();
+        $panel = Item::query()->where('sku', 'ASVI-PNL-0001')->firstOrFail();
+        $this->assertNotEmpty($panel->qr_code);
+
+        // The Items step asks the lookup which item the label belongs to...
+        $found = $this->actingAs($user)->getJson(route('qr.lookup', ['code' => strtolower($panel->qr_code)]))
+            ->assertOk()
+            ->assertJsonPath('item.sku', 'ASVI-PNL-0001')
+            ->assertJsonPath('item.unit', $panel->unit)
+            ->json('item');
+        $this->actingAs($user)->getJson(route('qr.lookup', ['code' => 'NOT-A-CODE']))->assertStatus(422);
+
+        // ...and fills the line as "code | name", which saving accepts as before.
+        $this->actingAs($user)->post(route('purchase-orders.store'), $this->poDetails([
+            'po_number' => 'PO-QR-1',
+            'lines' => [['item' => $found['sku'].' | '.$found['name'], 'qty' => 3, 'price' => 6500]],
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+
+        $po = PurchaseOrder::query()->where('po_number', 'PO-QR-1')->firstOrFail();
+        $this->assertSame(1, $po->items()->count());
+        $this->assertSame($panel->id, $po->items()->first()->item_id);
+    }
+
+    public function test_a_failed_po_save_keeps_every_detail_and_line(): void
+    {
+        $this->actingAs($this->warehouseUser())
+            ->from(route('purchase-orders.create'))
+            ->post(route('purchase-orders.store'), $this->poDetails([
+                'po_number' => 'PO-KEEP-1',
+                'lines' => [['item' => 'NOPE | x', 'qty' => 2, 'price' => 100]],
+            ]))
+            ->assertRedirect(route('purchase-orders.create'))
+            ->assertSessionHasErrors();
+
+        $this->get(route('purchase-orders.create'))->assertOk()
+            ->assertSee('value="PO-KEEP-1"', false)
+            ->assertSee('value="NOPE | x"', false)
+            ->assertSee('let step = 2;', false);
+    }
+
     public function test_admin_enters_a_purchase_order_with_checks(): void
     {
         $admin = $this->admin();

@@ -19,6 +19,29 @@
     .po-scan .btn { min-height: 44px; }
     .po-filled { background-color: #fff6d6 !important; border-color: #F6B719 !important; }
     .po-readas { font-size: .75rem; color: var(--bs-secondary-color); }
+
+    /* Two steps: PO details, then Items. Without JavaScript both show, one after the other. */
+    .po-steps { display: none; gap: .5rem; margin-bottom: 1rem; }
+    .po-js .po-steps { display: flex; }
+    .po-step-pill { display: flex; align-items: center; gap: .5rem; flex: 1; padding: .55rem .8rem; border-radius: .5rem; background: #EEF1F5; color: #5b6573; font-size: .85rem; font-weight: 600; border: 0; text-align: left; }
+    .po-step-pill .po-step-num { display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #fff; color: #082B51; font-weight: 700; flex-shrink: 0; }
+    .po-step-pill.is-current { background: #082B51; color: #fff; }
+    .po-step-pill.is-current .po-step-num { background: #F6B719; color: #082B51; }
+    .po-js .po-step-panel { display: none; }
+    .po-js .po-step-panel.is-current { display: block; }
+    .po-step-panel + .po-step-panel { border-top: 1px solid var(--bs-border-color); margin-top: 1.25rem; padding-top: 1.25rem; }
+    .po-js .po-step-panel + .po-step-panel { border-top: 0; margin-top: 0; padding-top: 0; }
+    .po-summary { display: none; background: #f5f2ea; border-radius: .5rem; padding: .6rem .9rem; margin-bottom: 1rem; }
+    .po-js .po-summary { display: flex; }
+    .po-step-nav, .po-back { display: none !important; }
+    .po-js .po-step-nav { display: flex !important; }
+    .po-js .po-back { display: inline-block !important; }
+    .po-scanbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .75rem; }
+    .po-scanbar .btn { min-height: 44px; }
+    .po-line.po-flash { animation: poFlash 1.2s ease; border-radius: .5rem; }
+    @keyframes poFlash { 0% { background: #fff1c2; } 100% { background: transparent; } }
+    .po-qr-video { width: 100%; max-height: 50vh; border-radius: .5rem; background: #000; object-fit: cover; }
+    @media (prefers-reduced-motion: reduce) { .po-line.po-flash { animation: none; } }
 </style>
 @endpush
 
@@ -28,6 +51,17 @@
 
     <form method="POST" action="{{ route('purchase-orders.store') }}" class="asvi-card p-3" id="poForm">
         @csrf
+        @php
+            // After a failed save, open the step that holds the first problem.
+            $headerError = collect($errors->keys())->contains(fn ($k) => ! str_starts_with($k, 'lines'));
+            $startStep = $errors->any() && ! $headerError ? 2 : 1;
+        @endphp
+        <div class="po-steps" role="tablist" aria-label="Steps">
+            <button type="button" class="po-step-pill" data-go-step="1" role="tab"><span class="po-step-num">1</span>PO details</button>
+            <button type="button" class="po-step-pill" data-go-step="2" role="tab"><span class="po-step-num">2</span>Items</button>
+        </div>
+
+        <div class="po-step-panel" data-step="1">
         {{-- Fill from a photo or file (nothing is saved until Save PO is pressed) --}}
         <div class="po-scan" id="poScan">
             <div class="d-flex flex-wrap align-items-center gap-2">
@@ -153,15 +187,54 @@
             </div>
         </div>
 
-        {{-- 4. Items --}}
+        {{-- 4. Approval --}}
+        <div class="po-section">
+            <div class="po-section-title">Approval</div>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Prepared by (Secretariat)</label>
+                    <input type="text" class="form-control" value="{{ auth()->user()->name }}" disabled>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="approved_by_name">Approved by (President) {!! $req !!}</label>
+                    <input type="text" name="approved_by_name" id="approved_by_name" value="{{ old('approved_by_name') }}" class="form-control @error('approved_by_name') is-invalid @enderror" required maxlength="120">
+                    @error('approved_by_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="notes">Notes</label>
+                    <input type="text" name="notes" id="notes" value="{{ old('notes') }}" maxlength="500" class="form-control">
+                </div>
+            </div>
+            <div class="form-text">Signatures and the supplier's conforme go on the printed copy.</div>
+        </div>
+
+            <div class="justify-content-end gap-2 mt-3 po-step-nav">
+                <a href="{{ route('purchase-orders.index') }}" class="btn btn-outline-secondary flex-fill flex-md-grow-0">Cancel</a>
+                <button type="button" class="btn btn-asvi-primary flex-fill flex-md-grow-0" data-go-step="2">Next: Add items<i class="bi bi-arrow-right ms-1"></i></button>
+            </div>
+        </div>
+
+        {{-- Step 2: Items --}}
+        <div class="po-step-panel" data-step="2">
+        <div class="po-summary flex-wrap align-items-center gap-2">
+            <div class="me-auto min-w-0 small">
+                <span class="text-muted">PO No.</span> <b id="sumPo">–</b>
+                <span class="text-muted ms-2">Supplier</span> <b id="sumSupplier">–</b>
+            </div>
+            <button type="button" class="btn btn-sm btn-link p-0" data-go-step="1"><i class="bi bi-pencil me-1"></i>Edit details</button>
+        </div>
         <div class="po-section">
             <div class="po-section-title">Items {!! $req !!}</div>
+            <div class="po-scanbar">
+                <button type="button" class="btn btn-asvi-primary" id="openQr" data-bs-toggle="modal" data-bs-target="#poQrModal"><i class="bi bi-qr-code-scan me-1"></i>Scan QR</button>
+                <span class="small text-muted">Scan an item's QR label to add it, or type the code or name below. A USB scanner works too.</span>
+            </div>
             <datalist id="itemOptions">
                 @foreach($items as $item)
                     <option value="{{ $item->sku }} | {{ $item->name }}" data-unit="{{ $item->unit }}"></option>
                 @endforeach
             </datalist>
-            <div class="small text-muted mb-2">Type the code or name, pick it from the list, then enter the quantity and unit price.</div>
+            <div id="qrToast" class="small mb-2" role="status" aria-live="polite"></div>
             @error('lines')<div class="alert alert-danger py-2 small">{{ $message }}</div>@enderror
             <div class="row g-2 d-none d-md-flex small fw-semibold text-muted mb-1">
                 <div class="col-md">Item description</div>
@@ -203,35 +276,42 @@
             </div>
         </div>
 
-        {{-- 5. Approval --}}
-        <div class="po-section">
-            <div class="po-section-title">Approval</div>
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <label class="form-label small fw-semibold">Prepared by (Secretariat)</label>
-                    <input type="text" class="form-control" value="{{ auth()->user()->name }}" disabled>
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label small fw-semibold" for="approved_by_name">Approved by (President) {!! $req !!}</label>
-                    <input type="text" name="approved_by_name" id="approved_by_name" value="{{ old('approved_by_name') }}" class="form-control @error('approved_by_name') is-invalid @enderror" required maxlength="120">
-                    @error('approved_by_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label small fw-semibold" for="notes">Notes</label>
-                    <input type="text" name="notes" id="notes" value="{{ old('notes') }}" maxlength="500" class="form-control">
-                </div>
-            </div>
-            <div class="form-text">Signatures and the supplier's conforme go on the printed copy.</div>
-        </div>
-
         <div class="d-flex justify-content-end gap-2 mt-3">
-            <a href="{{ route('purchase-orders.index') }}" class="btn btn-outline-secondary flex-fill flex-md-grow-0">Cancel</a>
-            <button type="submit" class="btn btn-asvi-primary flex-fill flex-md-grow-0">Save PO</button>
+            <button type="button" class="btn btn-outline-secondary flex-fill flex-md-grow-0 po-back" data-go-step="1"><i class="bi bi-arrow-left me-1"></i>Back</button>
+            <button type="submit" class="btn btn-asvi-primary flex-fill flex-md-grow-0" id="savePo">Save PO</button>
+        </div>
         </div>
     </form>
+
+    {{-- Scan an item's QR label (camera, USB scanner or typing) --}}
+    <div class="modal fade" id="poQrModal" tabindex="-1" aria-labelledby="poQrModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fs-6 fw-bold" id="poQrModalLabel">Scan item QR code</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <video id="poQrVideo" class="po-qr-video d-none mb-2" playsinline muted></video>
+                    <div id="poQrNote" class="small text-muted mb-2"></div>
+                    <label for="poQrInput" class="form-label small fw-semibold">Or scan with a handheld scanner / type the code</label>
+                    <div class="input-group">
+                        <input type="text" id="poQrInput" class="form-control" placeholder="ASVI-QR-…" autocomplete="off">
+                        <button class="btn btn-outline-secondary" type="button" id="poQrGo">Add</button>
+                    </div>
+                    <div id="poQrResult" class="small mt-2" role="status" aria-live="polite"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-asvi-primary" data-bs-dismiss="modal">Done</button>
+                </div>
+            </div>
+        </div>
+    </div>
 @endsection
 
 @push('scripts')
+<script src="{{ asset('vendor/jsqr/jsQR.js') }}"></script>
+<script src="{{ asset('js/asvi-qr-scanner.js') }}"></script>
 <script>
 (function () {
     const box = document.getElementById('linesBox');
@@ -338,7 +418,7 @@
                 count++;
             });
             if ((data.lines || []).length) setLines(data.lines);
-            let html = '<i class="bi bi-check-circle-fill text-success me-1"></i><b>Filled ' + count + ' field' + (count === 1 ? '' : 's') + ' and ' + (data.lines || []).length + ' item line' + ((data.lines || []).length === 1 ? '' : 's') + '.</b> Check every highlighted box against the paper PO, fill in anything still blank, then press Save PO.';
+            let html = '<i class="bi bi-check-circle-fill text-success me-1"></i><b>Filled ' + count + ' field' + (count === 1 ? '' : 's') + ' and ' + (data.lines || []).length + ' item line' + ((data.lines || []).length === 1 ? '' : 's') + '.</b> Check every highlighted box against the paper PO, fill in anything still blank, then press Next to check the items and save.';
             if ((data.notes || []).length) html += '<ul class="mb-0 mt-1 ps-3 text-body">' + data.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>';
             setStatus(html, '');
         } catch (e) {
@@ -352,6 +432,133 @@
         const input = document.getElementById(id);
         if (input) input.addEventListener('change', function () { scan(input.files[0]); });
     });
+
+    // ---- Two steps: PO details, then Items (one form, so nothing is lost) ----
+    const form = document.getElementById('poForm');
+    const panels = form.querySelectorAll('.po-step-panel');
+    let step = {{ $startStep }};
+    form.classList.add('po-js');
+
+    function stepOneValid(report) {
+        const fields = panels[0].querySelectorAll('input, select, textarea');
+        for (const f of fields) {
+            if (!f.checkValidity()) {
+                if (report) { showStep(1); f.reportValidity(); f.focus(); }
+                return false;
+            }
+        }
+        return true;
+    }
+    function showStep(n, scroll) {
+        step = n;
+        panels.forEach(function (p) { p.classList.toggle('is-current', p.dataset.step === String(n)); });
+        form.querySelectorAll('.po-step-pill').forEach(function (b) {
+            const on = b.dataset.goStep === String(n);
+            b.classList.toggle('is-current', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        if (n === 2) {
+            document.getElementById('sumPo').textContent = document.getElementById('po_number').value || '–';
+            const o = sup.selectedOptions[0];
+            document.getElementById('sumSupplier').textContent = o && o.value ? o.textContent : '–';
+        }
+        if (scroll !== false) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    form.addEventListener('click', function (e) {
+        const b = e.target.closest('[data-go-step]');
+        if (!b) return;
+        const n = parseInt(b.dataset.goStep, 10);
+        if (n === 2 && !stepOneValid(true)) return;
+        showStep(n);
+    });
+    // Saving with a missing detail: go back to step 1 and point at it.
+    document.getElementById('savePo').addEventListener('click', function (e) {
+        if (!stepOneValid(true)) e.preventDefault();
+    });
+    showStep(step, false);
+    @if($errors->any())
+        const firstBad = panels[step - 1].querySelector('.is-invalid');
+        if (firstBad) firstBad.focus();
+    @endif
+
+    // ---- Scan an item's QR label into the item lines ----
+    window.AsviQrLookupUrl = @json(route('qr.lookup'));
+    const qrModal = document.getElementById('poQrModal');
+    const qrInput = document.getElementById('poQrInput');
+    const qrResult = document.getElementById('poQrResult');
+    const qrVideo = document.getElementById('poQrVideo');
+    const qrNote = document.getElementById('poQrNote');
+    const toast = document.getElementById('qrToast');
+    let cam = null, busy = false;
+
+    function addScannedItem(item) {
+        const label = item.sku + ' | ' + item.name;
+        units[label] = item.unit || '';
+        const rows = Array.from(box.querySelectorAll('.po-line'));
+        let row = rows.find(function (r) {
+            const v = r.querySelector('.po-item').value.trim();
+            return v === item.sku || v.indexOf(item.sku + ' |') === 0;
+        });
+        let added = false;
+        if (!row) {
+            row = rows.find(function (r) { return r.querySelector('.po-item').value.trim() === ''; });
+            if (!row) { document.getElementById('addLine').click(); row = box.lastElementChild; }
+            row.querySelector('.po-item').value = label;
+            row.querySelector('.po-item').classList.remove('is-invalid');
+            added = true;
+        }
+        recalc();
+        row.classList.remove('po-flash'); void row.offsetWidth; row.classList.add('po-flash');
+        return { row: row, added: added, label: label };
+    }
+
+    async function handleCode(raw) {
+        const code = String(raw || '').trim();
+        if (!code || busy) return;
+        busy = true;
+        qrResult.className = 'small mt-2 text-muted';
+        qrResult.textContent = 'Looking up ' + code + '…';
+        const res = await AsviQr.lookup(code);
+        busy = false;
+        if (!res.ok || !res.data.item) {
+            qrResult.className = 'small mt-2 text-danger';
+            qrResult.textContent = (res.data && res.data.message) || 'That code could not be read.';
+            return;
+        }
+        const r = addScannedItem(res.data.item);
+        const msg = (r.added ? 'Added ' : 'Already on the list: ') + r.label + (res.data.item.is_active ? '' : ' (inactive item)');
+        qrResult.className = 'small mt-2 text-success';
+        qrResult.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>' + esc(msg) + '. Scan the next one, or press Done.';
+        toast.className = 'small mb-2 text-success';
+        toast.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>' + esc(msg) + '. Enter the quantity and unit price.';
+        if (!qrModal.classList.contains('show')) r.row.querySelector('.po-qty').focus();
+        else qrModal.dataset.focusRow = Array.from(box.children).indexOf(r.row);
+    }
+
+    document.getElementById('poQrGo').addEventListener('click', function () { handleCode(qrInput.value); qrInput.value = ''; qrInput.focus(); });
+    qrInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('poQrGo').click(); } });
+
+    qrModal.addEventListener('shown.bs.modal', async function () {
+        qrResult.textContent = ''; qrModal.dataset.focusRow = '';
+        qrInput.focus();
+        if (!window.AsviQr) { qrNote.textContent = 'The camera scanner is not available. Use a handheld scanner or type the code.'; return; }
+        cam = cam || AsviQr.camera({ video: qrVideo, onCode: handleCode, onStatus: function (t) { qrNote.textContent = String(t).replace('press Start Scanner again', 'open Scan QR again'); } });
+        const ok = await cam.start();
+        qrVideo.classList.toggle('d-none', !ok);
+    });
+    qrModal.addEventListener('hidden.bs.modal', function () {
+        if (cam) cam.stop();
+        qrVideo.classList.add('d-none');
+        const i = parseInt(qrModal.dataset.focusRow, 10);
+        if (!isNaN(i) && box.children[i]) setTimeout(function () { box.children[i].querySelector('.po-qty').focus(); }, 0);
+    });
+
+    // A USB scanner typing on the Items step (when no box has focus) adds the item straight away.
+    if (window.AsviQr) {
+        AsviQr.keyboardWedge(function (code) {
+            if (step === 2 && !qrModal.classList.contains('show')) handleCode(code);
+        });
+    }
 })();
 </script>
 @endpush

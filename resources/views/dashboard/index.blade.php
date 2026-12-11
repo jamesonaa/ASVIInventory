@@ -12,15 +12,11 @@
         </div>
 
         <div class="d-flex flex-wrap gap-2">
-            @foreach($quickActions as $action)
+            {{-- Only the actions this user can use; restricted ones (e.g. a turned-off module) are not shown. --}}
+            @foreach(collect($quickActions)->filter(fn ($action) => $action['allowed'])->values() as $action)
                 <a href="{{ $action['url'] }}"
-                   class="btn btn-sm {{ $action['allowed'] ? ($loop->first ? 'btn-asvi-primary' : 'btn-outline-secondary') : 'btn-outline-secondary opacity-75' }}">
+                   class="btn btn-sm {{ $loop->first ? 'btn-asvi-primary' : 'btn-outline-secondary' }}">
                     <i class="bi {{ $action['icon'] }} me-1"></i>{{ $action['label'] }}
-                    @unless($action['allowed'])
-                        <span class="asvi-badge-restricted px-1 ms-1">
-                            <i class="bi bi-lock-fill me-1"></i>Restricted
-                        </span>
-                    @endunless
                 </a>
             @endforeach
         </div>

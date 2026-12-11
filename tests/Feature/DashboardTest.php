@@ -35,15 +35,15 @@ class DashboardTest extends TestCase
             ->assertDontSee('Waiting for action')
             ->assertDontSee('Recent movements');
 
+        // Quick actions a role can't use are left out of the dashboard header (no "Restricted" buttons).
         $staffRes = $this->actingAs($staff)->get(route('dashboard'));
         $staffRes->assertStatus(200)
             ->assertSee('Add Item')
-            ->assertSee('New Request');
+            ->assertDontSee('asvi-badge-restricted', false);
 
         $crewRes = $this->actingAs($crewLead)->get(route('dashboard'));
         $crewRes->assertStatus(200)
-            ->assertSee('New Request')
-            ->assertSee('Restricted');
+            ->assertDontSee('asvi-badge-restricted', false);
     }
 
     public function test_dashboard_summary_counts_and_chart_payloads_match_database_and_exclude_soft_deleted(): void

@@ -142,11 +142,6 @@ class Item extends Model
         return $this->hasMany(DeliveryReceiptItem::class);
     }
 
-    public function stockCorrectionRequests(): HasMany
-    {
-        return $this->hasMany(StockCorrectionRequest::class);
-    }
-
     public static function allowsDecimals(?string $unit): bool
     {
         return in_array($unit, self::DECIMAL_UNITS, true);

@@ -18,10 +18,7 @@ class PurgeDemoDataCommand extends Command
 
     /** Children before parents, so foreign keys are never violated. */
     private const TABLES = [
-        'issue_draft_items',
-        'issue_drafts',
         'delivery_receipt_items',
-        'stock_correction_requests',
         'physical_counts',
         'physical_count_sessions',
         'stock_transactions',

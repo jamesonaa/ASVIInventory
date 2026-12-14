@@ -129,6 +129,14 @@ class BomCheckTest extends TestCase
         $copy = tempnam(sys_get_temp_dir(), 'bomt');
         copy($file, $copy);
 
+        // Every font in the download is Times New Roman.
+        $zip = new ZipArchive;
+        $zip->open($copy);
+        $styles = (string) $zip->getFromName('xl/styles.xml');
+        $zip->close();
+        $this->assertSame(5, substr_count($styles, '<name val="Times New Roman"/>'));
+        $this->assertStringNotContainsString('Calibri', $styles);
+
         $sheet = (new SpreadsheetReader)->read($copy, 'xlsx');
         $rows = array_values($sheet['rows']);
         $this->assertSame('BILL OF QUANTITIES (BOQ)', $rows[0][0]);

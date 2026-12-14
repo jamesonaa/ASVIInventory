@@ -50,11 +50,21 @@
                     class="home-pollo"
                     aria-label="Pollo, your inventory buddy"
                     aria-describedby="homePolloBubble">
-                <img src="{{ asset('images/pollo-home.png') }}"
-                     alt=""
-                     width="440"
-                     height="369"
-                     decoding="async">
+                <span class="home-pollo-art" data-pollo-eyes>
+                    {{-- The irises sit behind Pollo; his eye whites are see-through, so the lids frame them --}}
+                    <span class="home-eye home-eye--left" aria-hidden="true">
+                        <img src="{{ asset('images/pollo-iris.png') }}" alt="" data-pollo-iris>
+                    </span>
+                    <span class="home-eye home-eye--right" aria-hidden="true">
+                        <img src="{{ asset('images/pollo-iris.png') }}" alt="" data-pollo-iris>
+                    </span>
+                    <img class="home-pollo-img"
+                         src="{{ asset('images/pollo-home-eyes.webp') }}"
+                         alt=""
+                         width="480"
+                         height="404"
+                         decoding="async">
+                </span>
             </button>
 
             <div class="home-bubble" id="homePolloBubble" role="tooltip">
@@ -113,3 +123,55 @@
         </section>
     @endforeach
 @endsection
+
+@push('scripts')
+<script>
+    // Pollo's eyes follow the mouse. Mouse only: on touch and with reduced motion he just looks ahead.
+    (function () {
+        var art = document.querySelector('[data-pollo-eyes]');
+        if (!art) return;
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+
+        var irises = Array.prototype.slice.call(art.querySelectorAll('[data-pollo-iris]'));
+        var mouse = null;
+        var queued = false;
+
+        function look() {
+            queued = false;
+            // Both eyes aim from the point between them, so they look the same way (no cross-eyes)
+            var x = 0, y = 0;
+            if (mouse) {
+                var a = irises[0].parentNode.getBoundingClientRect();
+                var b = irises[irises.length - 1].parentNode.getBoundingClientRect();
+                var dx = mouse.x - (a.left + a.width / 2 + b.left + b.width / 2) / 2;
+                var dy = mouse.y - (a.top + a.height / 2 + b.top + b.height / 2) / 2;
+                var dist = Math.sqrt(dx * dx + dy * dy) || 1;
+                var pull = dist / (dist + 120);   // eases out: close moves are small, far moves reach the edge
+                x = (dx / dist) * pull;
+                y = (dy / dist) * pull;
+            }
+            irises.forEach(function (iris) {
+                iris.style.setProperty('--look-x', x.toFixed(3));
+                iris.style.setProperty('--look-y', y.toFixed(3));
+            });
+        }
+
+        function queue() {
+            if (!queued) { queued = true; requestAnimationFrame(look); }
+        }
+
+        document.addEventListener('pointermove', function (e) {
+            if (e.pointerType && e.pointerType !== 'mouse') return;
+            mouse = { x: e.clientX, y: e.clientY };
+            queue();
+        }, { passive: true });
+
+        document.documentElement.addEventListener('mouseleave', function () {
+            mouse = null;
+            queue();
+        });
+        window.addEventListener('scroll', queue, { passive: true });
+    })();
+</script>
+@endpush

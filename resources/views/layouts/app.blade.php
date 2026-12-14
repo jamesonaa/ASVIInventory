@@ -34,6 +34,7 @@
     </div>
 
     @include('layouts.partials.page-loader')
+    @include('layouts.partials.logout-confirm')
 
     <script src="{{ asset('js/asvi-live-refresh.js') }}" defer></script>
     @stack('scripts')

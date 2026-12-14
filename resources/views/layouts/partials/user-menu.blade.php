@@ -35,22 +35,25 @@
                 </span>
             @endif
         </button>
-        <ul class="dropdown-menu {{ $placement === 'sidebar' ? 'w-100' : 'dropdown-menu-end' }}">
-            <li class="px-3 py-2 border-bottom">
-                <div class="fw-semibold small">{{ auth()->user()->name }}</div>
-                <div class="text-muted" style="font-size: 11px;">{{ auth()->user()->email }}</div>
+        <ul class="dropdown-menu asvi-um {{ $placement === 'sidebar' ? 'w-100' : 'dropdown-menu-end' }}">
+            <li class="asvi-um-head">
+                <span class="asvi-um-avatar" aria-hidden="true">{{ $userInitials ?: '?' }}</span>
+                <span class="asvi-um-who">
+                    <span class="asvi-um-name">{{ auth()->user()->name }}</span>
+                    <span class="asvi-um-email" title="{{ auth()->user()->email }}">{{ auth()->user()->email }}</span>
+                </span>
             </li>
             <li>
-                <a class="dropdown-item small py-2" href="{{ route('account.password.edit') }}">
-                    <i class="bi bi-key me-2"></i>Change Password
+                <a class="dropdown-item asvi-um-item" href="{{ route('account.password.edit') }}">
+                    <span class="asvi-um-icon" aria-hidden="true"><i class="bi bi-key"></i></span>Change Password
                 </a>
             </li>
-            <li><hr class="dropdown-divider my-1"></li>
+            <li><hr class="dropdown-divider asvi-um-divider"></li>
             <li>
-                <form method="POST" action="{{ route('logout') }}">
+                <form method="POST" action="{{ route('logout') }}" data-asvi-logout>
                     @csrf
-                    <button type="submit" class="dropdown-item small py-2 text-danger">
-                        <i class="bi bi-box-arrow-right me-2"></i>Sign Out
+                    <button type="submit" class="dropdown-item asvi-um-item asvi-um-item--out">
+                        <span class="asvi-um-icon" aria-hidden="true"><i class="bi bi-box-arrow-right"></i></span>Sign Out
                     </button>
                 </form>
             </li>

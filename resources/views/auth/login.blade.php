@@ -17,19 +17,19 @@
                     aria-describedby="polloBubble">
                 {{-- All poses share one canvas size, so swapping looks like Pollo just changes pose.
                      Which one shows is decided by CSS (hover, and the .is-oops class on .login-stage). --}}
-                <img src="{{ asset('images/pollo.png') }}"
+                <img src="{{ asset('images/pollo.webp') }}"
                      class="login-pollo-img login-pollo-img--idle"
                      alt=""
                      width="360"
                      height="383"
                      decoding="async">
-                <img src="{{ asset('images/pollo-login2.png') }}"
+                <img src="{{ asset('images/pollo-login2.webp') }}"
                      class="login-pollo-img login-pollo-img--wave"
                      alt=""
                      width="360"
                      height="383"
                      decoding="async">
-                <img src="{{ asset('images/pollo-oops.png') }}"
+                <img src="{{ asset('images/pollo-oops.webp') }}"
                      class="login-pollo-img login-pollo-img--oops"
                      alt=""
                      width="360"
@@ -53,8 +53,8 @@
         <div id="loginStatus" class="visually-hidden" aria-live="assertive"></div>
 
         {{-- Decorative warehouse pallets peeking out from behind the card's lower corners (hidden on phones) --}}
-        <img src="{{ asset('images/pallet-panels.png') }}" class="login-pallet login-pallet--left" alt="" aria-hidden="true" width="480" height="456" decoding="async">
-        <img src="{{ asset('images/pallet-boxes.png') }}" class="login-pallet login-pallet--right" alt="" aria-hidden="true" width="480" height="452" decoding="async">
+        <img src="{{ asset('images/pallet-panels.webp') }}" class="login-pallet login-pallet--left" alt="" aria-hidden="true" width="480" height="456" decoding="async">
+        <img src="{{ asset('images/pallet-boxes.webp') }}" class="login-pallet login-pallet--right" alt="" aria-hidden="true" width="480" height="452" decoding="async">
 
         <div class="login-card">
             <div class="login-brand">

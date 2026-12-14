@@ -43,6 +43,12 @@
     <span>Project Materials</span>
 </a>
 
+<a href="{{ route('bom.index') }}"
+   class="asvi-nav-link {{ request()->routeIs('bom.*') ? 'active' : '' }}">
+    <i class="bi bi-list-check"></i>
+    <span>BOM Check</span>
+</a>
+
 <a href="{{ route('qr.scan') }}"
    class="asvi-nav-link {{ request()->routeIs('qr.*') ? 'active' : '' }}">
     <i class="bi bi-qr-code-scan"></i>
@@ -76,7 +82,7 @@
     $navGroups = [
         'Overview' => ['home', 'dashboard', 'transaction-history'],
         'Stock in & out' => ['purchase-orders', 'warehouse'],
-        'Inventory' => ['item-catalog', 'project-materials', 'material-request', 'physical-count'],
+        'Inventory' => ['item-catalog', 'project-materials', 'bom-check', 'material-request', 'physical-count'],
     ];
     $navSettings = ['admin-settings'];
 
@@ -103,6 +109,7 @@
                 || ($navModule['key'] === 'warehouse' && request()->routeIs('warehouse.*'))
                 || ($navModule['key'] === 'purchase-orders' && request()->routeIs('purchase-orders.*'))
                 || ($navModule['key'] === 'project-materials' && request()->routeIs('project-materials.*'))
+                || ($navModule['key'] === 'bom-check' && request()->routeIs('bom.*'))
                 || ($navModule['key'] === 'material-request' && request()->routeIs('material-requests.*'))
                 || ($navModule['key'] === 'physical-count' && request()->routeIs('physical-count.*'))
                 || ($navModule['key'] === 'transaction-history' && request()->routeIs('transaction-history.*'))

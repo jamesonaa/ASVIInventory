@@ -1752,6 +1752,7 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
 .home-accent-warehouse           { --accent: #2E7D4F; --accent-tint: #E5F3EA; --accent-ink: #1F5C39; }
 .home-accent-item-catalog        { --accent: #0F8B8D; --accent-tint: #DFF3F3; --accent-ink: #0B5F61; }
 .home-accent-project-materials   { --accent: #E8711A; --accent-tint: #FDEDE0; --accent-ink: #9A4409; }
+.home-accent-bom-check           { --accent: #2E7D4F; --accent-tint: #E3F2E8; --accent-ink: #1D5534; }
 .home-accent-material-request    { --accent: #9333EA; --accent-tint: #F4EAFE; --accent-ink: #6B21A8; }
 .home-accent-physical-count      { --accent: #DB2777; --accent-tint: #FDE8F1; --accent-ink: #9D174D; }
 .home-accent-admin-settings      { --accent: #475569; --accent-tint: #ECEFF3; --accent-ink: #334155; }

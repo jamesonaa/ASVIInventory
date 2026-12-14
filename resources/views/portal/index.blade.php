@@ -30,7 +30,7 @@
     $moduleGroups = [
         'Overview' => ['dashboard', 'transaction-history'],
         'Stock in & out' => ['purchase-orders', 'warehouse'],
-        'Inventory' => ['item-catalog', 'project-materials', 'material-request', 'physical-count'],
+        'Inventory' => ['item-catalog', 'project-materials', 'bom-check', 'material-request', 'physical-count'],
     ];
     $settingsGroup = ['admin-settings'];
 

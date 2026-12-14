@@ -37,6 +37,15 @@ class PortalController extends Controller
                 'route_name' => 'project-materials.index',
             ],
             [
+                'key' => 'bom-check',
+                'title' => 'BOM Check',
+                'description' => 'Upload a BOQ / BOM and see what is in stock (green), partly (amber), out (red) or not in the catalog (grey); download the result.',
+                'icon' => 'bi-list-check',
+                'roles' => ['Admin', 'Staff', 'Warehouse Staff'],
+                'phase' => 'Active',
+                'route_name' => 'bom.index',
+            ],
+            [
                 'key' => 'material-request',
                 'title' => 'Material Request',
                 'description' => 'Submit and track site material requests for solar installations.',

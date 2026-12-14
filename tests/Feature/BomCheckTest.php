@@ -81,7 +81,7 @@ class BomCheckTest extends TestCase
     {
         $user = $this->user(Role::SLUG_STAFF);
 
-        $this->actingAs($user)->get(route('bom.index'))->assertOk()->assertSee('Upload and check');
+        $this->actingAs($user)->get(route('bom.index'))->assertOk()->assertSee('Check BOQ against stock');
 
         $response = $this->actingAs($user)->post(route('bom.store'), [
             'file' => $this->upload(),
@@ -102,12 +102,12 @@ class BomCheckTest extends TestCase
         $this->assertNull($lines['Twincore PV Cable 6mm²']->item_id);
 
         $page = $this->actingAs($user)->get(route('bom.show', $import))->assertOk();
-        $page->assertSee('bom-row bom-in_stock', false)      // 84 panels, 100 available
-            ->assertSee('bom-row bom-partial', false)        // 3 inverters, 1 available
-            ->assertSee('bom-row bom-out', false)            // 3 batteries, 0 available
-            ->assertSee('bom-row bom-unmatched', false)      // cable tie
+        $page->assertSee('bom-line is-in_stock', false)      // 84 panels, 100 available
+            ->assertSee('bom-line is-partial', false)        // 3 inverters, 1 available
+            ->assertSee('bom-line is-out', false)            // 3 batteries, 0 available
+            ->assertSee('bom-line is-unmatched', false)      // cable tie
             ->assertSee('Partly in stock')
-            ->assertSee('To buy (5)')                        // inverter, battery, lug short, cable tie, PV cable
+            ->assertSee('To buy: 5 lines')                        // inverter, battery, lug short, cable tie, PV cable
             ->assertDontSee('Unit differs');                 // pcs and unit are both counts
 
         // Reserved stock is not available.
@@ -172,7 +172,7 @@ class BomCheckTest extends TestCase
 
         $this->actingAs($user)->from(route('bom.show', $first))
             ->patch(route('bom.lines.update', [$first, $tie]), ['action' => 'match', 'item' => 'ASVI-197 — '.$lug->name])
-            ->assertRedirect(route('bom.show', $first));
+            ->assertRedirect(route('bom.show', $first).'#line-'.$tie->id);
 
         $this->assertSame($lug->id, $tie->fresh()->item_id);
         $this->assertSame(BomLine::SOURCE_MANUAL, $tie->fresh()->match_source);

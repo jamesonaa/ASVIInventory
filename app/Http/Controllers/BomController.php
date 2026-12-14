@@ -32,12 +32,14 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class BomController extends Controller
 {
-    public function index(): View
+    public function index(BomComparison $comparison): View
     {
+        $imports = BomImport::query()->with(['project', 'creator'])->latest('id')->limit(20)->get();
+
         return view('bom.index', [
-            'imports' => BomImport::query()->with(['project', 'creator'])
-                ->withCount(['lines as item_count' => fn ($q) => $q->where('kind', BomLine::KIND_ITEM)])
-                ->latest('id')->limit(50)->get(),
+            'imports' => $imports,
+            // Live stock coverage of each recent check, for its small bar.
+            'summaries' => $imports->mapWithKeys(fn (BomImport $import) => [$import->id => $comparison->compare($import)['summary']]),
             'projects' => Project::query()->orderBy('name')->get(['id', 'code', 'name']),
         ]);
     }
@@ -112,13 +114,28 @@ class BomController extends Controller
         return redirect()->route('bom.show', $import)->with('success', 'BOQ checked against stock. Look over the amber "check" matches, then download the result.');
     }
 
-    public function show(BomImport $bom, BomComparison $comparison): View
+    public function show(BomImport $bom, BomComparison $comparison, BomMatcher $matcher): View
     {
         $bom->load(['project', 'creator']);
 
+        $result = $comparison->compare($bom);
+
+        // A few likely items for each line that needs a person's eye (no match, or "check").
+        $suggestions = [];
+        foreach ($result['rows'] as $row) {
+            if ($row['kind'] !== BomLine::KIND_ITEM || in_array($row['confidence'], ['sure', 'confirmed'], true)) {
+                continue;
+            }
+            $line = $row['line'];
+            $suggestions[$line->id] = $matcher->candidates((string) $line->description, $line->section, $line->brand, 4)
+                ->reject(fn (array $c) => $c['item']->id === $line->item_id || $c['score'] < 35)
+                ->take(3)->values()->all();
+        }
+
         return view('bom.show', [
             'import' => $bom,
-            'result' => $comparison->compare($bom),
+            'result' => $result,
+            'suggestions' => $suggestions,
             'catalog' => Item::query()->where('is_active', true)->orderBy('sku')->get(['id', 'sku', 'name', 'unit']),
         ]);
     }
@@ -137,7 +154,7 @@ class BomController extends Controller
             $match = app(BomMatcher::class)->match((string) $line->description, $line->section, $line->brand);
             $line->update(['item_id' => $match['item_id'], 'match_score' => $match['score'], 'match_source' => $match['source']]);
 
-            return back()->with('success', 'Line '.($line->item_no ?? '').' matched again automatically.');
+            return redirect()->to(route('bom.show', $bom).'#line-'.$line->id)->with('success', 'Line '.($line->item_no ?? '').' matched again automatically.');
         }
 
         $itemId = null;
@@ -163,7 +180,7 @@ class BomController extends Controller
             );
         });
 
-        return back()->with('success', $itemId
+        return redirect()->to(route('bom.show', $bom).'#line-'.$line->id)->with('success', $itemId
             ? 'Matched and remembered: "'.$line->description.'" will match this item in future BOQs.'
             : 'Marked as not in our catalog, and remembered for future BOQs.');
     }

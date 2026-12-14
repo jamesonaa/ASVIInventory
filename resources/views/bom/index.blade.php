@@ -2,100 +2,149 @@
 
 @section('title', 'BOM Check')
 @section('page-title', 'BOM Check')
-@section('page-subtitle', 'Upload a BOQ / BOM and see what we have in stock')
+@section('page-subtitle', 'Upload a BOQ and see which lines we can supply from stock')
+
+@php
+    $segments = ['in_stock' => 'In stock', 'partial' => 'Partly in stock', 'out' => 'Out of stock', 'unmatched' => 'Not in catalog'];
+@endphp
 
 @section('content')
     @include('bom._styles')
-    <div class="row g-3">
-        <div class="col-lg-5">
-            <div class="asvi-card p-3 p-md-4 h-100">
-                <h2 class="h5 fw-bold mb-1">Check a BOQ against stock</h2>
-                <p class="small text-muted mb-3">
-                    Upload the Bill of Quantities as an Excel file (.xlsx) or CSV. Each line is matched to an item in our
-                    inventory and coloured by what is available now (on hand minus reserved). Stock is not changed.
-                </p>
 
-                <form method="POST" action="{{ route('bom.store') }}" enctype="multipart/form-data" class="vstack gap-3">
-                    @csrf
-                    <div>
-                        <label for="bomFile" class="form-label fw-semibold">BOQ file</label>
-                        <input type="file" id="bomFile" name="file" required
-                               accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-                               class="form-control @error('file') is-invalid @enderror">
-                        @error('file')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        <div class="form-text">
-                            The sheet needs a <strong>Description</strong> column and a <strong>Qty</strong> column; Unit, Brand and
-                            Supplier are kept too. Section rows like "A. MAIN COMPONENTS" stay as headings. Old .xls files: open
-                            them in Excel and save as .xlsx first.
-                        </div>
-                    </div>
-                    <div>
-                        <label for="bomProject" class="form-label fw-semibold">Project <span class="text-muted fw-normal">(optional)</span></label>
-                        <select id="bomProject" name="project_id" class="form-select @error('project_id') is-invalid @enderror">
-                            <option value="">— None —</option>
-                            @foreach($projects as $project)
-                                <option value="{{ $project->id }}" @selected((string) old('project_id') === (string) $project->id)>
-                                    {{ $project->code ? $project->code.' · ' : '' }}{{ $project->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                        @error('project_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    </div>
-                    <div>
-                        <button type="submit" class="btn btn-primary">
-                            <i class="bi bi-upload me-1"></i> Upload and check
-                        </button>
-                    </div>
-                </form>
+    <div class="bom bom-upload">
+        <section class="bom-panel p-3 p-md-4" aria-labelledby="bomUploadTitle">
+            <h2 id="bomUploadTitle" class="h5 fw-bold mb-1" style="color: var(--navy)">Check a BOQ</h2>
+            <p class="small text-muted mb-3">Each line is matched to one of our items and compared with what is available now. Stock is not changed.</p>
 
-                <div class="bom-legend mt-4" aria-label="Colour key">
-                    <span class="bom-chip bom-in_stock">In stock</span>
-                    <span class="bom-chip bom-partial">Partly in stock</span>
-                    <span class="bom-chip bom-out">Out of stock</span>
-                    <span class="bom-chip bom-unmatched">Not in catalog</span>
+            <form method="POST" action="{{ route('bom.store') }}" enctype="multipart/form-data" id="bomUploadForm" novalidate>
+                @csrf
+                <label class="bom-drop @error('file') is-invalid @enderror" id="bomDrop" for="bomFile">
+                    <input type="file" id="bomFile" name="file" required
+                           accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                           aria-describedby="bomDropHint @error('file') bomFileError @enderror">
+                    <span class="bom-drop-icon" aria-hidden="true"><i class="bi bi-file-earmark-spreadsheet" id="bomDropIcon"></i></span>
+                    <span class="bom-drop-title d-block" id="bomDropTitle">Drop the BOQ here, or choose a file</span>
+                    <span class="bom-drop-hint d-block" id="bomDropHint">Excel (.xlsx) or CSV, up to 10 MB</span>
+
+                    <span class="bom-shape d-block" aria-hidden="true">
+                        <span class="bom-shape-row bom-shape-head"><span>No.</span><span class="is-key">Description</span><span class="is-key">Qty</span><span>Unit</span></span>
+                        <span class="bom-shape-sec d-block">A. Main components</span>
+                        <span class="bom-shape-row"><span>1</span><span>620W PV Panel</span><span>84</span><span>pcs</span></span>
+                        <span class="bom-shape-row"><span>2</span><span>Hybrid Inverter 12kW</span><span>3</span><span>pcs</span></span>
+                    </span>
+                    <span class="bom-shape-note d-block">The two gold columns are the ones we need. Brand, Supplier and any other columns are kept in the download.</span>
+                </label>
+                @error('file')
+                    <div class="text-danger small mt-2" id="bomFileError" role="alert"><i class="bi bi-exclamation-circle me-1"></i>{{ $message }}</div>
+                @enderror
+
+                <div class="mt-3">
+                    <label for="bomProject" class="form-label fw-semibold mb-1">Project <span class="text-muted fw-normal">(optional)</span></label>
+                    <select id="bomProject" name="project_id" class="form-select @error('project_id') is-invalid @enderror">
+                        <option value="">No project</option>
+                        @foreach($projects as $project)
+                            <option value="{{ $project->id }}" @selected((string) old('project_id') === (string) $project->id)>
+                                {{ $project->code ? $project->code.': ' : '' }}{{ $project->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('project_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
-            </div>
-        </div>
 
-        <div class="col-lg-7">
-            <div class="asvi-card p-3 p-md-4 h-100">
-                <h2 class="h5 fw-bold mb-3">Recent checks</h2>
-                @if($imports->isEmpty())
-                    <div class="text-center py-5 border rounded bg-light bg-opacity-50">
-                        <i class="bi bi-list-check fs-1 text-muted d-block mb-2"></i>
-                        <p class="small text-muted mb-0">No BOQ checked yet. Upload one on the left.</p>
-                    </div>
-                @else
-                    <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0">
-                            <thead>
-                                <tr>
-                                    <th>BOQ</th>
-                                    <th>Project</th>
-                                    <th class="text-end">Lines</th>
-                                    <th>Checked</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach($imports as $import)
-                                    <tr>
-                                        <td>
-                                            <a href="{{ route('bom.show', $import) }}" class="fw-semibold">{{ $import->subtitle ?: $import->title }}</a>
-                                            <div class="small text-muted text-truncate" style="max-width: 320px;">{{ $import->original_name }}</div>
-                                        </td>
-                                        <td class="small">{{ $import->project?->name ?? '—' }}</td>
-                                        <td class="text-end">{{ $import->item_count }}</td>
-                                        <td class="small text-nowrap">
-                                            {{ $import->created_at?->format('M j, Y g:i A') }}
-                                            <div class="text-muted">{{ $import->creator?->name }}</div>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
+                <button type="submit" class="btn btn-bom-go w-100 mt-3 py-2" id="bomGo">
+                    <span class="spinner-border spinner-border-sm me-2 d-none" aria-hidden="true" id="bomGoSpin"></span>
+                    <span id="bomGoText">Check BOQ against stock</span>
+                </button>
+                <p class="small text-muted mt-2 mb-0">Old .xls files: open in Excel and save as .xlsx first.</p>
+            </form>
+        </section>
+
+        <section class="bom-panel p-3 p-md-4" aria-labelledby="bomRecentTitle">
+            <div class="d-flex justify-content-between align-items-baseline mb-2">
+                <h2 id="bomRecentTitle" class="h5 fw-bold mb-0" style="color: var(--navy)">Recent checks</h2>
+                <span class="small text-muted">Bars show today's stock</span>
             </div>
-        </div>
+
+            @if($imports->isEmpty())
+                <div class="text-center py-5">
+                    <i class="bi bi-list-check fs-1 text-muted d-block mb-2" aria-hidden="true"></i>
+                    <p class="mb-1 fw-semibold">No BOQ checked yet</p>
+                    <p class="small text-muted mb-0">Upload one on the left. It stays here so you can open it again or download it later.</p>
+                </div>
+            @else
+                <ul class="bom-recent">
+                    @foreach($imports as $import)
+                        @php $s = $summaries[$import->id]; $total = max(1, $s['items']); $notIn = $s['unmatched'] + $s['no_qty']; @endphp
+                        <li>
+                            <div class="min-w-0">
+                                <a href="{{ route('bom.show', $import) }}" class="bom-recent-name">{{ $import->subtitle ?: $import->title }}</a>
+                                <div class="bom-recent-meta text-truncate">
+                                    {{ $import->project?->name ? $import->project->name.', ' : '' }}{{ $s['items'] }} lines, checked {{ $import->created_at?->format('M j, Y') }}{{ $import->creator ? ' by '.$import->creator->name : '' }}
+                                </div>
+                            </div>
+                            <div>
+                                <div class="bom-strip" role="img" aria-label="{{ $s['in_stock'] }} in stock, {{ $s['partial'] }} partly, {{ $s['out'] }} out of stock, {{ $notIn }} not in catalog">
+                                    @foreach(['in_stock' => $s['in_stock'], 'partial' => $s['partial'], 'out' => $s['out'], 'unmatched' => $notIn] as $key => $count)
+                                        @if($count > 0)<span class="bom-seg-{{ $key }}" style="width: {{ round($count / $total * 100, 2) }}%"></span>@endif
+                                    @endforeach
+                                </div>
+                                <div class="bom-recent-meta mt-1">{{ $s['in_stock'] }} of {{ $s['items'] }} ready from stock</div>
+                            </div>
+                            <div class="d-flex gap-1">
+                                <a href="{{ route('bom.show', $import) }}" class="btn btn-sm btn-outline-secondary">Open</a>
+                                <a href="{{ route('bom.export', [$import, 'xlsx']) }}" class="btn btn-sm btn-outline-success" aria-label="Download Excel for {{ $import->subtitle ?: $import->title }}"><i class="bi bi-download"></i></a>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
     </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    var drop = document.getElementById('bomDrop');
+    var input = document.getElementById('bomFile');
+    var title = document.getElementById('bomDropTitle');
+    var hint = document.getElementById('bomDropHint');
+    var icon = document.getElementById('bomDropIcon');
+    var form = document.getElementById('bomUploadForm');
+    if (!drop || !input) { return; }
+
+    function size(bytes) { return bytes > 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB'; }
+    function show() {
+        var file = input.files && input.files[0];
+        drop.classList.toggle('has-file', !!file);
+        drop.classList.remove('is-invalid');
+        if (file) {
+            title.innerHTML = '';
+            var name = document.createElement('span');
+            name.className = 'bom-drop-file';
+            name.textContent = file.name;
+            title.appendChild(name);
+            hint.textContent = size(file.size) + '. Click to choose a different file.';
+            icon.className = 'bi bi-file-earmark-check';
+        }
+    }
+    input.addEventListener('change', show);
+    ['dragenter', 'dragover'].forEach(function (e) { drop.addEventListener(e, function () { drop.classList.add('is-over'); }); });
+    ['dragleave', 'drop'].forEach(function (e) { drop.addEventListener(e, function () { drop.classList.remove('is-over'); }); });
+
+    form.addEventListener('submit', function (event) {
+        if (!input.files || !input.files.length) {
+            event.preventDefault();
+            drop.classList.add('is-invalid');
+            hint.textContent = 'Choose the BOQ file first.';
+            input.focus();
+            return;
+        }
+        var go = document.getElementById('bomGo');
+        go.disabled = true;
+        document.getElementById('bomGoSpin').classList.remove('d-none');
+        document.getElementById('bomGoText').textContent = 'Reading and matching the BOQ…';
+    });
+})();
+</script>
+@endpush

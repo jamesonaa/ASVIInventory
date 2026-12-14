@@ -24,7 +24,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PO {{ $po->po_number }} — ASVI-PO-01</title>
-    <link rel="icon" type="image/png" href="{{ asset('images/asvi-logo.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/brand/asvi-logo.webp') }}">
     <style>
         @page { size: A4 portrait; margin: 10mm; }
         * { box-sizing: border-box; }
@@ -73,7 +73,7 @@
 
     <div class="sheet">
         <div class="head">
-            <img src="{{ asset('images/asvi-logo.png') }}" alt="ASVI logo">
+            <img src="{{ asset('images/brand/asvi-logo.webp') }}" alt="ASVI logo">
             <div class="co">
                 <b>APOLLO SOLAR VENTURES INC.</b>
                 1864 District 4A, Brgy. Marauoy, Lipa City, Batangas 4217<br>

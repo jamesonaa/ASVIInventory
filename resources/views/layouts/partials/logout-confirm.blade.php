@@ -7,7 +7,7 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="asvi-bye-pollo" aria-hidden="true">
-                    <img src="{{ asset('images/pollo-bye.webp') }}" alt="" width="300" height="356" decoding="async">
+                    <img src="{{ asset('images/pollo/pollo-bye.webp') }}" alt="" width="300" height="356" decoding="async">
                     <div class="asvi-bye-bubble">Leaving already?<br>See you soon!</div>
                 </div>
 

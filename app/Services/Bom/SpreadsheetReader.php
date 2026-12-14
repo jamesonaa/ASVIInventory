@@ -21,20 +21,33 @@ class SpreadsheetReader
 
     /**
      * @return array{sheet: string, rows: array<int, array<int, string>>} Rows keyed by
-     *                                                                     1-based row number, cells keyed by 0-based column.
+     *                                                                    1-based row number, cells keyed by 0-based column.
      */
     public function read(string $path, string $extension): array
     {
+        $sheets = $this->readSheets($path, $extension);
+        $name = (string) array_key_first($sheets);
+
+        return ['sheet' => $name, 'rows' => $sheets[$name]];
+    }
+
+    /**
+     * Every worksheet (up to 20), in workbook order.
+     *
+     * @return array<string, array<int, array<int, string>>> Sheet name => rows.
+     */
+    public function readSheets(string $path, string $extension): array
+    {
         return match (strtolower($extension)) {
             'xlsx', 'xlsm' => $this->readXlsx($path),
-            'csv', 'txt' => $this->readCsv($path),
+            'csv', 'txt' => ['CSV' => $this->readCsv($path)['rows']],
             'xls' => throw new RuntimeException('Old Excel files (.xls) cannot be read. In Excel, choose File › Save As › Excel Workbook (.xlsx), then upload that file.'),
             default => throw new RuntimeException('Please upload an Excel file (.xlsx) or a CSV file.'),
         };
     }
 
     /**
-     * @return array{sheet: string, rows: array<int, array<int, string>>}
+     * @return array<string, array<int, array<int, string>>>
      */
     private function readXlsx(string $path): array
     {
@@ -55,47 +68,63 @@ class SpreadsheetReader
                 throw new RuntimeException('The workbook has no worksheets.');
             }
 
-            $first = $sheets[0];
-            $sheetName = (string) $first['name'];
-            $relId = (string) $first->attributes('http://schemas.openxmlformats.org/officeDocument/2006/relationships')['id'];
-            $target = $this->sheetTarget($zip, $relId) ?? 'xl/worksheets/sheet1.xml';
-
             $shared = $this->sharedStrings($zip);
-            $sheet = $this->xml($zip, $target);
-            if ($sheet === null) {
-                throw new RuntimeException('The first worksheet could not be read.');
-            }
-
-            $rows = [];
-            foreach ($sheet->sheetData->row ?? [] as $row) {
-                $rowNumber = (int) $row['r'];
-                if ($rowNumber < 1 || $rowNumber > self::MAX_ROWS) {
-                    continue;
-                }
-                $cells = [];
-                $nextColumn = 0;
-                foreach ($row->c as $cell) {
-                    $ref = (string) $cell['r'];
-                    $column = $ref !== '' ? $this->columnIndex($ref) : $nextColumn;
-                    $nextColumn = $column + 1;
-                    if ($column >= self::MAX_COLUMNS) {
-                        continue;
-                    }
-                    $value = $this->cellValue($cell, $shared);
-                    if ($value !== '') {
-                        $cells[$column] = $value;
-                    }
-                }
-                if ($cells !== []) {
-                    ksort($cells);
-                    $rows[$rowNumber] = $cells;
+            $result = [];
+            foreach (array_slice($sheets, 0, 20) as $position => $entry) {
+                $sheetName = (string) $entry['name'];
+                $relId = (string) $entry->attributes('http://schemas.openxmlformats.org/officeDocument/2006/relationships')['id'];
+                $target = $this->sheetTarget($zip, $relId) ?? 'xl/worksheets/sheet'.($position + 1).'.xml';
+                $sheet = $this->xml($zip, $target);
+                if ($sheet !== null) {
+                    $result[$sheetName !== '' ? $sheetName : 'Sheet'.($position + 1)] = $this->sheetRows($sheet, $shared);
                 }
             }
 
-            return ['sheet' => $sheetName, 'rows' => $rows];
+            if ($result === []) {
+                throw new RuntimeException('The worksheets could not be read.');
+            }
+
+            return $result;
         } finally {
             $zip->close();
         }
+    }
+
+    /**
+     * @param  array<int, string>  $shared
+     * @return array<int, array<int, string>>
+     */
+    private function sheetRows(SimpleXMLElement $sheet, array $shared): array
+    {
+        $rows = [];
+        $rowNumber = 0;
+        foreach ($sheet->sheetData->row ?? [] as $row) {
+            // Some programs leave out the row number; then rows simply follow each other.
+            $rowNumber = isset($row['r']) ? (int) $row['r'] : $rowNumber + 1;
+            if ($rowNumber < 1 || $rowNumber > self::MAX_ROWS) {
+                continue;
+            }
+            $cells = [];
+            $nextColumn = 0;
+            foreach ($row->c as $cell) {
+                $ref = (string) $cell['r'];
+                $column = $ref !== '' ? $this->columnIndex($ref) : $nextColumn;
+                $nextColumn = $column + 1;
+                if ($column >= self::MAX_COLUMNS) {
+                    continue;
+                }
+                $value = $this->cellValue($cell, $shared);
+                if ($value !== '') {
+                    $cells[$column] = $value;
+                }
+            }
+            if ($cells !== []) {
+                ksort($cells);
+                $rows[$rowNumber] = $cells;
+            }
+        }
+
+        return $rows;
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Item;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Bom\BomComparison;
 use App\Services\Bom\BoqParser;
 use App\Services\Bom\SpreadsheetReader;
 use App\Services\Bom\XlsxWriter;
@@ -113,7 +114,7 @@ class BomCheckTest extends TestCase
         $this->panel->forceFill(['reserved_stock' => 50])->save();
         $this->actingAs($user)->get(route('bom.show', $import))->assertOk()
             ->assertSee('id="line-'.$lines['620W PV Panel']->id.'"', false);
-        $this->assertSame('partial', app(\App\Services\Bom\BomComparison::class)->compareLine($lines['620W PV Panel']->fresh('item'))['status']);
+        $this->assertSame('partial', app(BomComparison::class)->compareLine($lines['620W PV Panel']->fresh('item'))['status']);
     }
 
     public function test_excel_and_csv_exports_keep_the_layout_and_the_colours(): void
@@ -220,6 +221,61 @@ class BomCheckTest extends TestCase
 
         $this->actingAs($this->user(Role::SLUG_ADMIN))->get(route('portal.index'))->assertOk()->assertSee('BOM Check');
         $this->actingAs($this->user(Role::SLUG_WAREHOUSE))->get(route('bom.index'))->assertOk()->assertSee('BOM Check');
+    }
+
+    public function test_header_is_found_on_a_later_sheet_with_other_names_and_two_rows(): void
+    {
+        $h = fn (string $v) => [$v, 'header'];
+        $path = tempnam(sys_get_temp_dir(), 'boq').'.xlsx';
+        (new XlsxWriter)
+            ->addSheet('Cover', [[['APOLLO SOLAR VENTURES INC.', 'title']], [['Proposal for a hybrid system']]])
+            ->addSheet('Materials', [
+                [['PROJECT: Sample Rooftop', 'title']],
+                [],
+                [null, null, $h('ITEM'), $h("ITEM DESCRIPTION /\nSPECIFICATION"), $h('QUANTITY'), $h('')],
+                [null, null, $h('NO.'), $h(''), $h('(req\'d)'), $h('U/M')],
+                [null, null, ['I. MAIN EQUIPMENT']],
+                [null, null, ['1'], ['Hybrid Inverter 12kW'], ['2'], ['units']],
+                [null, null, ['2'], ['Railings 2.4 meters'], ['10'], ['pcs']],
+                [null, null, null, ['TOTAL'], ['12']],
+            ])
+            ->save($path);
+
+        $user = $this->user(Role::SLUG_STAFF);
+        $this->actingAs($user)->post(route('bom.store'), [
+            'file' => new UploadedFile($path, 'proposal.xlsx', null, null, true),
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $import = BomImport::query()->firstOrFail();
+        $this->assertSame('Materials', $import->sheet_name);
+        $this->assertSame(4, $import->header_row);
+        $lines = $import->lines()->get();
+        $this->assertSame(['section', 'item', 'item'], $lines->pluck('kind')->all());
+        $this->assertSame('I. MAIN EQUIPMENT', $lines[1]->section);
+        $this->assertSame('2.000', (string) $lines[1]->quantity);
+        $this->assertSame('units', $lines[1]->unit);
+        $this->assertSame('1', $lines[1]->item_no);
+        $this->assertSame($this->inverter->id, $lines[1]->item_id);
+        $this->assertSame($this->rail->id, $lines[2]->item_id);
+    }
+
+    public function test_a_sheet_without_a_header_says_what_was_looked_at(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'boq').'.xlsx';
+        (new XlsxWriter)
+            ->addSheet('Summary', [[['Total cost']], [['PHP 1,200,000']]])
+            ->addSheet('Prices', [[['Part'], ['Price']], [['Panel'], [9000]]])
+            ->save($path);
+
+        $response = $this->actingAs($this->user(Role::SLUG_STAFF))->post(route('bom.store'), [
+            'file' => new UploadedFile($path, 'prices.xlsx', null, null, true),
+        ])->assertSessionHasErrors('file');
+
+        $message = session('errors')->first('file');
+        $this->assertStringContainsString('"Summary": "Total cost"', $message);
+        $this->assertStringContainsString('"Prices": "Part" | "Price"', $message);
+        $this->assertSame(0, BomImport::query()->count());
+        $this->assertCount(1, Storage::disk('local')->files('bom-uploads/unreadable'));
     }
 
     private function item(string $sku, string $name, string $spec, string $unit, Category $category, float $stock): Item

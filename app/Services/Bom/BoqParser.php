@@ -14,17 +14,56 @@ use RuntimeException;
  */
 class BoqParser
 {
-    private const HEADER_SCAN_ROWS = 30;
+    private const HEADER_SCAN_ROWS = 40;
 
-    /** @var array<string, array<int, string>> */
+    /**
+     * Recognised column names, after normalising (lower case, no punctuation or line breaks).
+     * Each entry is an exact name or a regex (starting with "/"); earlier entries win, so a
+     * sheet with both "Item" and "Description" uses "Description".
+     *
+     * @var array<string, array<int, string>>
+     */
     private const COLUMN_NAMES = [
-        'description' => ['description', 'item description', 'particulars', 'particular', 'materials', 'material', 'material description', 'item name', 'items', 'item'],
-        'quantity' => ['qty', 'qty.', 'quantity', "q'ty", 'qnty', 'no. of units', 'required qty', 'total qty'],
-        'unit' => ['unit', 'units', 'uom', 'u/m', 'unit of measure', 'unit of measurement'],
-        'item_no' => ['item no.', 'item no', 'item #', 'no.', 'no', '#', 'line', 'line no.', 'ref', 'ref.'],
-        'brand' => ['brand', 'brand/make', 'make', 'manufacturer'],
-        'supplier' => ['supplier', 'suppliers', 'vendor', 'source'],
+        'description' => [
+            'description', 'item description', 'particulars', 'particular', 'material description',
+            'description of materials', 'description of work', 'description of items', 'specification', 'specifications',
+            '/\\bdescription\\b/', '/\\bparticulars?\\b/', '/^materials?\\b(?! (cost|price|amount))/',
+            'item name', 'product', 'product name', 'items', 'item', 'equipment', 'scope of work',
+        ],
+        'quantity' => [
+            'qty', 'quantity', 'q ty', 'qnty', 'qty req', 'required qty', 'total qty', 'no of units', 'nos',
+            '/^(total |req(uired)? |est(imated)? |proposed |bom |boq )?(qty|q ty|qnty|quantity)\\b/',
+        ],
+        'unit' => ['unit', 'units', 'uom', 'u m', 'unit of measure', 'unit of measurement', '/^(unit|uom)\\b(?! ?(price|cost|rate|amount))/'],
+        'item_no' => ['item no', 'item #', 'item number', 'no', '#', 'line', 'line no', 'ref', 'sr no', 's no', 'sl no', 'nos no', '/^(item|line|sr|sl|s) ?(no|#|number)\\b/'],
+        'brand' => ['brand', 'brand make', 'make', 'manufacturer', '/\\bbrand\\b/'],
+        'supplier' => ['supplier', 'suppliers', 'vendor', 'source', '/\\bsuppliers?\\b/'],
     ];
+
+    /**
+     * Tries every worksheet and uses the first one with a recognisable header row.
+     *
+     * @param  array<string, array<int, array<int, string>>>  $sheets  Sheet name => rows.
+     * @return array<string, mixed> As parse(), plus "sheet".
+     */
+    public function parseWorkbook(array $sheets): array
+    {
+        $seen = [];
+        foreach ($sheets as $name => $rows) {
+            if ($this->findHeader($rows) === null) {
+                $seen[$name] = $this->firstTexts($rows);
+
+                continue;
+            }
+
+            return ['sheet' => (string) $name] + $this->parse($rows);
+        }
+
+        $detail = collect($seen)->map(fn (array $texts, $name) => '"'.$name.'"'.($texts === [] ? ' (empty)' : ': '.implode(' | ', $texts)))->implode('; ');
+
+        throw new RuntimeException('The header row was not found. The sheet needs a "Description" column and a "Qty" (or "Quantity") column in its first '
+            .self::HEADER_SCAN_ROWS.' rows. Sheets looked at: '.$detail);
+    }
 
     /**
      * @param  array<int, array<int, string>>  $rows  Rows keyed by sheet row number.
@@ -40,9 +79,13 @@ class BoqParser
      */
     public function parse(array $rows): array
     {
-        [$headerRow, $columns] = $this->findHeader($rows);
+        $found = $this->findHeader($rows);
+        if ($found === null) {
+            throw new RuntimeException('The header row was not found. The sheet needs a "Description" column and a "Qty" (or "Quantity") column in its first '
+                .self::HEADER_SCAN_ROWS.' rows. First cells seen: '.implode(' | ', $this->firstTexts($rows)));
+        }
+        [$headerRow, $columns, $headerCells, $firstHeaderRow] = $found;
 
-        $headerCells = $rows[$headerRow];
         $lastColumn = max(array_keys($headerCells));
         $headers = [];
         for ($i = 0; $i <= $lastColumn; $i++) {
@@ -51,7 +94,7 @@ class BoqParser
 
         $preamble = [];
         foreach ($rows as $number => $cells) {
-            if ($number >= $headerRow) {
+            if ($number >= $firstHeaderRow) {
                 break;
             }
             $preamble[] = implode(' ', $cells);
@@ -121,49 +164,118 @@ class BoqParser
     }
 
     /**
+     * Finds the header row: the first row (or pair of rows, for a header split over two rows
+     * or with merged cells) that has a description column and a quantity column.
+     *
      * @param  array<int, array<int, string>>  $rows
-     * @return array{0: int, 1: array<string, ?int>}
+     * @return array{0: int, 1: array<string, ?int>, 2: array<int, string>, 3: int}|null
+     *                                                                                   [last header row, columns, header cells, first header row]
      */
-    private function findHeader(array $rows): array
+    private function findHeader(array $rows): ?array
     {
-        $scanned = 0;
-        foreach ($rows as $number => $cells) {
-            if (++$scanned > self::HEADER_SCAN_ROWS) {
-                break;
-            }
+        $numbers = array_slice(array_keys($rows), 0, self::HEADER_SCAN_ROWS);
+        foreach ($numbers as $i => $number) {
+            $cells = $rows[$number];
+            $single = $this->columnsFor($cells);
+            $singleFound = $single['description'] !== null && $single['quantity'] !== null;
 
-            // For each column kind, the header whose name is earliest in its list wins, so a
-            // sheet with both "Item" and "Description" uses "Description".
-            $columns = array_fill_keys(array_keys(self::COLUMN_NAMES), null);
-            $rank = [];
-            $taken = [];
-            foreach (self::COLUMN_NAMES as $key => $names) {
-                foreach ($cells as $index => $value) {
-                    if (isset($taken[$index])) {
-                        continue;
-                    }
-                    $position = array_search($this->normaliseHeader($value), $names, true);
-                    if ($position !== false && (! isset($rank[$key]) || $position < $rank[$key])) {
-                        $rank[$key] = $position;
-                        $columns[$key] = $index;
-                    }
+            // Header over two rows ("Description" above, "Qty | Unit" below, or merged cells).
+            $next = $numbers[$i + 1] ?? null;
+            if ($next !== null && $next === $number + 1 && ! $this->looksLikeData($rows[$next], $single)) {
+                $combined = $cells;
+                foreach ($rows[$next] as $c => $value) {
+                    $combined[$c] = isset($combined[$c]) ? $combined[$c].' '.$value : $value;
                 }
-                if ($columns[$key] !== null) {
-                    $taken[$columns[$key]] = true;
+                ksort($combined);
+                $columns = $this->columnsFor($combined);
+                $combinedFound = $columns['description'] !== null && $columns['quantity'] !== null;
+                if ($combinedFound && (! $singleFound || count(array_filter($columns, fn ($c) => $c !== null)) > count(array_filter($single, fn ($c) => $c !== null)))) {
+                    return [$next, $columns, $combined, $number];
                 }
             }
 
-            if ($columns['description'] !== null && $columns['quantity'] !== null) {
-                return [$number, $columns];
+            if ($singleFound) {
+                return [$number, $single, $cells, $number];
             }
         }
 
-        throw new RuntimeException('The header row was not found. The sheet needs a "Description" column and a "Qty" (or "Quantity") column near the top.');
+        return null;
+    }
+
+    /**
+     * @param  array<int, string>  $cells
+     * @return array<string, ?int>
+     */
+    private function columnsFor(array $cells): array
+    {
+        $columns = array_fill_keys(array_keys(self::COLUMN_NAMES), null);
+        $taken = [];
+        foreach (self::COLUMN_NAMES as $key => $names) {
+            $bestRank = null;
+            foreach ($cells as $index => $value) {
+                if (isset($taken[$index]) || mb_strlen($value) > 60) {
+                    continue;
+                }
+                $name = $this->normaliseHeader($value);
+                foreach ($names as $rank => $pattern) {
+                    $hit = str_starts_with($pattern, '/') ? (bool) preg_match($pattern, $name) : $name === $pattern;
+                    if ($hit) {
+                        if ($bestRank === null || $rank < $bestRank) {
+                            $bestRank = $rank;
+                            $columns[$key] = $index;
+                        }
+                        break;
+                    }
+                }
+            }
+            if ($columns[$key] !== null) {
+                $taken[$columns[$key]] = true;
+            }
+        }
+
+        return $columns;
+    }
+
+    /**
+     * A row with a number under the quantity header is an item, not the second header row.
+     *
+     * @param  array<int, string>  $cells
+     * @param  array<string, ?int>  $columns
+     */
+    private function looksLikeData(array $cells, array $columns): bool
+    {
+        if ($columns['quantity'] !== null && is_numeric(str_replace(',', '', $cells[$columns['quantity']] ?? ''))) {
+            return true;
+        }
+
+        return $columns['item_no'] !== null && is_numeric($cells[$columns['item_no']] ?? '');
+    }
+
+    /**
+     * @param  array<int, array<int, string>>  $rows
+     * @return array<int, string>
+     */
+    private function firstTexts(array $rows): array
+    {
+        $texts = [];
+        foreach ($rows as $cells) {
+            foreach ($cells as $value) {
+                $texts[] = '"'.mb_strimwidth(trim((string) preg_replace('/\s+/u', ' ', $value)), 0, 40, '…').'"';
+                if (count($texts) >= 8) {
+                    return $texts;
+                }
+            }
+        }
+
+        return $texts;
     }
 
     private function normaliseHeader(string $value): string
     {
-        return trim((string) preg_replace('/\s+/', ' ', mb_strtolower($value)));
+        $value = mb_strtolower(str_replace(["\u{00A0}", "'", '’', '`'], [' ', '', '', ''], $value));
+        $value = (string) preg_replace('/[^\p{L}\p{N}#]+/u', ' ', $value);
+
+        return trim((string) preg_replace('/\s+/u', ' ', $value));
     }
 
     /**

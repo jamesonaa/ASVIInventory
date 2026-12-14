@@ -15,6 +15,7 @@ use App\Services\Bom\SpreadsheetReader;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -52,9 +53,16 @@ class BomController extends Controller
         $extension = strtolower($file->getClientOriginalExtension());
 
         try {
-            $sheet = $reader->read($file->getRealPath(), $extension);
-            $parsed = $parser->parse($sheet['rows']);
+            $parsed = $parser->parseWorkbook($reader->readSheets($file->getRealPath(), $extension));
+            $sheet = ['sheet' => $parsed['sheet']];
         } catch (RuntimeException $e) {
+            // Keep a private copy of a file that could not be read, so it can be looked at.
+            $kept = $file->storeAs('bom-uploads/unreadable', now()->format('Ymd-His').'-'.Str::random(6).'.'.$extension);
+            Log::info('BOM Check upload not readable', [
+                'file' => $file->getClientOriginalName(), 'kept_as' => $kept, 'user_id' => $request->user()?->id,
+                'reason' => Str::limit($e->getMessage(), 1000),
+            ]);
+
             throw ValidationException::withMessages(['file' => $e->getMessage()]);
         }
 

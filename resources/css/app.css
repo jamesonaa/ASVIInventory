@@ -926,10 +926,11 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
     padding: 10px 14px;
     font-size: 13px;
     line-height: 1.4;
-    color: #FFFFFF;
-    background: var(--asvi-navy);
+    color: var(--asvi-navy);
+    background: #FFFFFF;
+    border: 2px solid var(--asvi-navy);
     border-radius: 10px;
-    box-shadow: 0 2px 0 rgba(11, 45, 80, 0.15);
+    box-shadow: 0 2px 0 rgba(11, 45, 80, 0.12);
     opacity: 0;
     visibility: hidden;
     transform: translateY(6px) scale(0.94);
@@ -941,11 +942,13 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
     content: "";
     position: absolute;
     top: 78%;                    /* points at his helmet brim */
-    left: -5px;
-    width: 12px;
-    height: 12px;
-    border-radius: 2px;
-    background: var(--asvi-navy);
+    left: -8px;
+    width: 13px;
+    height: 13px;
+    border-radius: 0 0 0 2px;
+    background: #FFFFFF;
+    border-left: 2px solid var(--asvi-navy);
+    border-bottom: 2px solid var(--asvi-navy);
     transform: translateY(-50%) rotate(45deg);
 }
 
@@ -953,7 +956,13 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
     display: block;
     font-size: 14px;
     font-weight: 800;
-    color: var(--asvi-gold);
+}
+
+/* A name in Pollo's bubble: yellow, like POLLO on the login page */
+.pollo-name {
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: #F4B223;
 }
 
 .home-pollo-wrap:hover .home-bubble,
@@ -1942,9 +1951,9 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
 .ocal-pollo { display: block; width: 190px; height: auto; filter: drop-shadow(0 6px 10px rgba(11, 42, 78, 0.18)); animation: ocal-pollo-in 0.5s 0.15s cubic-bezier(0.2, 0.8, 0.3, 1.2) both; transition: transform 0.2s ease; transform-origin: 50% 94%; cursor: default; }
 .ocal-pollo-wrap:hover .ocal-pollo { transform: scale(1.04); }
 /* Speech bubble: "This is December!" */
-.ocal-bubble { position: absolute; top: 52px; right: calc(100% - 4px); white-space: nowrap; background: var(--asvi-navy); color: #fff; font-size: 1.15rem; font-weight: 700; line-height: 1.2; padding: 11px 20px; border-radius: 16px; box-shadow: 0 8px 20px rgba(11, 42, 78, 0.25); opacity: 0; transform: translateX(8px) scale(0.92); transform-origin: right center; transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.2, 0.8, 0.3, 1.3); pointer-events: none; }
+.ocal-bubble { position: absolute; top: 52px; right: calc(100% - 4px); white-space: nowrap; background: #FFFFFF; color: var(--asvi-navy); border: 2px solid var(--asvi-navy); font-size: 1.15rem; font-weight: 700; line-height: 1.2; padding: 10px 18px; border-radius: 10px; box-shadow: 0 2px 0 rgba(11, 45, 80, 0.12); opacity: 0; transform: translateX(8px) scale(0.92); transform-origin: right center; transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.2, 0.8, 0.3, 1.3); pointer-events: none; }
 .ocal-bubble strong { color: #F4B223; font-weight: 800; }
-.ocal-bubble::before { content: ""; position: absolute; right: -6px; top: 50%; width: 14px; height: 14px; border-radius: 2px; background: var(--asvi-navy); transform: translateY(-50%) rotate(45deg); }
+.ocal-bubble::before { content: ""; position: absolute; right: -9px; top: 50%; width: 14px; height: 14px; border-radius: 0 2px 0 0; background: #FFFFFF; border-top: 2px solid var(--asvi-navy); border-right: 2px solid var(--asvi-navy); transform: translateY(-50%) rotate(45deg); }
 .ocal-pollo-wrap:hover .ocal-bubble, .ocal-pollo-wrap.is-talking .ocal-bubble { opacity: 1; transform: none; }
 .ocal-modal-month { font-size: 1.3rem; font-weight: 800; color: var(--asvi-navy); line-height: 1.25; margin-top: 2px; }
 @keyframes ocal-pollo-in { from { transform: translateY(30px) scale(0.9); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -2725,15 +2734,16 @@ html { scrollbar-gutter: stable; }
     right: calc(100% - 4px);     /* clear of his helmet and hair */
     top: 8px;
     width: max-content;
-    max-width: 200px;
-    padding: 9px 14px;
-    border-radius: 12px;
-    background: var(--asvi-navy);
-    color: #fff;
-    font-size: 0.82rem;
-    font-weight: 600;
-    line-height: 1.35;
-    box-shadow: var(--asvi-shadow-overlay);
+    max-width: 240px;
+    padding: 10px 16px;
+    color: var(--asvi-navy);
+    background: #FFFFFF;
+    border: 2px solid var(--asvi-navy);
+    border-radius: 10px;
+    box-shadow: 0 2px 0 rgba(11, 45, 80, 0.12);
+    font-size: 0.98rem;
+    font-weight: 500;
+    line-height: 1.4;
     /* Hidden until you hover Pollo, like on Home; he says it once when the page opens */
     opacity: 0;
     visibility: hidden;
@@ -2755,15 +2765,17 @@ html { scrollbar-gutter: stable; }
     content: "";
     position: absolute;
     top: 50%;
-    right: -5px;
-    width: 12px;
-    height: 12px;
-    border-radius: 2px;
-    background: var(--asvi-navy);
+    right: -8px;
+    width: 13px;
+    height: 13px;
+    border-radius: 0 2px 0 0;
+    background: #FFFFFF;
+    border-top: 2px solid var(--asvi-navy);
+    border-right: 2px solid var(--asvi-navy);
     transform: translateY(-50%) rotate(45deg);
 }
 
-.pw-bubble-spark { color: var(--asvi-gold); }
+.pw-bubble-spark { color: #F4B223; }
 
 
 .pw-head {
@@ -2875,7 +2887,7 @@ html { scrollbar-gutter: stable; }
 @media (max-width: 575.98px) {
     .pw-page { padding-top: 120px; }
     .pw-pollo { width: 120px; right: 10px; bottom: calc(100% - 76px); }
-    .pw-bubble { top: 4px; max-width: 150px; font-size: 0.75rem; }
+    .pw-bubble { top: 4px; max-width: 170px; padding: 8px 12px; font-size: 0.86rem; }
     .pw-head { min-height: 70px; padding-right: 136px; }
     .pw-head-icon { display: none; }
     .pw-actions .btn { flex: 1 1 auto; }
@@ -3012,25 +3024,28 @@ html { scrollbar-gutter: stable; }
     left: calc(100% - 6px);      /* clear of his helmet and hair */
     top: 6px;
     width: max-content;
-    padding: 8px 12px;
-    border-radius: 12px;
-    background: var(--asvi-navy);
-    color: #fff;
-    font-size: 0.8rem;
-    font-weight: 600;
-    line-height: 1.35;
-    box-shadow: var(--asvi-shadow-overlay);
+    padding: 10px 15px;
+    color: var(--asvi-navy);
+    background: #FFFFFF;
+    border: 2px solid var(--asvi-navy);
+    border-radius: 10px;
+    box-shadow: 0 2px 0 rgba(11, 45, 80, 0.12);
+    font-size: 0.96rem;
+    font-weight: 500;
+    line-height: 1.4;
 }
 
 .asvi-bye-bubble::before {
     content: "";
     position: absolute;
     top: 50%;
-    left: -5px;
-    width: 12px;
-    height: 12px;
-    border-radius: 2px;
-    background: var(--asvi-navy);
+    left: -8px;
+    width: 13px;
+    height: 13px;
+    border-radius: 0 0 0 2px;
+    background: #FFFFFF;
+    border-left: 2px solid var(--asvi-navy);
+    border-bottom: 2px solid var(--asvi-navy);
     transform: translateY(-50%) rotate(45deg);
 }
 
@@ -3120,7 +3135,7 @@ html { scrollbar-gutter: stable; }
 @media (max-width: 575.98px) {
     .asvi-bye-modal .modal-dialog { padding-top: 150px; }
     .asvi-bye-pollo { width: 140px; margin-left: -96px; bottom: calc(100% - 8px); }
-    .asvi-bye-bubble { top: 2px; font-size: 0.74rem; }
+    .asvi-bye-bubble { top: 2px; padding: 8px 12px; font-size: 0.86rem; }
     .asvi-bye-body { padding: 26px 20px 20px; }
 }
 

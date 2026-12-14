@@ -98,7 +98,7 @@
             </button>
 
             <div class="home-bubble" id="homePolloBubble" role="tooltip">
-                <strong class="home-bubble-title">{{ $greeting }}, {{ $firstName }}!</strong>
+                <strong class="home-bubble-title">{{ $greeting }}, <span class="pollo-name">{{ $firstName }}</span>!</strong>
                 Ano ang agenda natin ngayon?
             </div>
         </div>

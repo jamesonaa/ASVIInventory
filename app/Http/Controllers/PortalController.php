@@ -91,6 +91,15 @@ class PortalController extends Controller
                 'route_name' => 'warehouse.dashboard',
             ],
             [
+                'key' => 'calendar',
+                'title' => 'Calendar',
+                'description' => 'What happened on each day: POs issued and received, client deliveries, BOM checks, supplier deliveries and projects.',
+                'icon' => 'bi-calendar3',
+                'roles' => ['Admin'],
+                'phase' => 'Active',
+                'route_name' => 'calendar.index',
+            ],
+            [
                 'key' => 'admin-settings',
                 'title' => 'Admin Settings',
                 'description' => 'Manage user accounts, role assignments, and system settings.',

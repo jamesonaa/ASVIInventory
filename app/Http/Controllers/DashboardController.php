@@ -4,17 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Item;
-use App\Models\Project;
 use App\Models\Role;
-use App\Models\SupplierReceipt;
-use Carbon\Carbon;
+use App\Services\Calendar\OperationsCalendar;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request): View|RedirectResponse
+    public function index(Request $request, OperationsCalendar $calendar): View|RedirectResponse
     {
         $user = $request->user();
 
@@ -99,87 +97,8 @@ class DashboardController extends Controller
             ],
         ];
 
-        // 3. Month-View Calendar (Supplier Deliveries + Projects by Status)
-        $monthParam = $request->string('month')->toString();
-        try {
-            $currentMonth = preg_match('/^\d{4}-\d{2}$/', $monthParam)
-                ? Carbon::createFromFormat('Y-m', $monthParam)->startOfMonth()
-                : now()->startOfMonth();
-        } catch (\Throwable) {
-            $currentMonth = now()->startOfMonth();
-        }
-
-        $monthStart = $currentMonth->copy()->startOfMonth();
-        $monthEnd = $currentMonth->copy()->endOfMonth();
-
-        $deliveries = SupplierReceipt::query()
-            ->with(['supplier:id,name', 'project:id,name'])
-            ->where('is_opening_balance', false)
-            ->whereBetween('received_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
-            ->orderBy('received_date')
-            ->get();
-
-        $projects = Project::query()
-            ->where(function ($q) use ($monthStart, $monthEnd): void {
-                $q->where(function ($sub) use ($monthStart, $monthEnd): void {
-                    $sub->whereNotNull('start_date')
-                        ->whereDate('start_date', '<=', $monthEnd->toDateString())
-                        ->where(function ($endQ) use ($monthStart): void {
-                            $endQ->whereNull('end_date')
-                                ->orWhereDate('end_date', '>=', $monthStart->toDateString());
-                        });
-                })->orWhere(function ($sub) use ($monthStart, $monthEnd): void {
-                    $sub->whereNull('start_date')
-                        ->whereNotNull('end_date')
-                        ->whereBetween('end_date', [$monthStart->toDateString(), $monthEnd->toDateString()]);
-                });
-            })
-            ->orderBy('start_date')
-            ->get();
-
-        $eventsByDay = [];
-
-        foreach ($deliveries as $receipt) {
-            $dayKey = $receipt->received_date->toDateString();
-            $eventsByDay[$dayKey][] = [
-                'kind' => 'delivery',
-                'title' => 'DR '.($receipt->dr_number ?? '#'.$receipt->id),
-                'badge_class' => 'asvi-cal-delivery',
-                'detail_type' => 'Supplier Delivery',
-                'detail_name' => $receipt->supplier->name ?? 'Supplier',
-                'detail_status' => $receipt->is_direct_purchase ? 'Direct Purchase' : 'Main Store Receipt',
-                'detail_dates' => $receipt->received_date->format('M j, Y'),
-                'detail_meta' => $receipt->project ? 'Project: '.$receipt->project->name : ($receipt->remarks ?: 'DR '.($receipt->dr_number ?? '—')),
-            ];
-        }
-
-        foreach ($projects as $project) {
-            $pStart = $project->start_date ? $project->start_date->copy() : $project->end_date->copy();
-            $pEnd = $project->end_date ? $project->end_date->copy() : $pStart->copy();
-
-            $spanStart = $pStart->lt($monthStart) ? $monthStart->copy() : $pStart->copy();
-            $spanEnd = $pEnd->gt($monthEnd) ? $monthEnd->copy() : $pEnd->copy();
-
-            $badgeClass = match ($project->status) {
-                Project::STATUS_ONGOING => 'asvi-cal-ongoing',
-                Project::STATUS_FINISHED => 'asvi-cal-finished',
-                default => 'asvi-cal-pending',
-            };
-
-            for ($cursor = $spanStart->copy(); $cursor->lte($spanEnd); $cursor->addDay()) {
-                $dayKey = $cursor->toDateString();
-                $eventsByDay[$dayKey][] = [
-                    'kind' => 'project',
-                    'title' => $project->name,
-                    'badge_class' => $badgeClass,
-                    'detail_type' => 'Project',
-                    'detail_name' => "{$project->name} ({$project->code})",
-                    'detail_status' => ucfirst($project->status),
-                    'detail_dates' => ($project->start_date?->format('M j, Y') ?? '—').' → '.($project->end_date?->format('M j, Y') ?? '—'),
-                    'detail_meta' => $project->location ?: ($project->description ?: 'No location specified'),
-                ];
-            }
-        }
+        // 3. Month-View Calendar (supplier deliveries, projects by status, and logged activity)
+        ['currentMonth' => $currentMonth, 'eventsByDay' => $eventsByDay] = $calendar->forMonth($request->string('month')->toString());
 
         // Quick Actions with role access metadata
         $quickActions = [

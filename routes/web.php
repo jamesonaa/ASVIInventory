@@ -1,21 +1,22 @@
 <?php
 
-use App\Http\Controllers\BomController;
 use App\Http\Controllers\AdminSettingsController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\BomController;
+use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DeliverController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\MaterialRequestController;
 use App\Http\Controllers\PhysicalCountController;
-use App\Http\Controllers\ProjectMaterialsController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\ProjectMaterialsController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\QrCodeController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TransactionHistoryController;
-use App\Http\Controllers\DeliverController;
 use App\Http\Controllers\WarehouseController;
 use Illuminate\Support\Facades\Route;
 
@@ -53,6 +54,7 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::get('/warehouse/deliver/items', [DeliverController::class, 'items'])->name('warehouse.deliver.items');
         Route::post('/warehouse/deliver', [DeliverController::class, 'store'])->name('warehouse.deliver.store');
         Route::get('/warehouse/schedules', [DeliverController::class, 'schedules'])->name('warehouse.schedules.index');
+        Route::get('/calendar', [CalendarController::class, 'index'])->name('calendar.index');
         Route::put('/warehouse/deliveries/{delivery}/schedule', [DeliverController::class, 'schedule'])->name('warehouse.deliveries.schedule');
         Route::post('/warehouse/deliveries/{delivery}/dispatch', [DeliverController::class, 'dispatch'])->name('warehouse.deliveries.dispatch');
         Route::post('/warehouse/deliveries/{delivery}/cancel', [DeliverController::class, 'cancel'])->name('warehouse.deliveries.cancel');
@@ -69,28 +71,28 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
     // Material Requests (Admin, Staff [read-only], Crew Lead [scoped]).
     // Hidden unless config('inventory.modules.material_requests') is on.
     Route::middleware('module:material_requests')->group(function (): void {
-    Route::get('/material-requests', [MaterialRequestController::class, 'index'])
-        ->middleware('role:admin,staff,crew_lead')
-        ->name('material-requests.index');
+        Route::get('/material-requests', [MaterialRequestController::class, 'index'])
+            ->middleware('role:admin,staff,crew_lead')
+            ->name('material-requests.index');
 
-    Route::post('/material-requests', [MaterialRequestController::class, 'store'])
-        ->middleware('role:admin,crew_lead')
-        ->name('material-requests.store');
+        Route::post('/material-requests', [MaterialRequestController::class, 'store'])
+            ->middleware('role:admin,crew_lead')
+            ->name('material-requests.store');
 
-    Route::get('/material-requests/{materialRequest}', [MaterialRequestController::class, 'show'])
-        ->middleware('role:admin,staff,crew_lead')
-        ->name('material-requests.show');
+        Route::get('/material-requests/{materialRequest}', [MaterialRequestController::class, 'show'])
+            ->middleware('role:admin,staff,crew_lead')
+            ->name('material-requests.show');
 
-    Route::post('/material-requests/{materialRequest}/cancel', [MaterialRequestController::class, 'cancel'])
-        ->middleware('role:admin,crew_lead')
-        ->name('material-requests.cancel');
+        Route::post('/material-requests/{materialRequest}/cancel', [MaterialRequestController::class, 'cancel'])
+            ->middleware('role:admin,crew_lead')
+            ->name('material-requests.cancel');
 
-    Route::middleware('role:admin')->group(function (): void {
-        Route::post('/material-requests/{materialRequest}/approve', [MaterialRequestController::class, 'approve'])
-            ->name('material-requests.approve');
-        Route::post('/material-requests/{materialRequest}/reject', [MaterialRequestController::class, 'reject'])
-            ->name('material-requests.reject');
-    });
+        Route::middleware('role:admin')->group(function (): void {
+            Route::post('/material-requests/{materialRequest}/approve', [MaterialRequestController::class, 'approve'])
+                ->name('material-requests.approve');
+            Route::post('/material-requests/{materialRequest}/reject', [MaterialRequestController::class, 'reject'])
+                ->name('material-requests.reject');
+        });
     });
 
     Route::middleware('role:admin,staff')->group(function (): void {

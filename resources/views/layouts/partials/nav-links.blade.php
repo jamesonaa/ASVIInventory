@@ -25,6 +25,12 @@
     <span>Schedules</span>
 </a>
 
+<a href="{{ route('calendar.index') }}"
+   class="asvi-nav-link {{ request()->routeIs('calendar.*') ? 'active' : '' }}">
+    <i class="bi bi-calendar3"></i>
+    <span>Calendar</span>
+</a>
+
 <a href="{{ route('purchase-orders.index') }}"
    class="asvi-nav-link {{ request()->routeIs('purchase-orders.*') ? 'active' : '' }}">
     <i class="bi bi-receipt"></i>

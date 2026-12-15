@@ -1,7 +1,8 @@
 {{--
     Operations Calendar: compact view on the dashboard + full calendar in a modal.
-    Uses only what DashboardController already sends: $eventsByDay, $currentMonth, $prevMonth, $nextMonth.
-    Events have dates but no times, so only dates are shown.
+    Uses $eventsByDay, $currentMonth, $prevMonth, $nextMonth from App\Services\Calendar\OperationsCalendar.
+    Deliveries and projects have dates only; logged activity (POs, receiving, deliveries out, BOM checks)
+    also has a time, who did it and a link.
 --}}
 @php
     $calKinds = [
@@ -9,7 +10,12 @@
         'pending' => ['label' => 'Project: Pending', 'short' => 'Pending', 'icon' => 'bi-hourglass-split'],
         'ongoing' => ['label' => 'Project: Ongoing', 'short' => 'Ongoing', 'icon' => 'bi-tools'],
         'finished' => ['label' => 'Project: Finished', 'short' => 'Finished', 'icon' => 'bi-check-circle-fill'],
+        'po' => ['label' => 'PO issued / cancelled', 'short' => 'Purchase Order', 'icon' => 'bi-receipt'],
+        'received' => ['label' => 'PO received', 'short' => 'Received', 'icon' => 'bi-box-arrow-in-down'],
+        'outgoing' => ['label' => 'Client deliveries', 'short' => 'Delivery out', 'icon' => 'bi-send'],
+        'bom' => ['label' => 'BOM checks', 'short' => 'BOM Check', 'icon' => 'bi-list-check'],
     ];
+    $calActivityKinds = ['po', 'received', 'outgoing', 'bom'];
 
     // Projects repeat on every day they run; keep one entry per event and remember which days it covers.
     $calEvents = [];
@@ -17,7 +23,7 @@
     foreach ($eventsByDay as $calDay => $calDayEvents) {
         foreach ($calDayEvents as $ev) {
             $kind = str_replace('asvi-cal-', '', $ev['badge_class']);
-            $id = 'ev'.substr(md5($ev['kind'].'|'.$ev['detail_name'].'|'.$ev['detail_dates'].($ev['kind'] === 'delivery' ? '|'.$calDay.'|'.$ev['title'].'|'.$ev['detail_meta'] : '')), 0, 12);
+            $id = $ev['uid'] ?? 'ev'.substr(md5($ev['kind'].'|'.$ev['detail_name'].'|'.$ev['detail_dates'].($ev['kind'] === 'delivery' ? '|'.$calDay.'|'.$ev['title'].'|'.$ev['detail_meta'] : '')), 0, 12);
             if (! isset($calEvents[$id])) {
                 $calEvents[$id] = [
                     'id' => $id,
@@ -28,6 +34,9 @@
                     'status' => $ev['detail_status'],
                     'dates' => $ev['detail_dates'],
                     'meta' => $ev['detail_meta'],
+                    'by' => $ev['by'] ?? '',
+                    'url' => $ev['url'] ?? '',
+                    'nameLabel' => match (true) { $kind === 'delivery' => 'Supplier', in_array($kind, $calActivityKinds, true) => 'What', default => 'Project' },
                     'first' => $calDay,
                     'last' => $calDay,
                 ];
@@ -68,7 +77,7 @@
     // Week view: this week when looking at the current month, otherwise the month's first week.
     $calWeekStart = $calIsThisMonth ? now()->startOfWeek(\Carbon\CarbonInterface::SUNDAY) : $calGridStart->copy();
 
-    $calNav = fn (string $month, bool $open) => route('dashboard', array_filter(['month' => $month, 'calendar' => $open ? 1 : null]));
+    $calNav = fn (string $month, bool $open) => request()->url().'?'.http_build_query(array_filter(['month' => $month, 'calendar' => $open ? 1 : null]));
 @endphp
 
 {{-- ===== Compact calendar (view only) ===== --}}
@@ -76,7 +85,7 @@
     <div class="ocal-card-head">
         <div>
             <h2 class="ocal-title">Operations Calendar &mdash; {{ $currentMonth->format('F Y') }}</h2>
-            <div class="ocal-sub">Supplier deliveries and project timelines by status</div>
+            <div class="ocal-sub">Supplier deliveries, projects, and what was done: POs issued and received, client deliveries, BOM checks</div>
         </div>
         <div class="ocal-nav">
             <a href="{{ $calNav($prevMonth, false) }}" class="btn btn-sm ocal-btn"><i class="bi bi-chevron-left"></i> Prev</a>
@@ -131,11 +140,12 @@
             <div class="ocal-strip-title">Today &amp; Upcoming</div>
             @php
                 $tDeliveries = count(array_filter($calTodayEvents, fn ($e) => $e['k'] === 'delivery'));
-                $tProjects = count($calTodayEvents) - $tDeliveries;
+                $tActivity = count(array_filter($calTodayEvents, fn ($e) => in_array($e['k'], $calActivityKinds, true)));
+                $tProjects = count($calTodayEvents) - $tDeliveries - $tActivity;
             @endphp
             <div class="ocal-strip-text">
                 @if($calTodayEvents)
-                    Today: {{ $tDeliveries }} {{ \Illuminate\Support\Str::plural('Delivery', $tDeliveries) }}, {{ $tProjects }} {{ \Illuminate\Support\Str::plural('Project', $tProjects) }}
+                    Today: {{ $tDeliveries }} {{ \Illuminate\Support\Str::plural('Delivery', $tDeliveries) }}, {{ $tProjects }} {{ \Illuminate\Support\Str::plural('Project', $tProjects) }}, {{ $tActivity }} {{ \Illuminate\Support\Str::plural('activity', $tActivity) }}
                 @else
                     Nothing scheduled today
                 @endif
@@ -169,7 +179,7 @@
                 <div class="min-w-0">
                     <h2 class="ocal-modal-title" id="opsCalTitle">Operations Calendar {{ $currentMonth->format('Y') }} <span class="visually-hidden">&mdash; {{ $currentMonth->format('F') }}</span></h2>
                     <div class="ocal-modal-month" aria-hidden="true">{{ $currentMonth->format('F') }}</div>
-                    <div class="ocal-sub">Supplier deliveries and project timelines by status</div>
+                    <div class="ocal-sub">Supplier deliveries, projects, and what was done: POs issued and received, client deliveries, BOM checks</div>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-shrink-0">
                     <div class="ocal-views" role="tablist" aria-label="Calendar view">
@@ -253,7 +263,7 @@
                                 <span class="ocal-badge ocal-badge--{{ $ev['k'] }}">{{ $calKinds[$ev['k']]['short'] }}</span>
                             </button>
                         @empty
-                            <div class="ocal-empty">No deliveries or projects in {{ $currentMonth->format('F Y') }}.</div>
+                            <div class="ocal-empty">Nothing on the calendar in {{ $currentMonth->format('F Y') }}.</div>
                         @endforelse
                     </div>
                 </div>
@@ -285,7 +295,9 @@
                             <dt>Status</dt><dd data-ocal-d="status"></dd>
                             <dt>Date(s)</dt><dd data-ocal-d="dates"></dd>
                             <dt>Details</dt><dd data-ocal-d="meta"></dd>
+                            <dt data-ocal-row="by">Done by</dt><dd data-ocal-row="by" data-ocal-d="by"></dd>
                         </dl>
+                        <a href="#" class="btn btn-sm btn-asvi-primary" data-ocal-d="link" hidden>Open <i class="bi bi-box-arrow-up-right ms-1"></i></a>
                     </div>
                 </aside>
             </div>

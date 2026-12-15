@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Policies\ItemPolicy;
 use App\Policies\MaterialRequestPolicy;
+use App\Services\Activity\ActivityRecorder;
 use App\Services\Ledger\GoogleSheetsLedgerSource;
 use App\Services\Ledger\LedgerSource;
 use App\Services\Purchasing\ClaudePoDocumentReader;
@@ -66,6 +67,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::useBootstrapFive();
+
+        // Calendar activity (PO issued/received, deliveries, BOM checks), written as those records are saved.
+        ActivityRecorder::register();
 
         Gate::policy(Item::class, ItemPolicy::class);
         Gate::policy(MaterialRequest::class, MaterialRequestPolicy::class);

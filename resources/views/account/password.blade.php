@@ -10,7 +10,7 @@
             {{-- Pollo keeps the secret, leaning on the top of the card --}}
             <div class="pw-pollo" aria-hidden="true">
                 <div class="pw-bubble">Shhh&hellip; your secret<br>is safe with me! <span class="pw-bubble-spark">&#10022;</span></div>
-                <img src="{{ asset('images/pollo-shh.webp') }}" alt="" width="320" height="419" decoding="async">
+                <img src="{{ asset('images/pollo/pollo-shh.webp') }}" alt="" width="320" height="419" decoding="async">
             </div>
 
             <div class="pw-head">

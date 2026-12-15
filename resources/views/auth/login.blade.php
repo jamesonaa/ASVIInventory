@@ -17,19 +17,19 @@
                     aria-describedby="polloBubble">
                 {{-- All poses share one canvas size, so swapping looks like Pollo just changes pose.
                      Which one shows is decided by CSS (hover, and the .is-oops class on .login-stage). --}}
-                <img src="{{ asset('images/pollo.webp') }}"
+                <img src="{{ asset('images/pollo/pollo.webp') }}"
                      class="login-pollo-img login-pollo-img--idle"
                      alt=""
                      width="360"
                      height="383"
                      decoding="async">
-                <img src="{{ asset('images/pollo-login2.webp') }}"
+                <img src="{{ asset('images/pollo/pollo-login2.webp') }}"
                      class="login-pollo-img login-pollo-img--wave"
                      alt=""
                      width="360"
                      height="383"
                      decoding="async">
-                <img src="{{ asset('images/pollo-oops.webp') }}"
+                <img src="{{ asset('images/pollo/pollo-oops.webp') }}"
                      class="login-pollo-img login-pollo-img--oops"
                      alt=""
                      width="360"
@@ -39,8 +39,7 @@
 
             <div class="login-bubble" id="polloBubble" role="tooltip">
                 <span class="login-bubble-msg login-bubble-msg--hi">
-                    <strong class="login-bubble-title">HI, WELCOME!</strong>
-                    I'm <span class="login-name">POLLO</span>, your inventory buddy!!
+                    <span class="login-bubble-hi"><strong>HI!</strong> <span class="login-name">POLLO</span> here, your inventory buddy!!</span>
                 </span>
                 <span class="login-bubble-msg login-bubble-msg--oops">
                     <strong class="login-bubble-title">OOPS!</strong>
@@ -53,12 +52,12 @@
         <div id="loginStatus" class="visually-hidden" aria-live="assertive"></div>
 
         {{-- Decorative warehouse pallets peeking out from behind the card's lower corners (hidden on phones) --}}
-        <img src="{{ asset('images/pallet-panels.webp') }}" class="login-pallet login-pallet--left" alt="" aria-hidden="true" width="480" height="456" decoding="async">
-        <img src="{{ asset('images/pallet-boxes.webp') }}" class="login-pallet login-pallet--right" alt="" aria-hidden="true" width="480" height="452" decoding="async">
+        <img src="{{ asset('images/login/pallet-panels.webp') }}" class="login-pallet login-pallet--left" alt="" aria-hidden="true" width="480" height="456" decoding="async">
+        <img src="{{ asset('images/login/pallet-boxes.webp') }}" class="login-pallet login-pallet--right" alt="" aria-hidden="true" width="480" height="452" decoding="async">
 
         <div class="login-card">
             <div class="login-brand">
-                <img src="{{ asset('images/asvi-logo.png') }}"
+                <img src="{{ asset('images/brand/asvi-logo.webp') }}"
                      alt="Apollo Solar Ventures Inc."
                      width="52"
                      height="52"

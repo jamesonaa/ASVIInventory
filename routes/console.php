@@ -13,3 +13,8 @@ Artisan::command('inspire', function () {
 Schedule::command('asvi:sync-sheet --scheduled')
     ->cron('*/'.max(1, (int) config('google_sheets.sync_every_minutes', 5)).' * * * *')
     ->withoutOverlapping(10);
+
+// Inventory Chat: delete messages older than 30 days (ChatMessage::KEEP_DAYS). Hourly, so it is a small, quick job each time.
+Schedule::command('model:prune', ['--model' => [\App\Models\ChatMessage::class]])
+    ->hourly()
+    ->withoutOverlapping();

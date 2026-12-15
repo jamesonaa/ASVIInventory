@@ -185,3 +185,17 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
     Route::get('/coming-soon/{module}', [PortalController::class, 'comingSoon'])
         ->name('portal.coming-soon');
 });
+
+// Inventory Chat: direct messages between any two active accounts. Added on its own; nothing above changes.
+// Each throttle has its own name, so the reads the chat polls with never use up the sends.
+Route::middleware(['auth', 'active'])->group(function (): void {
+    Route::get('/chat/conversations', [\App\Http\Controllers\ChatController::class, 'conversations'])
+        ->middleware('throttle:120,1,chat-read')
+        ->name('chat.conversations');
+    Route::get('/chat/{user}/messages', [\App\Http\Controllers\ChatController::class, 'messages'])
+        ->middleware('throttle:120,1,chat-read')
+        ->name('chat.messages');
+    Route::post('/chat/{user}/messages', [\App\Http\Controllers\ChatController::class, 'send'])
+        ->middleware('throttle:30,1,chat-send')
+        ->name('chat.send');
+});

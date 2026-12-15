@@ -16,7 +16,7 @@
     };
     $firstName = \Illuminate\Support\Str::of(auth()->user()->name)->trim()->before(' ');
 
-    // Dashboard is shown as one more module card.
+    // Modules this user has, plus the Dashboard; Pollo's ID card lists only the pages they can open.
     $moduleCards = collect($modules)->keyBy('key')->put('dashboard', [
         'key' => 'dashboard',
         'title' => 'Dashboard',
@@ -25,21 +25,6 @@
         'url' => route('dashboard'),
         'allowed' => true,
     ]);
-
-    // Visual grouping only; module data and permissions come from the controller unchanged.
-    $moduleGroups = [
-        'Overview' => ['dashboard', 'transaction-history'],
-        'Stock in & out' => ['purchase-orders', 'warehouse'],
-        'Inventory' => ['item-catalog', 'project-materials', 'bom-check', 'material-request', 'physical-count'],
-    ];
-    $settingsGroup = ['admin-settings'];
-
-    // Any module not listed (e.g. added later) still shows, under "More"; Settings stays last.
-    $ungrouped = $moduleCards->keys()->diff(collect($moduleGroups)->flatten())->diff($settingsGroup);
-    if ($ungrouped->isNotEmpty()) {
-        $moduleGroups['More'] = $ungrouped->all();
-    }
-    $moduleGroups['Settings'] = $settingsGroup;
 
     // Pollo's ID card: what he helps with, in Pollo's words. Only the pages this user can open are listed.
     $polloSkills = collect([
@@ -117,6 +102,13 @@
             </time>
         </div>
     </section>
+
+    {{-- Inventory Chat: everyone who opens Home can message any other account (Warehouse Staff use their notepad) --}}
+    <div class="row home-chat">
+        <div class="col-12 col-lg-7 col-xxl-6">
+            <x-warehouse-chat />
+        </div>
+    </div>
 
     {{-- Pollo's ID card: his staff ID, hanging on a lanyard --}}
     @php
@@ -226,40 +218,6 @@
         </div>
     </div>
 
-    {{-- Modules, grouped --}}
-    <h2 class="visually-hidden">Modules</h2>
-
-    @foreach($moduleGroups as $groupTitle => $keys)
-        @php $groupCards = collect($keys)->map(fn ($key) => $moduleCards->get($key))->filter(); @endphp
-        @continue($groupCards->isEmpty())
-
-        <section class="home-group home-group-{{ \Illuminate\Support\Str::slug($groupTitle) }}" aria-labelledby="home-group-{{ $loop->index }}">
-            <h3 id="home-group-{{ $loop->index }}" class="home-section-title">{{ $groupTitle }}</h3>
-
-            <div class="home-grid">
-                @foreach($groupCards as $module)
-                    <div>
-                        <a href="{{ $module['url'] }}"
-                           class="home-module home-accent-{{ $module['key'] }} {{ ! $module['allowed'] ? 'is-restricted' : '' }}">
-                            <span class="home-module-tile" aria-hidden="true"><i class="bi {{ $module['icon'] }} home-module-icon"></i></span>
-                            <span class="home-module-body">
-                                <span class="home-module-title">
-                                    {{ $module['title'] }}
-                                    @unless($module['allowed'])
-                                        <span class="badge asvi-badge-restricted ms-1">
-                                            <i class="bi bi-lock-fill me-1"></i>Restricted
-                                        </span>
-                                    @endunless
-                                </span>
-                                <span class="home-module-desc">{{ $module['description'] }}</span>
-                            </span>
-                            <span class="home-module-go" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
-                        </a>
-                    </div>
-                @endforeach
-            </div>
-        </section>
-    @endforeach
 @endsection
 
 @push('scripts')

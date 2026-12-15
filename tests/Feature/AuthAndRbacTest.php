@@ -79,7 +79,8 @@ class AuthAndRbacTest extends TestCase
 
     public function test_all_roles_see_all_eight_modules_with_restricted_badges_where_applicable(): void
     {
-        $allModuleTitles = array_column(PortalController::modules(), 'title');
+        // Calendar has no Home card: the same calendar is on the Dashboard.
+        $allModuleTitles = array_diff(array_column(PortalController::modules(), 'title'), ['Calendar']);
 
         $admin = User::query()->where('email', 'admin@apollosolar.local')->firstOrFail();
         $adminPortal = $this->actingAs($admin)->get(route('portal.index'));

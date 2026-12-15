@@ -31,6 +31,13 @@
     <span>Calendar</span>
 </a>
 
+{{-- Opens the Warehouse Chat notepad (in the layout); the badge shows unread messages --}}
+<a href="#" class="asvi-nav-link" role="button" data-wchat-open aria-label="Chat">
+    <i class="bi bi-chat-dots"></i>
+    <span class="flex-grow-1">Chat</span>
+    <span class="wchat-badge" data-wchat-badge hidden></span>
+</a>
+
 <a href="{{ route('purchase-orders.index') }}"
    class="asvi-nav-link {{ request()->routeIs('purchase-orders.*') ? 'active' : '' }}">
     <i class="bi bi-receipt"></i>
@@ -68,7 +75,9 @@
     // Dashboard is listed with the modules, as on the Home page.
     // Home is listed with the modules so it can sit in the groups below.
     // Change Password is in the account menu (sidebar footer / phone top bar), not here.
-    $navModules = collect($portalModules)->keyBy('key')
+    // Calendar is left out here: the same calendar is already on the Dashboard.
+    // Warehouse Staff (above) keep their Calendar link, since they have no Dashboard.
+    $navModules = collect($portalModules)->keyBy('key')->forget('calendar')
         ->put('home', [
             'key' => 'home',
             'title' => 'Home',

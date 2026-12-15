@@ -36,6 +36,11 @@
     @include('layouts.partials.page-loader')
     @include('layouts.partials.logout-confirm')
 
+    {{-- Warehouse Staff: chat notepad, opened from the sidebar or the phone top bar --}}
+    @if(auth()->user()?->hasRole(\App\Models\Role::SLUG_WAREHOUSE))
+        <x-warehouse-chat variant="popup" />
+    @endif
+
     <script src="{{ asset('js/asvi-live-refresh.js') }}" defer></script>
     @stack('scripts')
 </body>

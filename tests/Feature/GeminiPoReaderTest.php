@@ -6,8 +6,10 @@ use App\Services\Purchasing\ClaudePoDocumentReader;
 use App\Services\Purchasing\GeminiPoDocumentReader;
 use App\Services\Purchasing\PoDocumentReader;
 use App\Services\Purchasing\PoScanException;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
 class GeminiPoReaderTest extends TestCase
@@ -32,6 +34,7 @@ class GeminiPoReaderTest extends TestCase
 
     public function test_explains_quota_bad_key_and_blocked_replies(): void
     {
+        Sleep::fake();
         $reader = new GeminiPoDocumentReader('k');
         foreach ([
             [Http::response(['error' => ['status' => 'RESOURCE_EXHAUSTED', 'message' => 'quota']], 429), 'free scanning limit'],
@@ -39,7 +42,7 @@ class GeminiPoReaderTest extends TestCase
             [Http::response(['promptFeedback' => ['blockReason' => 'OTHER']]), 'type the details in'],
             [Http::response(['candidates' => [['finishReason' => 'STOP', 'content' => ['parts' => [['text' => 'not json']]]]]]), 'no details came back'],
         ] as [$response, $expected]) {
-            Http::swap(new \Illuminate\Http\Client\Factory);
+            Http::swap(new Factory);
             Http::fake(['*' => $response]);
             try {
                 $reader->read('x', 'image/jpeg', '');
@@ -48,6 +51,46 @@ class GeminiPoReaderTest extends TestCase
                 $this->assertStringContainsString($expected, $e->getMessage());
             }
         }
+    }
+
+    public function test_busy_service_is_asked_again_then_the_fallback_model_is_tried(): void
+    {
+        Sleep::fake();
+        $ok = Http::response(['candidates' => [['finishReason' => 'STOP', 'content' => ['parts' => [['text' => '{"po_number":"PO-1"}']]]]]]);
+        $busy = Http::response(['error' => ['status' => 'UNAVAILABLE', 'message' => 'high demand']], 503);
+
+        // Busy once, then fine: same model, one wait.
+        Http::fake(['*' => Http::sequence()->pushResponse($busy)->pushResponse($ok)]);
+        $this->assertSame('PO-1', (new GeminiPoDocumentReader('k', 'gemini-3.6-flash'))->read('x', 'image/jpeg', '')['po_number']);
+        Http::assertSentCount(2);
+        Sleep::assertSleptTimes(1);
+
+        // Busy three times on the chosen model: the fallback model answers.
+        Http::swap(new Factory);
+        Http::fake(['*' => Http::sequence()->pushResponse($busy)->pushResponse($busy)->pushResponse($busy)->pushResponse($ok)]);
+        $this->assertSame('PO-1', (new GeminiPoDocumentReader('k', 'gemini-3.6-flash'))->read('x', 'image/jpeg', '')['po_number']);
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/models/'.GeminiPoDocumentReader::FALLBACK_MODEL.':generateContent'));
+
+        // Busy everywhere: a plain message.
+        Http::swap(new Factory);
+        Http::fake(['*' => $busy]);
+        try {
+            (new GeminiPoDocumentReader('k', 'gemini-3.6-flash'))->read('x', 'image/jpeg', '');
+            $this->fail('expected an exception');
+        } catch (PoScanException $e) {
+            $this->assertStringContainsString('busy right now', $e->getMessage());
+        }
+        Http::assertSentCount(6);
+
+        // A daily quota is not retried.
+        Http::swap(new Factory);
+        Http::fake(['*' => Http::response(['error' => ['status' => 'RESOURCE_EXHAUSTED', 'message' => 'Quota exceeded for requests per day']], 429)]);
+        try {
+            (new GeminiPoDocumentReader('k', 'gemini-3.6-flash'))->read('x', 'image/jpeg', '');
+        } catch (PoScanException $e) {
+            $this->assertStringContainsString('free scanning limit', $e->getMessage());
+        }
+        Http::assertSentCount(1);
     }
 
     public function test_provider_follows_the_keys_in_settings(): void

@@ -382,9 +382,12 @@
         statusBox.innerHTML = html;
     }
     function mark(el) { el.classList.add('po-filled'); el.addEventListener('input', function () { el.classList.remove('po-filled'); }, { once: true }); }
+    // Lines someone already filled in are kept; only empty rows make way for the lines read from the PO.
     function setLines(lines) {
-        box.innerHTML = '';
-        next = 0;
+        Array.prototype.slice.call(box.children).forEach(function (row) {
+            const used = Array.prototype.some.call(row.querySelectorAll('.po-item, .po-qty, .po-price'), function (i) { return i.value.trim() !== ''; });
+            if (!used) row.remove();
+        });
         lines.forEach(function (l) {
             document.getElementById('addLine').click();
             const row = box.lastElementChild;
@@ -414,15 +417,30 @@
                 setStatus('<i class="bi bi-exclamation-triangle me-1"></i>' + esc(msg), 'text-danger');
                 return;
             }
+            // Fill only boxes that are still empty (or untouched); what someone already typed is kept.
+            const touched = function (el) {
+                if (el.tagName === 'SELECT') return el.value !== '' && !(el.options[el.selectedIndex] || {}).defaultSelected;
+                return el.value.trim() !== '' && el.value !== el.defaultValue;
+            };
             let count = 0;
+            const kept = [];
+            const typed = {};
+            Object.keys(data.fields || {}).forEach(function (id) { const el = document.getElementById(id); typed[id] = !!el && touched(el); });
             Object.entries(data.fields || {}).forEach(function (kv) {
                 const el = document.getElementById(kv[0]);
                 if (!el) return;
+                if (typed[kv[0]]) { if (String(el.value) !== String(kv[1])) kept.push(kv[0]); return; }
                 el.value = kv[1];
-                if (kv[0] === 'supplier_id') { el.dispatchEvent(new Event('change')); Object.entries(data.fields).forEach(function (f) { const e2 = document.getElementById(f[0]); if (e2 && f[0].indexOf('supplier_') === 0 && f[0] !== 'supplier_id') e2.value = f[1]; }); }
+                if (kv[0] === 'supplier_id') {
+                    el.dispatchEvent(new Event('change'));
+                    Object.entries(data.fields).forEach(function (f) { const e2 = document.getElementById(f[0]); if (e2 && f[0].indexOf('supplier_') === 0 && f[0] !== 'supplier_id' && !typed[f[0]]) e2.value = f[1]; });
+                }
                 mark(el);
                 count++;
             });
+            if (kept.length) {
+                data.notes = (data.notes || []).concat(['Kept what you had already typed in ' + kept.length + ' box' + (kept.length === 1 ? '' : 'es') + ' (' + kept.map(function (id) { const l = document.querySelector('label[for="' + id + '"]'); return l ? l.textContent.replace(/\s+/g, ' ').replace(/\s*\*\s*$/, '').trim() : id; }).join(', ') + '). Compare them with the PO.']);
+            }
             if ((data.lines || []).length) setLines(data.lines);
             let html = '<i class="bi bi-check-circle-fill text-success me-1"></i><b>Filled ' + count + ' field' + (count === 1 ? '' : 's') + ' and ' + (data.lines || []).length + ' item line' + ((data.lines || []).length === 1 ? '' : 's') + '.</b> Check every highlighted box against the paper PO, fill in anything still blank, then press Next to check the items and save.';
             if ((data.notes || []).length) html += '<ul class="mb-0 mt-1 ps-3 text-body">' + data.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>';

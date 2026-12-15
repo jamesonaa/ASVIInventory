@@ -133,6 +133,56 @@ class PoScanTest extends TestCase
         $this->actingAs($crew)->postJson(route('purchase-orders.scan'), ['document' => UploadedFile::fake()->image('po.jpg')])->assertForbidden();
     }
 
+    public function test_admin_and_warehouse_staff_can_scan_and_unmatched_lines_are_matched_by_name(): void
+    {
+        $foot = Item::query()->where('is_active', true)->firstOrFail();
+        $foot->update(['sku' => 'ASVI-T-157', 'name' => 'L-Type L-Foot - L-Type PV Mounting L-Foot']);
+        $this->reply = $this->reply([
+            'po_number' => 'PO-77',
+            'lines' => [['description' => 'PV Mounting L-Foot (L-Type)', 'item_code' => '', 'quantity' => 50, 'unit_price' => 85]],
+        ]);
+        $admin = User::factory()->create(['role_id' => Role::query()->where('slug', 'admin')->value('id'), 'is_active' => true]);
+
+        foreach ([$admin, $this->staff()] as $user) {
+            $res = $this->actingAs($user)->postJson(route('purchase-orders.scan'), [
+                'document' => UploadedFile::fake()->image('po.jpg', 900, 1200),
+            ])->assertOk()->assertJsonPath('fields.po_number', 'PO-77')
+                ->assertJsonPath('lines.0.item', 'ASVI-T-157 | '.$foot->name)
+                ->assertJsonPath('lines.0.qty', 50);
+            $this->assertStringContainsString('matched by name to ASVI-T-157', implode(' ', $res->json('notes')));
+        }
+    }
+
+    public function test_heic_and_files_that_are_not_photos_get_a_clear_message(): void
+    {
+        $heic = UploadedFile::fake()->createWithContent('IMG_0001.heic', "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic".str_repeat("\0", 500));
+        $res = $this->actingAs($this->staff())->postJson(route('purchase-orders.scan'), ['document' => $heic]);
+        $res->assertStatus(422);
+        $this->assertMatchesRegularExpression('/HEIC|photo \(JPG, PNG\)/', (string) ($res->json('message') ?? '').json_encode($res->json('errors')));
+
+        $this->actingAs($this->staff())->postJson(route('purchase-orders.scan'), [
+            'document' => UploadedFile::fake()->createWithContent('notes.jpg', "this is not an image\n"),
+        ])->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'not a photo') || str_contains($m, 'photo (JPG, PNG)'));
+        $this->assertSame([], $this->calls);
+    }
+
+    public function test_an_unreadable_photo_says_so(): void
+    {
+        $this->reply = $this->reply(['notes_for_checker' => 'The image is completely black.']);
+        $this->actingAs($this->staff())->postJson(route('purchase-orders.scan'), [
+            'document' => UploadedFile::fake()->image('dark.jpg', 800, 1000),
+        ])->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'Nothing could be read') && str_contains($m, 'completely black'));
+    }
+
+    public function test_big_phone_photos_are_scaled_down_before_reading(): void
+    {
+        $this->reply = $this->reply(['po_number' => 'PO-BIG']);
+        $this->actingAs($this->staff())->postJson(route('purchase-orders.scan'), [
+            'document' => UploadedFile::fake()->image('big.jpg', 4032, 3024),
+        ])->assertOk()->assertJsonPath('fields.po_number', 'PO-BIG');
+        $this->assertSame('image/jpeg', $this->calls[0]['mimeType']);
+    }
+
     public function test_schema_requires_every_field_for_structured_output(): void
     {
         $schema = ClaudePoDocumentReader::schema();

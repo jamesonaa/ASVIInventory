@@ -5,13 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\Item;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
+use App\Services\Bom\BomMatcher;
 use App\Services\Purchasing\PoDocumentReader;
 use App\Services\Purchasing\PoScanException;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -185,7 +187,7 @@ class PurchaseOrderController extends Controller
      * Read a photo or PDF of a PO and return the details for the New PO form to fill in.
      * Nothing is saved: staff check the filled form and press Save themselves.
      */
-    public function scan(Request $request, PoDocumentReader $reader): JsonResponse
+    public function scan(Request $request, PoDocumentReader $reader, BomMatcher $matcher): JsonResponse
     {
         $request->validate([
             'document' => ['required', 'file', 'max:15360', 'mimetypes:image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,application/pdf'],
@@ -205,7 +207,15 @@ class PurchaseOrderController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        return response()->json($this->toFormValues($raw, $items));
+        $values = $this->toFormValues($raw, $items, $matcher);
+        if ($values['fields'] === [] && $values['lines'] === [] && blank($raw['supplier_name'] ?? null)) {
+            // A blank, dark or blurred picture: say so instead of "filled 0 fields".
+            $why = $values['notes'] === [] ? '' : ' ('.rtrim($values['notes'][0], '.').'.)';
+
+            return response()->json(['message' => 'Nothing could be read from this file'.$why.' Take the photo again in good light with the whole PO in the frame, or upload the PDF.'], 422);
+        }
+
+        return response()->json($values);
     }
 
     /** @return array{0: string, 1: string} file bytes and MIME type, phone photos shrunk to a readable size */
@@ -218,6 +228,10 @@ class PurchaseOrderController extends Controller
         }
         if (in_array($mime, ['image/heic', 'image/heif'], true)) {
             throw new PoScanException('iPhone HEIC photos are not supported here. In the camera settings choose "Most Compatible", or take the photo with the Take photo button.');
+        }
+
+        if (@getimagesizefromstring($bytes) === false) {
+            throw new PoScanException('This file is not a photo that can be opened. Take the photo again, or upload a JPG, PNG or PDF.');
         }
 
         // Large phone photos: scale the long side down to 2000 px (plenty to read a PO, and keeps the upload small).
@@ -245,9 +259,9 @@ class PurchaseOrderController extends Controller
      * Turn what was read into form values: dates checked, supplier matched to the supplier list,
      * item codes checked against the Item List. Anything doubtful goes into the notes.
      *
-     * @param  \Illuminate\Support\Collection<int, Item>  $items
+     * @param  Collection<int, Item>  $items
      */
-    private function toFormValues(array $raw, $items): array
+    private function toFormValues(array $raw, $items, ?BomMatcher $matcher = null): array
     {
         $text = fn ($v, int $max = 255) => is_string($v) && trim($v) !== '' ? mb_substr(trim(preg_replace('/\s+/', ' ', $v)), 0, $max) : null;
         $date = function ($v) {
@@ -309,6 +323,14 @@ class PurchaseOrderController extends Controller
             $code = strtoupper(trim((string) ($line['item_code'] ?? '')));
             $item = $code !== '' ? $byCode->get($code) : null;
             $desc = $text($line['description'] ?? null, 200) ?? 'item';
+            if ($item === null && $matcher !== null && $desc !== 'item') {
+                // The reader found no code: try the same name matching as BOM Check (and its remembered matches).
+                $guess = $matcher->match($desc);
+                $item = $guess['item_id'] ? $items->firstWhere('id', $guess['item_id']) : null;
+                if ($item !== null) {
+                    $notes[] = "Check the item for \"{$desc}\": matched by name to {$item->sku}.";
+                }
+            }
             if ($item === null) {
                 $notes[] = "Pick the item for \"{$desc}\": no clear match in the Item List.";
             }

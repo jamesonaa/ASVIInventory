@@ -63,18 +63,7 @@
     <span>Project Materials</span>
 </a>
 
-<a href="{{ route('bom.index') }}"
-   class="asvi-nav-link {{ request()->routeIs('bom.*') ? 'active' : '' }}">
-    <i class="bi bi-list-check"></i>
-    <span>BOM Check</span>
-    @include('layouts.partials.module-badge', ['badges' => $navBadges, 'key' => 'bom-check', 'class' => 'ms-auto'])
-</a>
-
-<a href="{{ route('qr.scan') }}"
-   class="asvi-nav-link {{ request()->routeIs('qr.*') ? 'active' : '' }}">
-    <i class="bi bi-qr-code-scan"></i>
-    <span>Scan QR</span>
-</a>
+{{-- BOM Check and the stand-alone Scan QR page are Admin only; QR scanning stays inside Receive, New PO and Deliver. --}}
 {{-- Change Password lives in the account menu (sidebar footer on desktop, top bar on phones). --}}
 @else
 @php

@@ -83,7 +83,8 @@ class ActivityLog extends Model
             'purchase_order' => PurchaseOrder::query()->whereKey($this->subject_id)->exists() ? route('purchase-orders.show', $this->subject_id) : null,
             'po_receipt' => ($po = PurchaseOrderReceipt::query()->whereKey($this->subject_id)->value('purchase_order_id')) ? route('purchase-orders.show', $po) : null,
             'delivery' => Delivery::query()->whereKey($this->subject_id)->exists() ? route('warehouse.schedules.index') : null,
-            'bom_import' => BomImport::query()->whereKey($this->subject_id)->exists() ? route('bom.show', $this->subject_id) : null,
+            // BOM Check is Admin only: others see the calendar entry without a link.
+            'bom_import' => auth()->user()?->hasRole(Role::SLUG_ADMIN) && BomImport::query()->whereKey($this->subject_id)->exists() ? route('bom.show', $this->subject_id) : null,
             default => null,
         };
     }

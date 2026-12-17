@@ -79,7 +79,7 @@ class BomCheckTest extends TestCase
 
     public function test_upload_matches_lines_and_colours_them_by_stock(): void
     {
-        $user = $this->user(Role::SLUG_STAFF);
+        $user = $this->user(Role::SLUG_ADMIN);
 
         $this->actingAs($user)->get(route('bom.index'))->assertOk()->assertSee('Check BOQ against stock');
 
@@ -172,7 +172,7 @@ class BomCheckTest extends TestCase
 
     public function test_a_corrected_match_is_remembered_for_the_next_boq(): void
     {
-        $user = $this->user(Role::SLUG_WAREHOUSE);
+        $user = $this->user(Role::SLUG_ADMIN);
         $this->actingAs($user)->post(route('bom.store'), ['file' => $this->upload()]);
         $first = BomImport::query()->firstOrFail();
         $tie = $first->lines()->where('description', 'Cable Tie')->firstOrFail();
@@ -205,7 +205,7 @@ class BomCheckTest extends TestCase
 
     public function test_bad_files_and_roles(): void
     {
-        $staff = $this->user(Role::SLUG_STAFF);
+        $staff = $this->user(Role::SLUG_ADMIN);
 
         $this->actingAs($staff)->post(route('bom.store'), [
             'file' => UploadedFile::fake()->createWithContent('old.xls', 'not really excel'),
@@ -228,7 +228,14 @@ class BomCheckTest extends TestCase
         $this->actingAs($crew)->get(route('bom.index'))->assertForbidden();
 
         $this->actingAs($this->user(Role::SLUG_ADMIN))->get(route('portal.index'))->assertOk()->assertSee('BOM Check');
-        $this->actingAs($this->user(Role::SLUG_WAREHOUSE))->get(route('bom.index'))->assertOk()->assertSee('BOM Check');
+
+        // BOM Check is Admin only: Staff and Warehouse Staff get no page and no menu link.
+        foreach ([Role::SLUG_STAFF, Role::SLUG_WAREHOUSE] as $slug) {
+            $other = $this->user($slug);
+            $this->actingAs($other)->get(route('bom.index'))->assertForbidden();
+            $this->actingAs($other)->post(route('bom.store'), [])->assertForbidden();
+            $this->actingAs($other)->get(route('items.index'))->assertOk()->assertDontSee('href="'.route('bom.index').'"', false);
+        }
     }
 
     public function test_header_is_found_on_a_later_sheet_with_other_names_and_two_rows(): void
@@ -249,7 +256,7 @@ class BomCheckTest extends TestCase
             ])
             ->save($path);
 
-        $user = $this->user(Role::SLUG_STAFF);
+        $user = $this->user(Role::SLUG_ADMIN);
         $this->actingAs($user)->post(route('bom.store'), [
             'file' => new UploadedFile($path, 'proposal.xlsx', null, null, true),
         ])->assertSessionHasNoErrors()->assertRedirect();
@@ -275,7 +282,7 @@ class BomCheckTest extends TestCase
             ->addSheet('Prices', [[['Part'], ['Price']], [['Panel'], [9000]]])
             ->save($path);
 
-        $response = $this->actingAs($this->user(Role::SLUG_STAFF))->post(route('bom.store'), [
+        $response = $this->actingAs($this->user(Role::SLUG_ADMIN))->post(route('bom.store'), [
             'file' => new UploadedFile($path, 'prices.xlsx', null, null, true),
         ])->assertSessionHasErrors('file');
 

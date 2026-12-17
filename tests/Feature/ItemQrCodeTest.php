@@ -126,7 +126,13 @@ class ItemQrCodeTest extends TestCase
 
     public function test_scanner_page_and_receiving_forms_offer_scanning(): void
     {
-        $this->actingAs($this->warehouse())->get(route('qr.scan'))
+        // The stand-alone Scan QR page and the Inventory List's Scan QR button are not for Warehouse Staff.
+        $wh = $this->warehouse();
+        $this->actingAs($wh)->get(route('qr.scan'))->assertForbidden();
+        $this->actingAs($wh)->get(route('items.index'))->assertOk()->assertDontSee('href="'.route('qr.scan').'"', false);
+        $this->actingAs($this->user('admin@apollosolar.local'))->get(route('items.index'))->assertOk()->assertSee('href="'.route('qr.scan').'"', false);
+
+        $this->actingAs($this->user('admin@apollosolar.local'))->get(route('qr.scan'))
             ->assertOk()->assertSee('Start Scanner')->assertSee('Stop Scanner')->assertSee('vendor/jsqr/jsQR.js', false)
             // Phones on a plain http:// address can't use the live camera: a photo of the label works instead.
             ->assertSee('Take a photo of the label')->assertSee('capture="environment"', false)

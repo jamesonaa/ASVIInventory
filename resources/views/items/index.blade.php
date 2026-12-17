@@ -17,7 +17,9 @@
             </div>
 
             <div class="d-flex flex-wrap gap-2">
-                <a href="{{ route('qr.scan') }}" class="btn btn-outline-secondary"><i class="bi bi-qr-code-scan me-1"></i>Scan QR</a>
+                @unless(auth()->user()->hasRole(\App\Models\Role::SLUG_STAFF) || auth()->user()->hasRole(\App\Models\Role::SLUG_WAREHOUSE))
+                    <a href="{{ route('qr.scan') }}" class="btn btn-outline-secondary"><i class="bi bi-qr-code-scan me-1"></i>Scan QR</a>
+                @endunless
                 @if($items->count() > 0)
                     <a href="{{ route('items.qr.labels', ['ids' => $items->pluck('id')->all()]) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary"
                        title="Print QR labels for the items on this page"><i class="bi bi-printer me-1"></i>QR labels</a>

@@ -93,17 +93,21 @@ class AuthAndRbacTest extends TestCase
         $staff = User::query()->where('email', 'staff@apollosolar.local')->firstOrFail();
         $staffPortal = $this->actingAs($staff)->get(route('portal.index'));
         $staffPortal->assertStatus(200);
-        foreach ($allModuleTitles as $title) {
+        // BOM Check is Admin only and not listed at all for other roles.
+        foreach (array_diff($allModuleTitles, ['BOM Check']) as $title) {
             $staffPortal->assertSee($title);
         }
+        $staffPortal->assertDontSee('href="'.route('bom.index').'"', false);
         $staffPortal->assertSee('Restricted');
 
         $crewLead = User::query()->where('email', 'crewlead@apollosolar.local')->firstOrFail();
         $crewPortal = $this->actingAs($crewLead)->get(route('portal.index'));
         $crewPortal->assertStatus(200);
-        foreach ($allModuleTitles as $title) {
+        // BOM Check is Admin only and not listed at all for other roles.
+        foreach (array_diff($allModuleTitles, ['BOM Check']) as $title) {
             $crewPortal->assertSee($title);
         }
+        $crewPortal->assertDontSee('href="'.route('bom.index').'"', false);
         $crewPortal->assertSee('Restricted');
     }
 

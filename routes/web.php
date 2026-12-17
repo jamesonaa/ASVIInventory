@@ -151,12 +151,15 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::get('/items/{item}/qr/download', [QrCodeController::class, 'download'])->name('items.qr.download');
         Route::get('/items/{item}/qr-label.svg', [QrCodeController::class, 'labelImage'])->name('items.qr.label-image');
         Route::get('/items/{item}/qr/label', [QrCodeController::class, 'label'])->name('items.qr.label');
-        Route::get('/qr/scan', [QrCodeController::class, 'scanner'])->name('qr.scan');
         Route::get('/qr/lookup', [QrCodeController::class, 'lookup'])->middleware('throttle:120,1')->name('qr.lookup');
     });
 
-    // BOM Check: upload a BOQ, compare it with stock, download the coloured result (read-only on stock)
-    Route::middleware('role:admin,staff,warehouse')->group(function (): void {
+    // Stand-alone Scan QR page: not for Staff or Warehouse Staff (they scan inside Receive, New PO and Deliver).
+    Route::get('/qr/scan', [QrCodeController::class, 'scanner'])->middleware('role:admin,crew_lead')->name('qr.scan');
+
+    // BOM Check: upload a BOQ, compare it with stock, download the coloured result (read-only on stock).
+    // Admin only since 2026-12-17 (removed for Staff and Warehouse Staff at the owner's request).
+    Route::middleware('role:admin')->group(function (): void {
         Route::get('/bom-check', [BomController::class, 'index'])->name('bom.index');
         Route::post('/bom-check', [BomController::class, 'store'])->middleware('throttle:20,1')->name('bom.store');
         Route::get('/bom-check/{bom}', [BomController::class, 'show'])->name('bom.show');

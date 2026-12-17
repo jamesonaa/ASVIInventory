@@ -41,7 +41,9 @@ class PortalController extends Controller
                 'title' => 'BOM Check',
                 'description' => 'Upload a BOQ / BOM and see what is in stock (green), partly (amber), out (red) or not in the catalog (grey); download the result.',
                 'icon' => 'bi-list-check',
-                'roles' => ['Admin', 'Staff', 'Warehouse Staff'],
+                'roles' => ['Admin'],
+                // Not shown at all (not even locked) to roles that cannot open it.
+                'hide_when_denied' => true,
                 'phase' => 'Active',
                 'route_name' => 'bom.index',
             ],
@@ -127,7 +129,7 @@ class PortalController extends Controller
      */
     public static function modulesForUser(?User $user): array
     {
-        return array_map(function (array $module) use ($user): array {
+        $modules = array_map(function (array $module) use ($user): array {
             $allowed = $user !== null && $user->hasRole($module['roles']);
 
             return [
@@ -138,6 +140,8 @@ class PortalController extends Controller
                     : route('portal.coming-soon', $module['key']),
             ];
         }, self::modules());
+
+        return array_values(array_filter($modules, fn (array $m): bool => $m['allowed'] || empty($m['hide_when_denied'])));
     }
 
     /**

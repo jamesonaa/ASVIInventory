@@ -156,10 +156,10 @@ class NotificationFeed
             return [];
         }
 
-        return $this->badges[$user->id] ??= $this->buildBadges();
+        return $this->badges[$user->id] ??= $this->buildBadges($user);
     }
 
-    private function buildBadges(): array
+    private function buildBadges(User $user): array
     {
         $today = Carbon::today()->toDateString();
         $plural = fn (int $n, string $one, ?string $many = null) => $n.' '.($n === 1 ? $one : ($many ?? $one.'s'));
@@ -207,7 +207,7 @@ class NotificationFeed
         }
 
         // BOM Check: lines of recent uploads that are not matched to an item yet.
-        $unmatched = BomLine::query()->where('kind', BomLine::KIND_ITEM)->whereNull('item_id')
+        $unmatched = ! $user->hasRole(Role::SLUG_ADMIN) ? 0 : BomLine::query()->where('kind', BomLine::KIND_ITEM)->whereNull('item_id')
             ->whereHas('bomImport', fn ($q) => $q->where('created_at', '>=', now()->subDays(self::BOM_RECENT_DAYS)))->count();
         if ($unmatched > 0) {
             $badges['bom-check'] = ['count' => $unmatched, 'tone' => 'danger',

@@ -15,6 +15,10 @@
         </div>
     </div>
 
+    <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-auto me-2">
+        @include('layouts.partials.notifications-bell', ['feed' => $asviFeed ?? null, 'placement' => 'topbar'])
+    </div>
+
     {{-- Phones/tablets only: on desktop the account menu sits at the bottom of the sidebar. --}}
     <div class="d-flex align-items-center gap-2 flex-shrink-0 d-lg-none">
         @if(auth()->user()?->hasRole(\App\Models\Role::SLUG_WAREHOUSE))

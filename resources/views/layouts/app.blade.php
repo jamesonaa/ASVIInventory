@@ -13,6 +13,10 @@
     @stack('styles')
 </head>
 <body>
+    @php
+        // Notification bell (Admin, Warehouse Staff): worked out once here, shown in the sidebar and the phone top bar.
+        $asviFeed = \App\Services\NotificationFeed::canSee(auth()->user()) ? app(\App\Services\NotificationFeed::class)->for(auth()->user()) : null;
+    @endphp
     <div class="asvi-shell">
         @include('layouts.partials.sidebar')
 

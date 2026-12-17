@@ -10,6 +10,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeliverController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\MaterialRequestController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PhysicalCountController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\ProjectMaterialsController;
@@ -45,6 +46,7 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
 
     // Warehouse Staff: own dashboard (Incoming / Count / Outgoing) and Receive from a Purchase Order
     Route::middleware('role:admin,warehouse')->group(function (): void {
+        Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::get('/warehouse', [WarehouseController::class, 'dashboard'])->middleware('sheet.autosync')->name('warehouse.dashboard');
         Route::get('/warehouse/receive', [WarehouseController::class, 'receiveIndex'])->name('warehouse.receive.index');
         Route::get('/warehouse/receive/{purchaseOrder}', [WarehouseController::class, 'receiveShow'])->name('warehouse.receive.show');

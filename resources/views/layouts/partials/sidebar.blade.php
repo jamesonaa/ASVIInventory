@@ -7,6 +7,7 @@
             <div class="asvi-brand-subtitle">Apollo Solar Ventures Inc.</div>
         </div>
     </a>
+    @include('layouts.partials.notifications-bell', ['feed' => $asviFeed ?? null, 'placement' => 'sidebar'])
 
     <div class="asvi-sidebar-panel">
         <nav class="asvi-sidebar-nav" aria-label="Main navigation">

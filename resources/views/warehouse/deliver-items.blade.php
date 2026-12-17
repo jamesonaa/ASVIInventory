@@ -12,7 +12,7 @@
         <a href="{{ route('warehouse.deliver.index', ['clients' => $clients->pluck('id')->all()]) }}">Deliver</a> &rsaquo; Client details
     </div>
 
-    <form method="POST" action="{{ route('warehouse.deliver.store') }}" id="deliverForm">
+    <form method="POST" action="{{ route('warehouse.deliver.store') }}" id="deliverForm" data-unsaved-guard @if($errors->any()) data-unsaved-start-dirty @endif>
         @csrf
         <input type="hidden" name="batch_key" value="{{ old('batch_key', $batchKey) }}">
         @foreach($clients as $client)
@@ -42,7 +42,7 @@
                 <div class="collapse {{ $open ? 'show' : '' }}" id="clientForm{{ $client->id }}">
                     <div class="px-3 py-2 border-top border-bottom d-flex flex-wrap gap-2 justify-content-between align-items-center bg-light-subtle">
                         <span class="fw-bold small">Items with stock <span class="text-muted fw-normal">({{ $items->count() }})</span></span>
-                        <input type="search" class="form-control form-control-sm wh-item-filter" placeholder="Find item or code" aria-label="Find item for {{ $client->name }}">
+                        <input type="search" class="form-control form-control-sm wh-item-filter" data-unsaved-ignore placeholder="Find item or code" aria-label="Find item for {{ $client->name }}">
                     </div>
                     @forelse($items as $item)
                         @php

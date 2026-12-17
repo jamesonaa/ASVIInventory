@@ -12,7 +12,7 @@
         <a href="{{ route('warehouse.receive.index') }}">Receive</a> &rsaquo; PO # {{ $po->po_number }}
     </div>
 
-    <form method="POST" action="{{ route('warehouse.receive.store', $po) }}" id="receiveForm">
+    <form method="POST" action="{{ route('warehouse.receive.store', $po) }}" id="receiveForm" data-unsaved-guard @if($errors->any()) data-unsaved-start-dirty @endif>
         @csrf
         <input type="hidden" name="form_key" value="{{ old('form_key', $formKey) }}">
         <input type="hidden" name="scan_confirmed" id="scanConfirmed" value="{{ old('scan_confirmed', 0) }}">

@@ -35,6 +35,7 @@
 
     @include('layouts.partials.page-loader')
     @include('layouts.partials.logout-confirm')
+    @include('layouts.partials.unsaved-guard')
 
     {{-- Warehouse Staff: chat notepad, opened from the sidebar or the phone top bar --}}
     @if(auth()->user()?->hasRole(\App\Models\Role::SLUG_WAREHOUSE))
@@ -42,6 +43,7 @@
     @endif
 
     <script src="{{ asset('js/asvi-live-refresh.js') }}" defer></script>
+    <script src="{{ asset('js/asvi-unsaved-guard.js') }}" defer></script>
     @stack('scripts')
 </body>
 </html>

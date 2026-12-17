@@ -49,7 +49,7 @@
     @php $req = '<span class="po-req" aria-hidden="true">*</span>'; @endphp
     <div class="asvi-page-context mb-2"><a href="{{ route('purchase-orders.index') }}">Purchase Orders</a> &rsaquo; New</div>
 
-    <form method="POST" action="{{ route('purchase-orders.store') }}" class="asvi-card p-3" id="poForm">
+    <form method="POST" action="{{ route('purchase-orders.store') }}" class="asvi-card p-3" id="poForm" data-unsaved-guard @if($errors->any()) data-unsaved-start-dirty @endif>
         @csrf
         @php
             // After a failed save, open the step that holds the first problem.

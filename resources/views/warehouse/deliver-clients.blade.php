@@ -25,7 +25,7 @@
 
     {{-- Add a client --}}
     <div class="collapse {{ $cErr->any() ? 'show' : '' }} mb-3" id="addClient">
-        <form method="POST" action="{{ route('warehouse.clients.store') }}" class="asvi-card p-3" id="clientForm">
+        <form method="POST" action="{{ route('warehouse.clients.store') }}" class="asvi-card p-3" id="clientForm" data-unsaved-guard @if($cErr->any()) data-unsaved-start-dirty @endif>
             @csrf
             <div class="fw-bold mb-2">New client</div>
             <div class="row g-2">

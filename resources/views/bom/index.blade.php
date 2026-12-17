@@ -16,7 +16,7 @@
             <h2 id="bomUploadTitle" class="h5 fw-bold mb-1" style="color: var(--navy)">Check a BOQ</h2>
             <p class="small text-muted mb-3">Each line is matched to one of our items and compared with what is available now. Stock is not changed.</p>
 
-            <form method="POST" action="{{ route('bom.store') }}" enctype="multipart/form-data" id="bomUploadForm" novalidate>
+            <form method="POST" action="{{ route('bom.store') }}" enctype="multipart/form-data" id="bomUploadForm" novalidate data-unsaved-guard>
                 @csrf
                 <label class="bom-drop @error('file') is-invalid @enderror" id="bomDrop" for="bomFile">
                     <input type="file" id="bomFile" name="file" required

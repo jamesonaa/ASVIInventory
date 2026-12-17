@@ -36,6 +36,11 @@
             .asvi-bell-more { display: block; padding: .25rem 1rem .1rem 2.15rem; font-size: .8rem; font-weight: 600; color: #2F6FB0; text-decoration: none; }
             .asvi-bell-empty { display: flex; gap: .6rem; align-items: center; padding: 1rem; color: #5b6573; font-size: .9rem; }
             .asvi-bell-empty .bi { font-size: 1.5rem; color: #2E7D4F; }
+            /* Per-module counts (sidebar, Home, warehouse buttons) */
+            .asvi-mod-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; font-size: .7rem; font-weight: 700; line-height: 1; flex-shrink: 0; cursor: default; }
+            .asvi-mod-badge[hidden] { display: none; }
+            .asvi-mod-badge--danger { background: #B42318; color: #fff; }
+            .asvi-mod-badge--info { background: #D9DEE5; color: #2b3440; }
             .asvi-bell--sidebar { position: absolute; top: 14px; right: 12px; z-index: 5; }
             /* The open list sits above the page next to the sidebar. */
             @media (min-width: 992px) { .asvi-sidebar:has(.asvi-bell-menu.show) { z-index: 1020; } }

@@ -103,6 +103,27 @@
         </div>
     </section>
 
+    {{-- Modules with something that needs attention (same counts as the sidebar badges) --}}
+    @php
+        $homeBadges = app(\App\Services\NotificationFeed::class)->moduleBadges(auth()->user());
+        $homeTargets = $moduleCards->filter(fn ($m) => $m['allowed'])->map(fn ($m) => ['title' => $m['title'], 'icon' => $m['icon'], 'url' => $m['url']])->all();
+        $homeTargets['calendar'] = ['title' => 'Calendar', 'icon' => 'bi-calendar-week', 'url' => route('dashboard')];
+        $homeAttention = collect($homeBadges)->filter(fn ($b, $k) => isset($homeTargets[$k]));
+    @endphp
+    @if($homeAttention->isNotEmpty())
+        <section class="asvi-card p-3 mb-4" aria-labelledby="home-attention-title" data-live-refresh="home-attention">
+            <h2 class="h6 fw-bold mb-2" id="home-attention-title"><i class="bi bi-bell me-1"></i>Needs your attention</h2>
+            <div class="d-flex flex-wrap gap-2">
+                @foreach($homeAttention as $key => $badge)
+                    <a href="{{ $homeTargets[$key]['url'] }}" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2" title="{{ $badge['reason'] }}">
+                        <i class="bi {{ $homeTargets[$key]['icon'] }}" aria-hidden="true"></i>{{ $homeTargets[$key]['title'] }}
+                        @include('layouts.partials.module-badge', ['badges' => $homeBadges, 'key' => $key])
+                    </a>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     {{-- Inventory Chat: everyone who opens Home can message any other account (Warehouse Staff use their notepad) --}}
     <div class="row home-chat">
         <div class="col-12 col-lg-7 col-xxl-6">

@@ -1,5 +1,5 @@
 /*
- * ASVI notification bell: refreshes its count and list every 15 s while the tab is visible (the same
+ * ASVI notification bell and per-module counts: refreshes them every 15 s while the tab is visible (the same
  * pace as the live refresh), at once when you come back to the tab, and when stock changes in
  * another tab. Read-only: it only fetches /notifications.
  */
@@ -19,6 +19,20 @@
         bell.querySelector('[data-bell-button]').setAttribute('aria-label', 'Notifications' + (total ? ': ' + total : ''));
     }
 
+    // The count next to each module (sidebar, Home, warehouse buttons).
+    function paintModules(badges) {
+        document.querySelectorAll('[data-module-badge]').forEach(function (el) {
+            const b = badges[el.dataset.moduleBadge];
+            el.hidden = !b;
+            if (!b) { el.textContent = ''; el.removeAttribute('title'); el.removeAttribute('aria-label'); return; }
+            el.textContent = b.count > 99 ? '99+' : String(b.count);
+            el.title = b.reason;
+            el.setAttribute('aria-label', b.reason);
+            el.classList.toggle('asvi-mod-badge--danger', b.tone === 'danger');
+            el.classList.toggle('asvi-mod-badge--info', b.tone !== 'danger');
+        });
+    }
+
     async function refresh() {
         if (busy || stopped || document.visibilityState !== 'visible') return;
         busy = true;
@@ -29,6 +43,8 @@
             const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
             const fresh = doc.querySelector('[data-bell-content]');
             if (!fresh) return;
+            const data = doc.querySelector('[data-module-badges]');
+            if (data) { try { paintModules(JSON.parse(data.textContent || '{}')); } catch (e) { /* keep the old counts */ } }
             bells.forEach(function (bell) {
                 const menu = bell.querySelector('[data-bell-menu]');
                 const current = menu.querySelector('[data-bell-content]');

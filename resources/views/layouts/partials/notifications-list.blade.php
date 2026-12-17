@@ -1,5 +1,6 @@
 {{-- The bell's count and list. Rendered in the top bar and again by /notifications every 15 s. --}}
 <div data-bell-content data-bell-total="{{ $feed['total'] }}">
+    @isset($badges)<script type="application/json" data-module-badges>@json($badges)</script>@endisset
     <div class="asvi-bell-head">
         <span class="fw-bold">Notifications</span>
         <span class="small text-muted">{{ $feed['total'] === 0 ? 'All clear' : $feed['total'].' need'.($feed['total'] === 1 ? 's' : '').' attention' }}</span>

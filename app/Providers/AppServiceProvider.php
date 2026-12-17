@@ -11,6 +11,7 @@ use App\Policies\MaterialRequestPolicy;
 use App\Services\Activity\ActivityRecorder;
 use App\Services\Ledger\GoogleSheetsLedgerSource;
 use App\Services\Ledger\LedgerSource;
+use App\Services\NotificationFeed;
 use App\Services\Purchasing\ClaudePoDocumentReader;
 use App\Services\Purchasing\GeminiPoDocumentReader;
 use App\Services\Purchasing\PoDocumentReader;
@@ -29,6 +30,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // Worked out once per request: the bell, the sidebar and the page all read the same counts.
+        $this->app->scoped(NotificationFeed::class);
+
         $this->app->bind(LedgerSource::class, fn () => new GoogleSheetsLedgerSource(
             (string) config('google_sheets.spreadsheet_id'),
             (string) config('google_sheets.credentials_path'),

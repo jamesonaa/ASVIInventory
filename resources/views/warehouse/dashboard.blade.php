@@ -8,6 +8,7 @@
 
 @section('content')
     @php
+        $whBadges = app(\App\Services\NotificationFeed::class)->moduleBadges(auth()->user());
         $hour = (int) now()->format('G');
         $greet = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
         $fmt = fn ($q) => \App\Models\Item::formatQuantity($q);
@@ -42,17 +43,17 @@
     <div class="wh-actions">
         <a href="{{ route('warehouse.receive.index') }}" class="wh-action primary">
             <span class="wh-action-icon wh-action-pollo"><img src="{{ asset('images/pollo/pollo-receive.jpg') }}" alt="" width="64" height="64"></span>
-            <span class="wh-action-text"><span class="wh-action-title">Receive</span><span class="wh-action-sub">Check in a delivery against its PO</span></span>
+            <span class="wh-action-text"><span class="wh-action-title">Receive @include('layouts.partials.module-badge', ['badges' => $whBadges, 'key' => 'receive', 'class' => 'ms-1 align-middle'])</span><span class="wh-action-sub">Check in a delivery against its PO</span></span>
             <i class="bi bi-chevron-right wh-action-go"></i>
         </a>
         <a href="{{ route('warehouse.deliver.index') }}" class="wh-action deliver">
             <span class="wh-action-icon wh-action-pollo"><img src="{{ asset('images/pollo/pollo-deliver.jpg') }}" alt="" width="64" height="64"></span>
-            <span class="wh-action-text"><span class="wh-action-title">Deliver</span><span class="wh-action-sub">Send items out to a client site</span></span>
+            <span class="wh-action-text"><span class="wh-action-title">Deliver @include('layouts.partials.module-badge', ['badges' => $whBadges, 'key' => 'deliver', 'class' => 'ms-1 align-middle'])</span><span class="wh-action-sub">Send items out to a client site</span></span>
             <i class="bi bi-chevron-right wh-action-go"></i>
         </a>
         <a href="{{ route('warehouse.schedules.index') }}" class="wh-action schedules">
             <span class="wh-action-icon wh-action-pollo"><img src="{{ asset('images/pollo/pollo-schedules.jpg') }}" alt="" width="64" height="64"></span>
-            <span class="wh-action-text"><span class="wh-action-title">Schedules</span><span class="wh-action-sub">@if($outgoing['unscheduled'] > 0){{ $outgoing['unscheduled'] }} waiting for a dispatch date @else Dispatch dates and list of schedule @endif</span></span>
+            <span class="wh-action-text"><span class="wh-action-title">Schedules @include('layouts.partials.module-badge', ['badges' => $whBadges, 'key' => 'schedules', 'class' => 'ms-1 align-middle'])</span><span class="wh-action-sub">@if($outgoing['unscheduled'] > 0){{ $outgoing['unscheduled'] }} waiting for a dispatch date @else Dispatch dates and list of schedule @endif</span></span>
             <i class="bi bi-chevron-right wh-action-go"></i>
         </a>
     </div>

@@ -1,3 +1,4 @@
+@php $navBadges = app(\App\Services\NotificationFeed::class)->moduleBadges(auth()->user()); @endphp
 @if(auth()->user()?->hasRole(\App\Models\Role::SLUG_WAREHOUSE))
 <div class="asvi-nav-section">Warehouse</div>
 
@@ -11,24 +12,28 @@
    class="asvi-nav-link {{ request()->routeIs('warehouse.receive.*') ? 'active' : '' }}">
     <i class="bi bi-box-arrow-in-down"></i>
     <span>Receive</span>
+    @include('layouts.partials.module-badge', ['badges' => $navBadges, 'key' => 'receive', 'class' => 'ms-auto'])
 </a>
 
 <a href="{{ route('warehouse.deliver.index') }}"
    class="asvi-nav-link {{ request()->routeIs('warehouse.deliver.*') ? 'active' : '' }}">
     <i class="bi bi-truck"></i>
     <span>Deliver</span>
+    @include('layouts.partials.module-badge', ['badges' => $navBadges, 'key' => 'deliver', 'class' => 'ms-auto'])
 </a>
 
 <a href="{{ route('warehouse.schedules.index') }}"
    class="asvi-nav-link {{ request()->routeIs('warehouse.schedules.*') ? 'active' : '' }}">
     <i class="bi bi-calendar-week"></i>
     <span>Schedules</span>
+    @include('layouts.partials.module-badge', ['badges' => $navBadges, 'key' => 'schedules', 'class' => 'ms-auto'])
 </a>
 
 <a href="{{ route('calendar.index') }}"
    class="asvi-nav-link {{ request()->routeIs('calendar.*') ? 'active' : '' }}">
     <i class="bi bi-calendar3"></i>
     <span>Calendar</span>
+    @include('layouts.partials.module-badge', ['badges' => $navBadges, 'key' => 'calendar', 'class' => 'ms-auto'])
 </a>
 
 {{-- Opens the Warehouse Chat notepad (in the layout); the badge shows unread messages --}}
@@ -42,12 +47,14 @@
    class="asvi-nav-link {{ request()->routeIs('purchase-orders.*') ? 'active' : '' }}">
     <i class="bi bi-receipt"></i>
     <span>Purchase Orders</span>
+    @include('layouts.partials.module-badge', ['badges' => $navBadges, 'key' => 'purchase-orders', 'class' => 'ms-auto'])
 </a>
 
 <a href="{{ route('items.index') }}"
    class="asvi-nav-link {{ request()->routeIs('items.*') ? 'active' : '' }}">
     <i class="bi bi-box-seam"></i>
     <span>Current Inventory</span>
+    @include('layouts.partials.module-badge', ['badges' => $navBadges, 'key' => 'item-catalog', 'class' => 'ms-auto'])
 </a>
 
 <a href="{{ route('project-materials.index') }}"
@@ -60,6 +67,7 @@
    class="asvi-nav-link {{ request()->routeIs('bom.*') ? 'active' : '' }}">
     <i class="bi bi-list-check"></i>
     <span>BOM Check</span>
+    @include('layouts.partials.module-badge', ['badges' => $navBadges, 'key' => 'bom-check', 'class' => 'ms-auto'])
 </a>
 
 <a href="{{ route('qr.scan') }}"
@@ -134,6 +142,7 @@
            class="asvi-nav-link {{ $isActive ? 'active' : '' }} {{ ! $navModule['allowed'] ? 'is-restricted' : '' }}">
             <i class="bi {{ $navModule['icon'] }}"></i>
             <span class="flex-grow-1 text-truncate">{{ $navModule['title'] }}</span>
+            @include('layouts.partials.module-badge', ['badges' => $navBadges, 'key' => $navModule['key']])
             @unless($navModule['allowed'])
                 <i class="bi bi-lock-fill ms-1 small opacity-75" title="Restricted for your role" style="font-size: 0.78rem;"></i>
             @endunless

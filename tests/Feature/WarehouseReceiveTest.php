@@ -127,7 +127,7 @@ class WarehouseReceiveTest extends TestCase
         $this->get(route('dashboard'))->assertRedirect(route('warehouse.dashboard'));
 
         $this->get(route('warehouse.dashboard'))->assertOk()
-            ->assertSee('Incoming')->assertSee('Count')->assertSee('Outgoing')
+            ->assertSee('Incoming')->assertSee('<span class="wh-tile-label">Current</span>', false)->assertDontSee('<span class="wh-tile-label">Count</span>', false)->assertSee('Outgoing')
             ->assertSee('Receive')->assertSee('Deliver')->assertSee('Schedules')
             ->assertDontSee('Material Request')->assertDontSee('Admin Settings');
         $this->get(route('warehouse.receive.index'))->assertOk();
@@ -146,7 +146,7 @@ class WarehouseReceiveTest extends TestCase
         Item::query()->update(['current_stock' => 0]);
 
         $this->actingAs($user)->get(route('warehouse.dashboard'))->assertOk()
-            ->assertSeeInOrder(['Incoming', '1', 'PO waiting', '10 units not yet received', 'Count', '0', 'items in stock now'], false);
+            ->assertSeeInOrder(['Incoming', '1', 'PO waiting', '10 units not yet received', 'Current', '0', 'items in stock now'], false);
     }
 
     public function test_receive_writes_ticked_lines_to_sheet_and_updates_po(): void
@@ -328,7 +328,7 @@ class WarehouseReceiveTest extends TestCase
                 ->assertSee('href="'.route('warehouse.schedules.index').'"', false)
                 ->assertSee('wh-tile-link', false);
 
-            // Count tile = the Inventory List "In stock" filter.
+            // Current tile = the Inventory List "In stock" filter.
             $this->actingAs($user)->get(route('items.index', ['status' => 'in_stock']))->assertOk()
                 ->assertSee($inStock[0]->sku)->assertSee($inStock[2]->sku)
                 ->assertViewHas('items', fn ($items) => $items->total() === 3);

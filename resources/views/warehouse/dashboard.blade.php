@@ -26,7 +26,7 @@
             <span class="wh-tile-view">View <i class="bi bi-chevron-right"></i></span>
         </a>
         <a href="{{ route('items.index', ['status' => 'in_stock']) }}" class="wh-tile wh-tile-link current">
-            <div class="wh-tile-top"><span class="wh-tile-label">Count</span><span class="wh-tile-icon"><i class="bi bi-boxes"></i></span></div>
+            <div class="wh-tile-top"><span class="wh-tile-label">Current</span><span class="wh-tile-icon"><i class="bi bi-boxes"></i></span></div>
             <div class="wh-tile-value">{{ number_format($current['items']) }}</div>
             <div class="wh-tile-note">items in stock now &middot; {{ $fmt($current['units']) }} units on hand</div>
             <span class="wh-tile-view">View <i class="bi bi-chevron-right"></i></span>

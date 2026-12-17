@@ -137,5 +137,17 @@
         .wh-search input { min-width: 0; flex: 1; }
         input.form-control, select.form-select, textarea.form-control { font-size: 16px; } /* stops iPhone zooming in */
     }
+    /* Scanning: a bar above the list, scanned rows marked, a short flash on the row a scan landed on */
+    .wh-scanbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--asvi-border-subtle); background: #F7F9FC; }
+    .wh-scanbar .btn { min-height: 44px; }
+    .wh-scan-target { font-size: .85rem; color: #5b6573; }
+    .wh-scan-target b { color: #082B51; }
+    .wh-scanned-tag { display: inline-flex; align-items: center; gap: 4px; font-size: .72rem; font-weight: 700; color: #082B51; background: #FFF4D6; border-radius: 999px; padding: 2px 8px; }
+    .is-scanned { box-shadow: inset 4px 0 0 #F6B719; }
+    .wh-row-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .wh-row-tools .btn { min-height: 36px; }
+    .wh-flash { animation: whFlash 1.2s ease; }
+    @keyframes whFlash { 0% { background: #FFE9A8; } 100% { background: transparent; } }
+    @media (prefers-reduced-motion: reduce) { .wh-flash { animation: none; } }
 </style>
 @endpush

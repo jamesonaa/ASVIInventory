@@ -227,7 +227,8 @@
             <div class="po-section-title">Items {!! $req !!}</div>
             <div class="po-scanbar">
                 <button type="button" class="btn btn-asvi-primary" id="openQr" data-bs-toggle="modal" data-bs-target="#poQrModal"><i class="bi bi-qr-code-scan me-1"></i>Scan QR</button>
-                <span class="small text-muted me-auto">Scan an item's QR label to add it, or type the code or name below. A USB scanner works too.</span>
+                <span class="small text-muted me-auto">Scan an item's QR label to add it, or type the code or name below. A USB scanner works too. Each line stays editable: change the item, the quantity, or remove it.</span>
+                <button type="button" class="btn btn-outline-secondary" id="poUndoScan" disabled><i class="bi bi-arrow-counterclockwise me-1"></i>Undo last scan</button>
                 <span data-asvi-sound-toggle></span>
             </div>
             <datalist id="itemOptions">
@@ -308,6 +309,7 @@
                 </div>
                 <div class="modal-footer">
                     <span class="me-auto" data-asvi-sound-toggle></span>
+                    <button type="button" class="btn btn-outline-secondary" id="poUndoScanModal" disabled><i class="bi bi-arrow-counterclockwise me-1"></i>Undo last scan</button>
                     <button type="button" class="btn btn-asvi-primary" data-bs-dismiss="modal">Done</button>
                 </div>
             </div>
@@ -513,7 +515,7 @@
     const qrVideo = document.getElementById('poQrVideo');
     const qrNote = document.getElementById('poQrNote');
     const toast = document.getElementById('qrToast');
-    let cam = null, busy = false;
+    let cam = null;
 
     function addScannedItem(item) {
         const label = item.sku + ' | ' + item.name;
@@ -536,14 +538,15 @@
         return { row: row, added: added, label: label };
     }
 
-    async function handleCode(raw) {
+    // Scans are handled one after another, so a fast USB scanner never loses one.
+    let queue = Promise.resolve();
+    function handleCode(raw) { queue = queue.then(function () { return handleOne(raw); }).catch(function () {}); return queue; }
+    async function handleOne(raw) {
         const code = String(raw || '').trim();
-        if (!code || busy) return;
-        busy = true;
+        if (!code) return;
         qrResult.className = 'small mt-2 text-muted';
         qrResult.textContent = 'Looking up ' + code + '…';
         const res = await AsviQr.lookup(code);
-        busy = false;
         if (!res.ok || !res.data.item) {
             qrResult.className = 'small mt-2 text-danger';
             qrResult.textContent = (res.data && res.data.message) || 'That code could not be read.';
@@ -551,6 +554,8 @@
             return;
         }
         const r = addScannedItem(res.data.item);
+        if (r.added) { scanned.push(r.row); paintUndo(); }
+        if (window.AsviUnsaved) AsviUnsaved.markDirty(form);
         const msg = (r.added ? 'Added ' : 'Already on the list: ') + r.label + (res.data.item.is_active ? '' : ' (inactive item)');
         AsviQr.feedback(r.added ? 'ok' : 'duplicate', (r.added ? 'Added: ' : 'Already scanned: ') + r.label);
         qrResult.className = 'small mt-2 text-success';
@@ -560,6 +565,31 @@
         if (!qrModal.classList.contains('show')) r.row.querySelector('.po-qty').focus();
         else qrModal.dataset.focusRow = Array.from(box.children).indexOf(r.row);
     }
+
+    // ---- Undo last scan: takes off the line the last scan added (newest first) ----
+    const scanned = [];
+    const undoBtns = [document.getElementById('poUndoScan'), document.getElementById('poUndoScanModal')];
+    function paintUndo() {
+        for (let i = scanned.length - 1; i >= 0; i--) { if (!box.contains(scanned[i])) scanned.splice(i, 1); }
+        undoBtns.forEach(function (b) { b.disabled = scanned.length === 0; });
+    }
+    undoBtns.forEach(function (b) {
+        b.addEventListener('click', function () {
+            paintUndo();
+            const row = scanned.pop();
+            if (!row) return;
+            const label = row.querySelector('.po-item').value;
+            if (box.querySelectorAll('.po-line').length > 1) row.remove();
+            else row.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+            recalc();
+            paintUndo();
+            const msg = 'Undid the scan of ' + label;
+            qrResult.className = 'small mt-2 text-muted'; qrResult.textContent = msg + '.';
+            toast.className = 'small mb-2 text-muted'; toast.textContent = msg + '.';
+            AsviQr.feedback('duplicate', 'Undone: ' + label);
+        });
+    });
+    box.addEventListener('click', function (e) { if (e.target.closest('.remove-line')) setTimeout(paintUndo, 0); });
 
     const photoLabel = document.querySelector('label[for="poQrPhoto"]');
     if (window.AsviQr) {

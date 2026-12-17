@@ -50,7 +50,10 @@
 
             <div class="px-3 py-2 border-bottom small text-muted d-flex justify-content-between">
                 <span>List of items</span>
-                <button type="button" class="btn btn-link btn-sm p-0" id="tickAll">Tick all</button>
+                <span class="d-flex gap-3">
+                    <button type="button" class="btn btn-link btn-sm p-0" id="undoScan" disabled><i class="bi bi-arrow-counterclockwise me-1"></i>Undo last scan</button>
+                    <button type="button" class="btn btn-link btn-sm p-0" id="tickAll">Tick all</button>
+                </span>
             </div>
 
             @foreach($po->items as $line)
@@ -65,7 +68,7 @@
                            id="line{{ $line->id }}" @checked($checked) @disabled($done) aria-label="Received {{ $line->item->name }}">
                     <label class="flex-grow-1 min-w-0" for="line{{ $line->id }}" style="cursor: pointer;">
                         <span class="font-monospace small text-muted">{{ $line->item->sku }}</span>
-                        <span class="d-block fw-semibold">{{ $line->item->name }}</span>
+                        <span class="d-block fw-semibold">{{ $line->item->name }} <span class="wh-scanned-tag d-none" data-scanned-tag><i class="bi bi-qr-code"></i>Scanned</span></span>
                         <span class="small text-muted">
                             Ordered {{ \App\Models\Item::formatQuantity($line->quantity_ordered, $unit) }} {{ $unit }}
                             @if((float) $line->quantity_received > 0)
@@ -125,7 +128,10 @@
                         <button class="btn btn-outline-secondary" type="button" id="scanGo">OK</button>
                     </div>
                     <div id="scanResult" class="small mt-2" role="status"></div>
-                    <div class="mt-2"><span data-asvi-sound-toggle></span></div>
+                    <div class="mt-2 d-flex flex-wrap gap-2 align-items-center">
+                        <span data-asvi-sound-toggle></span>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="undoScanModal" disabled><i class="bi bi-arrow-counterclockwise me-1"></i>Undo last scan</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -180,6 +186,41 @@
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
+    // ---- Edit after a scan: every scan can be undone, last one first ----
+    const undo = [];
+    const undoBtns = [document.getElementById('undoScan'), document.getElementById('undoScanModal')];
+    function paintUndo() { undoBtns.forEach(function (b) { b.disabled = undo.length === 0; }); }
+    function flash(row) {
+        row.classList.remove('wh-flash'); void row.offsetWidth; row.classList.add('wh-flash');
+        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const qty = row.querySelector('.wh-qty');
+        if (qty && !document.getElementById('scanModal').classList.contains('show')) qty.focus();
+    }
+    undoBtns.forEach(function (b) {
+        b.addEventListener('click', function () {
+            const row = undo.pop();
+            paintUndo();
+            if (!row) return;
+            row.querySelector('.wh-tick').checked = false; sync(row);
+            row.classList.remove('is-scanned');
+            row.querySelector('[data-scanned-tag]').classList.add('d-none');
+            flash(row);
+            result.className = 'small mt-2 text-muted';
+            result.textContent = 'Undid the scan of ' + row.dataset.sku + '.';
+            if (window.AsviQr) AsviQr.feedback('duplicate', 'Undone: ' + row.dataset.sku);
+        });
+    });
+    // Unticking a scanned row by hand also takes it off the undo list.
+    rows.forEach(function (row) {
+        row.querySelector('.wh-tick').addEventListener('change', function () {
+            if (this.checked) return;
+            const i = undo.lastIndexOf(row);
+            if (i !== -1) { undo.splice(i, 1); paintUndo(); }
+            row.classList.remove('is-scanned');
+            row.querySelector('[data-scanned-tag]').classList.add('d-none');
+        });
+    });
+
     // ---- Scanning ----
     const modal = document.getElementById('scanModal');
     const input = document.getElementById('scanInput');
@@ -227,15 +268,23 @@
                 return;
             }
             if (box.checked) {
+                // Scanned again: go to its row so the quantity can be checked or changed.
+                flash(row);
                 result.className = 'small mt-2 text-muted';
-                result.textContent = raw + ' is already ticked. Check the quantity.';
+                result.textContent = raw + ' is already ticked. Its row is highlighted: check the quantity.';
                 if (window.AsviQr) AsviQr.feedback('duplicate', 'Already scanned: ' + raw);
                 return;
             }
             box.checked = true; sync(row);
+            row.classList.add('is-scanned');
+            row.querySelector('[data-scanned-tag]').classList.remove('d-none');
+            undo.push(row);
+            paintUndo();
+            flash(row);
+            if (window.AsviUnsaved) AsviUnsaved.markDirty(form);
             if (window.AsviQr) AsviQr.feedback('ok', 'Ticked: ' + raw);
             result.className = 'small mt-2 text-success fw-semibold';
-            result.textContent = raw + ' ticked. Check the quantity.';
+            result.textContent = raw + ' ticked. Check the quantity, or press Undo last scan.';
             return;
         }
         result.className = 'small mt-2 text-danger';

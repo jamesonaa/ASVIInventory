@@ -41,6 +41,7 @@ class PurchaseOrder extends Model
         'status',
         'notes',
         'created_by',
+        'rfq_id',
     ];
 
     /** Common payment terms offered on the PO form (free text is still allowed). */

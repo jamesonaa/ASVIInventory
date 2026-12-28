@@ -62,6 +62,16 @@
         </div>
 
         <div class="po-step-panel" data-step="1">
+        @if($prefill !== [])
+            <input type="hidden" name="rfq_id" value="{{ old('rfq_id', $prefill['rfq_id']) }}">
+            <div class="alert alert-info small py-2">
+                Filled in from the quotation for <strong>{{ $prefill['rfq_no'] }}</strong>. Unit prices include VAT. Check everything before saving.
+                @if($prefill['lines'] === []) <strong>There is nothing left to order from this quotation.</strong> @endif
+                @if($prefill['not_in_catalog'] !== []) <br>Not added because they are not matched to the Item List yet: {{ implode(', ', $prefill['not_in_catalog']) }}. @endif
+            </div>
+        @elseif(old('rfq_id'))
+            <input type="hidden" name="rfq_id" value="{{ old('rfq_id') }}">
+        @endif
         {{-- Fill from a photo or file (nothing is saved until Save PO is pressed) --}}
         <div class="po-scan" id="poScan">
             <div class="d-flex flex-wrap align-items-center gap-2">
@@ -93,7 +103,7 @@
                 </div>
                 <div class="col-6 col-md-3">
                     <label class="form-label small fw-semibold" for="job_order_no">Job Order No. {!! $req !!}</label>
-                    <input type="text" name="job_order_no" id="job_order_no" value="{{ old('job_order_no') }}" class="form-control @error('job_order_no') is-invalid @enderror" required maxlength="60">
+                    <input type="text" name="job_order_no" id="job_order_no" value="{{ old('job_order_no', $prefill['job_order_no'] ?? null) }}" class="form-control @error('job_order_no') is-invalid @enderror" required maxlength="60">
                     @error('job_order_no')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-6 col-md-3">
@@ -117,7 +127,7 @@
                     <select name="supplier_id" id="supplier_id" class="form-select @error('supplier_id') is-invalid @enderror" required>
                         <option value="">Choose…</option>
                         @foreach($suppliers as $s)
-                            <option value="{{ $s->id }}" data-contact="{{ $s->contact_person }}" data-phone="{{ $s->phone }}" data-address="{{ $s->address }}" @selected((string) old('supplier_id') === (string) $s->id)>{{ $s->name }}</option>
+                            <option value="{{ $s->id }}" data-contact="{{ $s->contact_person }}" data-phone="{{ $s->phone }}" data-address="{{ $s->address }}" @selected((string) old('supplier_id', $prefill['supplier_id'] ?? null) === (string) $s->id)>{{ $s->name }}</option>
                         @endforeach
                     </select>
                     @error('supplier_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -125,26 +135,26 @@
                 </div>
                 <div class="col-6 col-md-3">
                     <label class="form-label small fw-semibold" for="supplier_contact_person">Contact person {!! $req !!}</label>
-                    <input type="text" name="supplier_contact_person" id="supplier_contact_person" value="{{ old('supplier_contact_person') }}" class="form-control @error('supplier_contact_person') is-invalid @enderror" required maxlength="120">
+                    <input type="text" name="supplier_contact_person" id="supplier_contact_person" value="{{ old('supplier_contact_person', $prefill['supplier_contact_person'] ?? null) }}" class="form-control @error('supplier_contact_person') is-invalid @enderror" required maxlength="120">
                     @error('supplier_contact_person')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-6 col-md-3">
                     <label class="form-label small fw-semibold" for="supplier_contact_mobile">Mobile no. {!! $req !!}</label>
-                    <input type="tel" name="supplier_contact_mobile" id="supplier_contact_mobile" value="{{ old('supplier_contact_mobile') }}" class="form-control @error('supplier_contact_mobile') is-invalid @enderror" required maxlength="40" inputmode="tel" placeholder="09XX XXX XXXX">
+                    <input type="tel" name="supplier_contact_mobile" id="supplier_contact_mobile" value="{{ old('supplier_contact_mobile', $prefill['supplier_contact_mobile'] ?? null) }}" class="form-control @error('supplier_contact_mobile') is-invalid @enderror" required maxlength="40" inputmode="tel" placeholder="09XX XXX XXXX">
                     @error('supplier_contact_mobile')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-12">
                     <label class="form-label small fw-semibold" for="supplier_address">Supplier address {!! $req !!}</label>
-                    <input type="text" name="supplier_address" id="supplier_address" value="{{ old('supplier_address') }}" class="form-control @error('supplier_address') is-invalid @enderror" required maxlength="255">
+                    <input type="text" name="supplier_address" id="supplier_address" value="{{ old('supplier_address', $prefill['supplier_address'] ?? null) }}" class="form-control @error('supplier_address') is-invalid @enderror" required maxlength="255">
                     @error('supplier_address')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-6 col-md-3">
                     <label class="form-label small fw-semibold" for="quotation_no">Supplier quotation no.</label>
-                    <input type="text" name="quotation_no" id="quotation_no" value="{{ old('quotation_no') }}" class="form-control" maxlength="60">
+                    <input type="text" name="quotation_no" id="quotation_no" value="{{ old('quotation_no', $prefill['quotation_no'] ?? null) }}" class="form-control" maxlength="60">
                 </div>
                 <div class="col-6 col-md-3">
                     <label class="form-label small fw-semibold" for="quotation_date">Quotation date</label>
-                    <input type="date" name="quotation_date" id="quotation_date" value="{{ old('quotation_date') }}" class="form-control @error('quotation_date') is-invalid @enderror">
+                    <input type="date" name="quotation_date" id="quotation_date" value="{{ old('quotation_date', $prefill['quotation_date'] ?? null) }}" class="form-control @error('quotation_date') is-invalid @enderror">
                     @error('quotation_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
             </div>
@@ -156,7 +166,7 @@
             <div class="row g-3">
                 <div class="col-md-6">
                     <label class="form-label small fw-semibold" for="deliver_to">Deliver to (final delivery site) {!! $req !!}</label>
-                    <input type="text" name="deliver_to" id="deliver_to" value="{{ old('deliver_to') }}" class="form-control @error('deliver_to') is-invalid @enderror" required maxlength="255" placeholder="Site or warehouse address">
+                    <input type="text" name="deliver_to" id="deliver_to" value="{{ old('deliver_to', $prefill['deliver_to'] ?? null) }}" class="form-control @error('deliver_to') is-invalid @enderror" required maxlength="255" placeholder="Site or warehouse address">
                     @error('deliver_to')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-6 col-md-3">
@@ -245,7 +255,7 @@
                 <div class="col-auto" style="width: 2.75rem;"></div>
             </div>
             <div id="linesBox" class="mb-2">
-                @php $oldLines = old('lines', [['item' => '', 'qty' => '', 'price' => '']]); @endphp
+                @php $oldLines = old('lines', ($prefill['lines'] ?? []) ?: [['item' => '', 'qty' => '', 'price' => '']]); @endphp
                 @foreach($oldLines as $i => $line)
                     <div class="row g-2 align-items-center wh-line po-line">
                         <div class="col-12 col-md">

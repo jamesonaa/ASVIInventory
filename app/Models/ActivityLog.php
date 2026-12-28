@@ -27,6 +27,16 @@ class ActivityLog extends Model
 
     public const BOM_CHECKED = 'bom_checked';
 
+    public const JOB_HANDED_OVER = 'job_handed_over';
+
+    public const JOB_BOOKED = 'job_booked';
+
+    public const JOB_RETURNED = 'job_returned';
+
+    public const JOB_CANCELLED = 'job_cancelled';
+
+    public const RFQ_SENT = 'rfq_sent';
+
     /** Calendar group (colour and filter) for each kind. */
     public const GROUPS = [
         self::PO_ISSUED => 'po',
@@ -37,6 +47,11 @@ class ActivityLog extends Model
         self::DELIVERY_DISPATCHED => 'outgoing',
         self::DELIVERY_CANCELLED => 'outgoing',
         self::BOM_CHECKED => 'bom',
+        self::JOB_HANDED_OVER => 'job',
+        self::JOB_BOOKED => 'job',
+        self::JOB_RETURNED => 'job',
+        self::JOB_CANCELLED => 'job',
+        self::RFQ_SENT => 'job',
     ];
 
     public const LABELS = [
@@ -48,6 +63,11 @@ class ActivityLog extends Model
         self::DELIVERY_DISPATCHED => 'Delivery dispatched',
         self::DELIVERY_CANCELLED => 'Delivery cancelled',
         self::BOM_CHECKED => 'BOM checked',
+        self::JOB_HANDED_OVER => 'Job order handed over',
+        self::JOB_BOOKED => 'Job order booked',
+        self::JOB_RETURNED => 'Job order returned',
+        self::JOB_CANCELLED => 'Job order cancelled',
+        self::RFQ_SENT => 'RFQ sent',
     ];
 
     protected $fillable = ['kind', 'happened_at', 'title', 'details', 'subject_type', 'subject_id', 'user_id'];
@@ -72,10 +92,11 @@ class ActivityLog extends Model
         return self::LABELS[$this->kind] ?? ucfirst(str_replace('_', ' ', $this->kind));
     }
 
-    /** Page to open for this entry, or null when it no longer exists. */
+    /** Page to open for this entry, or null when it no longer exists or the signed-in account may not open it. */
     public function url(): ?string
     {
-        if ($this->subject_id === null) {
+        $user = auth()->user();
+        if ($this->subject_id === null || ($user !== null && ! $this->opensFor($user))) {
             return null;
         }
 
@@ -83,8 +104,22 @@ class ActivityLog extends Model
             'purchase_order' => PurchaseOrder::query()->whereKey($this->subject_id)->exists() ? route('purchase-orders.show', $this->subject_id) : null,
             'po_receipt' => ($po = PurchaseOrderReceipt::query()->whereKey($this->subject_id)->value('purchase_order_id')) ? route('purchase-orders.show', $po) : null,
             'delivery' => Delivery::query()->whereKey($this->subject_id)->exists() ? route('warehouse.schedules.index') : null,
+            'job_order' => ($user === null ? JobOrder::query() : JobOrder::query()->visibleTo($user))->whereKey($this->subject_id)->exists() ? route('job-orders.show', $this->subject_id) : null,
+            'rfq' => Rfq::query()->whereKey($this->subject_id)->exists() ? route('rfqs.show', $this->subject_id) : null,
             'bom_import' => BomImport::query()->whereKey($this->subject_id)->exists() ? route('bom.show', $this->subject_id) : null,
             default => null,
+        };
+    }
+
+    /** Same roles as the page's route. */
+    private function opensFor(User $user): bool
+    {
+        return match ($this->subject_type) {
+            'purchase_order', 'po_receipt' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_WAREHOUSE, Role::SLUG_SECRETARY]),
+            'delivery' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_WAREHOUSE]),
+            'bom_import' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_STAFF, Role::SLUG_WAREHOUSE]),
+            'rfq' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_SECRETARY]),
+            default => true,
         };
     }
 }

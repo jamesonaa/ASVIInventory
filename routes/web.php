@@ -6,15 +6,19 @@ use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\BomController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeliverController;
 use App\Http\Controllers\ItemController;
+use App\Http\Controllers\JobOrderController;
 use App\Http\Controllers\MaterialRequestController;
 use App\Http\Controllers\PhysicalCountController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\ProjectMaterialsController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\QrCodeController;
+use App\Http\Controllers\RfqController;
+use App\Http\Controllers\SupplierContactController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TransactionHistoryController;
 use App\Http\Controllers\WarehouseController;
@@ -54,12 +58,67 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::get('/warehouse/deliver/items', [DeliverController::class, 'items'])->name('warehouse.deliver.items');
         Route::post('/warehouse/deliver', [DeliverController::class, 'store'])->name('warehouse.deliver.store');
         Route::get('/warehouse/schedules', [DeliverController::class, 'schedules'])->name('warehouse.schedules.index');
-        Route::get('/calendar', [CalendarController::class, 'index'])->name('calendar.index');
         Route::put('/warehouse/deliveries/{delivery}/schedule', [DeliverController::class, 'schedule'])->name('warehouse.deliveries.schedule');
         Route::post('/warehouse/deliveries/{delivery}/dispatch', [DeliverController::class, 'dispatch'])->name('warehouse.deliveries.dispatch');
         Route::post('/warehouse/deliveries/{delivery}/cancel', [DeliverController::class, 'cancel'])->name('warehouse.deliveries.cancel');
 
-        // Purchase Orders: Admin and Warehouse Staff add them; only Admin cancels (below)
+        // Deliver what is set aside for a booked job order
+        Route::get('/job-orders/{jobOrder}/deliver', [JobOrderController::class, 'deliverForm'])->name('job-orders.deliver.form');
+        Route::post('/job-orders/{jobOrder}/deliver', [JobOrderController::class, 'deliver'])->name('job-orders.deliver');
+    });
+
+    Route::get('/calendar', [CalendarController::class, 'index'])
+        ->middleware('role:admin,warehouse,project_owner,secretary,technical')
+        ->name('calendar.index');
+
+    // Job orders: the project owner makes them and hands them over, the secretary books them.
+    // Which ones an account may open is decided by JobOrder::visibleTo().
+    Route::middleware('role:admin,project_owner')->group(function (): void {
+        Route::get('/job-orders/create', [JobOrderController::class, 'create'])->name('job-orders.create');
+        Route::post('/job-orders', [JobOrderController::class, 'store'])->name('job-orders.store');
+        Route::get('/job-orders/{jobOrder}/edit', [JobOrderController::class, 'edit'])->name('job-orders.edit');
+        Route::put('/job-orders/{jobOrder}', [JobOrderController::class, 'update'])->name('job-orders.update');
+        Route::post('/job-orders/{jobOrder}/hand-over', [JobOrderController::class, 'handOver'])->name('job-orders.hand-over');
+        Route::get('/job-orders/{jobOrder}/revise', [JobOrderController::class, 'reviseForm'])->name('job-orders.revise.form');
+        Route::post('/job-orders/{jobOrder}/revise', [JobOrderController::class, 'revise'])->name('job-orders.revise');
+    });
+    Route::middleware('role:admin,project_owner,secretary')->group(function (): void {
+        Route::get('/job-orders/{jobOrder}/conforme', [JobOrderController::class, 'conforme'])->name('job-orders.conforme');
+        Route::post('/job-orders/{jobOrder}/cancel', [JobOrderController::class, 'cancel'])->name('job-orders.cancel');
+        Route::post('/job-orders/{jobOrder}/lines/{line}/link', [JobOrderController::class, 'linkLine'])->name('job-orders.lines.link');
+    });
+    Route::middleware('role:admin,secretary')->group(function (): void {
+        Route::post('/job-orders/{jobOrder}/book', [JobOrderController::class, 'book'])->name('job-orders.book');
+        Route::post('/job-orders/{jobOrder}/return', [JobOrderController::class, 'sendBack'])->name('job-orders.return');
+        Route::post('/job-orders/{jobOrder}/check-stock', [JobOrderController::class, 'checkStock'])->name('job-orders.check-stock');
+
+        // Requests for quotation (supplier prices)
+        Route::get('/rfqs', [RfqController::class, 'index'])->name('rfqs.index');
+        Route::post('/job-orders/{jobOrder}/rfqs', [RfqController::class, 'store'])->name('rfqs.store');
+        Route::get('/job-orders/{jobOrder}/compare', [RfqController::class, 'compare'])->name('rfqs.compare');
+        Route::get('/rfqs/{rfq}', [RfqController::class, 'show'])->name('rfqs.show');
+        Route::put('/rfqs/{rfq}', [RfqController::class, 'update'])->name('rfqs.update');
+        Route::get('/rfqs/{rfq}/pdf', [RfqController::class, 'pdf'])->name('rfqs.pdf');
+        Route::post('/rfqs/{rfq}/send', [RfqController::class, 'send'])->middleware('throttle:20,1')->name('rfqs.send');
+        Route::post('/rfqs/{rfq}/mark-sent', [RfqController::class, 'markSent'])->name('rfqs.mark-sent');
+        Route::post('/rfqs/{rfq}/reply', [RfqController::class, 'reply'])->name('rfqs.reply');
+        Route::post('/rfqs/{rfq}/cancel', [RfqController::class, 'cancel'])->name('rfqs.cancel');
+
+        Route::get('/supplier-contacts', [SupplierContactController::class, 'index'])->name('supplier-contacts.index');
+        Route::put('/supplier-contacts/{supplier}', [SupplierContactController::class, 'update'])->name('supplier-contacts.update');
+        Route::put('/clients/{client}', [ClientController::class, 'update'])->name('clients.update');
+    });
+    Route::middleware('role:admin,project_owner,secretary,technical')->group(function (): void {
+        Route::get('/clients', [ClientController::class, 'index'])->name('clients.index');
+        Route::get('/clients/{client}', [ClientController::class, 'show'])->name('clients.show');
+    });
+    Route::middleware('role:admin,project_owner,secretary,technical,warehouse')->group(function (): void {
+        Route::get('/job-orders', [JobOrderController::class, 'index'])->name('job-orders.index');
+        Route::get('/job-orders/{jobOrder}', [JobOrderController::class, 'show'])->name('job-orders.show');
+    });
+
+    // Purchase Orders: Admin, Secretary and Warehouse Staff add them; only Admin cancels (below)
+    Route::middleware('role:admin,warehouse,secretary')->group(function (): void {
         Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->name('purchase-orders.index');
         Route::get('/purchase-orders/create', [PurchaseOrderController::class, 'create'])->name('purchase-orders.create');
         Route::post('/purchase-orders/scan', [PurchaseOrderController::class, 'scan'])->middleware('throttle:20,1')->name('purchase-orders.scan');

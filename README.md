@@ -59,6 +59,15 @@ php artisan serve
 
 Then open `http://127.0.0.1:8000` in your browser.
 
+On Windows, `php artisan serve` cuts off large files (such as signed CONFORME scans) and serves one person at a time.
+For daily use run `tools\start-app.ps1` instead. It starts MySQL and XAMPP's Apache with `tools/apache.conf`, then opens the app.
+It expects XAMPP in `C:\xampp`.
+
+**Updating a PC that already has the app:** `git pull`, `composer install`, `npm install`, `npm run build`,
+back up the database, `php artisan migrate`, then `php artisan db:seed --class=RoleSeeder` to add any new roles.
+`.env`, the Google files in `storage/app/private`, uploaded files and the database are not in Git; copy them yourself.
+Only one PC should write to the Google Sheet ledger.
+
 > **Important Database Safety Warning:** **NEVER** run `php artisan migrate:fresh` on a database containing real or production data — it drops all tables and permanently destroys all records. Use `php artisan migrate` for incremental schema updates only.
 
 ---
@@ -78,6 +87,11 @@ The database seeder creates three sample accounts so you can test each role. **C
 - **Admin:** Full access to all modules, Dashboard, approvals (Crew Lead Material Requests, Stock Corrections, Physical Count variances), Delivery Receipt Void, Transaction Reversal, historical backdating, and **Admin Settings** (Users, Roles, Projects, Historical CSV Import, System Info). Own Material Requests auto-approve on submit.
 - **Staff:** Full CRUD on Item Catalog, Categories, Subcategories, and Suppliers; Receive Stock (deliveries, opening balances, direct purchases); Issue / Release (approved requests & manual issues); Return & Adjustment (site returns & correction requests); Blind Physical Count submission; Transaction History + CSV export; read-only view of Material Requests.
 - **Crew Lead:** Read-only access to Item Catalog; create Material Requests and cancel own pending requests; scoped view of own/assigned Material Requests.
+- **Project Owner (sales):** creates job orders from the approved BOQ, attaches the signed CONFORME and hands them over; sees own job orders and clients. No supplier prices.
+- **Secretary:** books or returns job orders, client profiles, supplier contacts, RFQs, quotations and purchase orders.
+- **Technical:** views job orders, clients and the calendar. No prices and no CONFORME.
+
+Create accounts with `php artisan asvi:create-user`.
 
 ---
 
@@ -117,3 +131,14 @@ Admins can also press **Sync now** under **Admin Settings → Google Sheet Sync*
 schtasks /Create /SC MINUTE /MO 1 /TN "ASVI Sheet Sync" /TR "wscript.exe \"C:\xampp\htdocs\ASVI Inventory\tools\run-scheduler.vbs\"" /F
 ```
 The task runs while you are signed in to Windows and MySQL is running.
+
+---
+
+## 9. Job Orders and RFQs
+Job order → stock set aside → secretary books it → RFQ per supplier → quotation → purchase order → receive → deliver.
+
+- RFQs are emailed through Gmail. Enable the **Gmail API** in the same Google Cloud project, set `RFQ_FROM_ADDRESS` in `.env`,
+  then run `php artisan asvi:google-login --gmail` once and sign in as that address.
+- While testing, set `RFQ_TEST_RECIPIENT` in `.env`. Every RFQ email then goes to that address and never to a supplier.
+- Without Gmail, download the PDF, send it yourself and press **I sent it another way**.
+- The letterhead on the PDF comes from `config/company.php`.

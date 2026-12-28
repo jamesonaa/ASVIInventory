@@ -7,6 +7,7 @@ use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseOrderReceipt;
 use App\Models\User;
+use App\Services\JobOrders\JobOrderService;
 use App\Services\Sheets\DeliveryWriter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -18,7 +19,7 @@ use Illuminate\Validation\ValidationException;
  */
 class PurchaseOrderReceiver
 {
-    public function __construct(private readonly DeliveryWriter $writer) {}
+    public function __construct(private readonly DeliveryWriter $writer, private readonly JobOrderService $jobOrders) {}
 
     /**
      * @param  array<int|string, float|int|string>  $quantities  purchase_order_item_id => qty received now
@@ -120,6 +121,9 @@ class PurchaseOrderReceiver
                 $line->quantity_received = round((float) $line->quantity_received + $qty, 2);
                 $line->save();
             }
+
+            // Goods bought for a job order are kept for it.
+            $this->jobOrders->setAsideReceived($po, collect($picked)->mapWithKeys(fn (array $p) => [$p[0]->item_id => $p[1]])->all());
 
             $po->refreshStatus();
 

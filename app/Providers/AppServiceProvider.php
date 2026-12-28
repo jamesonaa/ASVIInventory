@@ -14,6 +14,8 @@ use App\Services\Ledger\LedgerSource;
 use App\Services\Purchasing\ClaudePoDocumentReader;
 use App\Services\Purchasing\GeminiPoDocumentReader;
 use App\Services\Purchasing\PoDocumentReader;
+use App\Services\Rfq\GmailRfqMailer;
+use App\Services\Rfq\RfqMailer;
 use App\Services\Sheets\DeliveryWriter;
 use App\Services\Sheets\GoogleOAuth;
 use App\Services\Sheets\GoogleSheetsDeliveryWriter;
@@ -35,6 +37,17 @@ class AppServiceProvider extends ServiceProvider
             (string) config('google_sheets.oauth_client_path'),
             (string) config('google_sheets.oauth_token_path'),
             (int) config('google_sheets.timeout_seconds', 30),
+        ));
+
+        // A separate sign-in: RFQs may go out from another Google account than the one that reads the sheet.
+        $this->app->bind('google.gmail', fn () => new GoogleOAuth(
+            (string) config('google_sheets.oauth_client_path'),
+            (string) config('google_sheets.gmail_token_path'),
+            (int) config('google_sheets.timeout_seconds', 30),
+            GoogleOAuth::GMAIL_SCOPE,
+        ));
+        $this->app->bind(RfqMailer::class, fn ($app) => new GmailRfqMailer(
+            $app->make('google.gmail'), (string) config('company.rfq_from'), (string) config('company.name'),
         ));
 
         $this->app->bind(LedgerSource::class, fn () => new GoogleSheetsLedgerSource(

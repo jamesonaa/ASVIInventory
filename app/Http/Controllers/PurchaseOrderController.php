@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Item;
 use App\Models\PurchaseOrder;
+use App\Models\Rfq;
+use App\Models\RfqLine;
+use App\Models\Role;
 use App\Models\Supplier;
 use App\Services\Bom\BomMatcher;
 use App\Services\Purchasing\PoDocumentReader;
@@ -40,13 +43,49 @@ class PurchaseOrderController extends Controller
         return view('purchase-orders.index', ['orders' => $orders, 'status' => $status]);
     }
 
-    public function create(PoDocumentReader $reader): View
+    public function create(Request $request, PoDocumentReader $reader): View
     {
         return view('purchase-orders.create', [
+            'prefill' => $this->fromQuotation($request),
             'scanEnabled' => $reader->isConfigured(),
             'suppliers' => Supplier::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'contact_person', 'phone', 'address']),
             'items' => Item::query()->where('is_active', true)->orderBy('sku')->get(['id', 'sku', 'name', 'unit']),
         ]);
+    }
+
+    /** Form values taken from a supplier's quotation (?rfq=), for the accounts that may see supplier prices. */
+    private function fromQuotation(Request $request): array
+    {
+        $rfq = $request->user()->hasRole([Role::SLUG_ADMIN, Role::SLUG_SECRETARY])
+            ? Rfq::query()->with(['supplier', 'jobOrder', 'lines.item', 'lines.rfq'])->where('status', Rfq::STATUS_REPLIED)->find($request->integer('rfq'))
+            : null;
+        if ($rfq === null) {
+            return [];
+        }
+
+        $materials = $rfq->jobOrder->materials();
+
+        return [
+            'rfq_id' => $rfq->id,
+            'rfq_no' => $rfq->rfq_no,
+            'job_order_no' => $rfq->jobOrder->job_order_no,
+            'supplier_id' => $rfq->supplier_id,
+            'supplier_contact_person' => $rfq->supplier->contact_person,
+            'supplier_contact_mobile' => $rfq->supplier->phone,
+            'supplier_address' => $rfq->supplier->address,
+            'quotation_no' => $rfq->quote_no,
+            'quotation_date' => $rfq->quote_date?->toDateString(),
+            'deliver_to' => $rfq->jobOrder->site_address,
+            // Quoted, in the catalog, and not on another PO yet. The price is what is really paid: VAT included.
+            'lines' => $rfq->lines
+                ->filter(fn (RfqLine $l) => $l->unit_price !== null && $l->item !== null && ($materials->get($l->line_key)?->to_order ?? 0) > 0)
+                ->map(fn (RfqLine $l) => [
+                    'item' => "{$l->item->sku} | {$l->item->name}",
+                    'qty' => (string) (float) min((float) $l->quantity, $materials->get($l->line_key)->to_order),
+                    'price' => number_format($l->unitPriceVatInc(), 2, '.', ''),
+                ])->values()->all(),
+            'not_in_catalog' => $rfq->lines->filter(fn (RfqLine $l) => $l->unit_price !== null && $l->item === null)->pluck('description')->all(),
+        ];
     }
 
     public function store(Request $request): RedirectResponse
@@ -58,6 +97,7 @@ class PurchaseOrderController extends Controller
             // Tracking details (form ASVI-PO-01)
             'po_number' => ['required', 'string', 'max:60', 'regex:/^[A-Za-z0-9\-\/ #.]+$/', Rule::unique('purchase_orders', 'po_number')],
             'job_order_no' => ['required', 'string', 'max:60'],
+            'rfq_id' => ['nullable', 'integer', Rule::exists('rfqs', 'id')->where('supplier_id', $request->input('supplier_id'))],
             'pr_no' => ['nullable', 'string', 'max:60'],
             'order_date' => ['required', 'date', 'before_or_equal:today'],
             'supplier_id' => ['required', 'integer', Rule::exists('suppliers', 'id')],
@@ -79,6 +119,7 @@ class PurchaseOrderController extends Controller
             'lines.*.qty' => ['nullable', 'numeric', 'gt:0', 'max:9999999'],
             'lines.*.price' => ['nullable', 'numeric', 'gt:0', 'max:999999999'],
         ], [
+            'rfq_id.exists' => 'The supplier is not the one who gave this quotation. Start a new PO from the other quotation.',
             'po_number.unique' => 'This PO number is already in the system.',
             'order_date.before_or_equal' => 'The date issued cannot be in the future.',
             'expected_date.required' => 'Enter the agreed delivery date.',
@@ -147,6 +188,7 @@ class PurchaseOrderController extends Controller
             $po = PurchaseOrder::query()->create([
                 'po_number' => strtoupper(trim($data['po_number'])),
                 'job_order_no' => strtoupper(trim($data['job_order_no'])),
+                'rfq_id' => $data['rfq_id'] ?? null,
                 'pr_no' => $this->clean($data['pr_no'] ?? null),
                 'supplier_id' => $data['supplier_id'],
                 'supplier_contact_person' => trim($data['supplier_contact_person']),

@@ -5,8 +5,10 @@ namespace App\Services\Activity;
 use App\Models\ActivityLog;
 use App\Models\BomImport;
 use App\Models\Delivery;
+use App\Models\JobOrder;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderReceipt;
+use App\Models\Rfq;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -43,6 +45,49 @@ class ActivityRecorder
         });
 
         BomImport::created(fn (BomImport $b) => self::later(fn () => self::bomChecked($b)));
+
+        JobOrder::updated(function (JobOrder $jo): void {
+            if ($jo->wasChanged('status')) {
+                self::later(fn () => self::jobOrderMoved($jo, auth()->id()));
+            }
+        });
+        Rfq::updated(function (Rfq $rfq): void {
+            if ($rfq->wasChanged('status') && $rfq->status === Rfq::STATUS_SENT) {
+                self::later(fn () => self::rfqSent($rfq, auth()->id()));
+            }
+        });
+    }
+
+    public static function jobOrderMoved(JobOrder $jo, ?int $userId): void
+    {
+        [$kind, $verb, $why] = match ($jo->status) {
+            JobOrder::STATUS_HANDED_OVER => [ActivityLog::JOB_HANDED_OVER, 'handed over', $jo->target_date ? 'target '.$jo->target_date->format('M j') : null],
+            JobOrder::STATUS_BOOKED => [ActivityLog::JOB_BOOKED, 'booked', $jo->project_no],
+            JobOrder::STATUS_RETURNED => [ActivityLog::JOB_RETURNED, 'returned to owner', $jo->return_reason],
+            JobOrder::STATUS_CANCELLED => [ActivityLog::JOB_CANCELLED, 'cancelled', $jo->cancel_reason],
+            default => [null, null, null],
+        };
+        // A draft nobody else has seen is not calendar news.
+        if ($kind === null || $jo->handed_over_at === null) {
+            return;
+        }
+        self::put($kind, 'job_order', $jo->id, [
+            'happened_at' => now(),
+            'title' => $jo->job_order_no.' '.$verb,
+            'details' => self::join([$jo->client_name, $why]),
+            'user_id' => $userId,
+        ]);
+    }
+
+    public static function rfqSent(Rfq $rfq, ?int $userId): void
+    {
+        $rfq->loadMissing(['supplier', 'jobOrder']);
+        self::put(ActivityLog::RFQ_SENT, 'rfq', $rfq->id, [
+            'happened_at' => $rfq->sent_at ?? now(),
+            'title' => $rfq->rfq_no.' sent',
+            'details' => self::join(['to '.$rfq->supplier->name, 'JO '.$rfq->jobOrder->job_order_no, $rfq->reply_by ? 'reply by '.$rfq->reply_by->format('M j') : null]),
+            'user_id' => $userId,
+        ]);
     }
 
     private static function later(callable $write): void

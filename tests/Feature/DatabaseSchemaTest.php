@@ -23,7 +23,7 @@ class DatabaseSchemaTest extends TestCase
     {
         $this->seed(DemoDataSeeder::class);
 
-        $this->assertDatabaseCount('roles', 4);
+        $this->assertDatabaseCount('roles', 7);
         $this->assertDatabaseCount('users', 3);
         $this->assertDatabaseCount('categories', 6);
         $this->assertDatabaseCount('suppliers', 4);

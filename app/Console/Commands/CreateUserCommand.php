@@ -12,7 +12,7 @@ class CreateUserCommand extends Command
     protected $signature = 'asvi:create-user
         {email : Sign-in email}
         {--name= : Display name (default: the part of the email before @)}
-        {--role=staff : admin, staff or crew_lead}
+        {--role=staff : admin, staff, crew_lead, warehouse, project_owner, secretary or technical}
         {--password= : Password (asked for if left out)}';
 
     protected $description = 'Create a user account, or reset the name, role and password of an existing one';
@@ -28,7 +28,7 @@ class CreateUserCommand extends Command
 
         $role = Role::query()->where('slug', (string) $this->option('role'))->first();
         if ($role === null) {
-            $this->error('Unknown role. Use admin, staff or crew_lead.');
+            $this->error('Unknown role. Use admin, staff, crew_lead, warehouse, project_owner, secretary or technical.');
 
             return self::FAILURE;
         }

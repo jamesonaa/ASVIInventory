@@ -28,6 +28,8 @@
 
     // Pollo's ID card: what he helps with, in Pollo's words. Only the pages this user can open are listed.
     $polloSkills = collect([
+        ['key' => 'job-orders',          'icon' => 'bi-briefcase',     'title' => 'Follows every job order',    'text' => 'From client approval to delivery, with its BOQ.'],
+        ['key' => 'rfqs',                'icon' => 'bi-envelope-paper', 'title' => 'Asks suppliers for prices', 'text' => 'Prepares RFQs and compares the replies.'],
         ['key' => 'item-catalog',        'icon' => 'bi-box-seam',      'title' => 'Tracks every item',          'text' => 'Solar panels, inverters, and live stock counts.'],
         ['key' => 'purchase-orders',     'icon' => 'bi-receipt',       'title' => 'Gets deliveries ready',      'text' => 'Logs incoming POs before warehouse arrival.'],
         ['key' => 'warehouse',           'icon' => 'bi-truck',         'title' => 'Receives and delivers',      'text' => 'PO receiving, site dispatch, and QR scanning.'],

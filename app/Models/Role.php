@@ -18,6 +18,14 @@ class Role extends Model
 
     public const SLUG_WAREHOUSE = 'warehouse';
 
+    /** Sales: makes the job order from the approved BOQ and hands it to the secretary. */
+    public const SLUG_PROJECT_OWNER = 'project_owner';
+
+    /** Receives and books job orders, keeps client profiles, asks suppliers for quotations. */
+    public const SLUG_SECRETARY = 'secretary';
+
+    public const SLUG_TECHNICAL = 'technical';
+
     protected $fillable = [
         'name',
         'slug',

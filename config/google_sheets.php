@@ -17,6 +17,7 @@ return [
      */
     'oauth_client_path' => env('GOOGLE_OAUTH_CLIENT_JSON', storage_path('app/private/google-oauth-client.json')),
     'oauth_token_path' => storage_path('app/private/google-oauth-token'),
+    'gmail_token_path' => storage_path('app/private/google-gmail-token'),
 
     /*
      | Tabs read on every sync.

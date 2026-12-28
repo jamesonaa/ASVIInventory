@@ -20,7 +20,7 @@
         <div class="d-flex gap-2 align-items-center">
             @include('purchase-orders._status', ['po' => $po])
             <a href="{{ route('purchase-orders.print', $po) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary"><i class="bi bi-printer me-1"></i>Print</a>
-            @if($po->isReceivable())
+            @if($po->isReceivable() && auth()->user()->hasRole([\App\Models\Role::SLUG_ADMIN, \App\Models\Role::SLUG_WAREHOUSE]))
                 <a href="{{ route('warehouse.receive.show', $po) }}" class="btn btn-sm btn-asvi-primary">Receive</a>
             @endif
             @if($po->isReceivable() && auth()->user()->isAdmin())

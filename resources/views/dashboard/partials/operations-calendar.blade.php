@@ -14,8 +14,9 @@
         'received' => ['label' => 'PO received', 'short' => 'Received', 'icon' => 'bi-box-arrow-in-down'],
         'outgoing' => ['label' => 'Client deliveries', 'short' => 'Delivery out', 'icon' => 'bi-send'],
         'bom' => ['label' => 'BOM checks', 'short' => 'BOM Check', 'icon' => 'bi-list-check'],
+        'job' => ['label' => 'Job orders & RFQs', 'short' => 'Job order', 'icon' => 'bi-briefcase'],
     ];
-    $calActivityKinds = ['po', 'received', 'outgoing', 'bom'];
+    $calActivityKinds = ['po', 'received', 'outgoing', 'bom', 'job'];
 
     // Projects repeat on every day they run; keep one entry per event and remember which days it covers.
     $calEvents = [];

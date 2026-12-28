@@ -1,3 +1,4 @@
+apache-*.pid
 compiled.php
 config.php
 down

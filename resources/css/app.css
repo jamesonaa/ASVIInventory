@@ -1681,6 +1681,7 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
 .ocal-dot--received, .ocal-ev--received, .ocal-badge--received, .ocal-chip--received, .ocal-filter--received { --ocal-c: #0F8C8C; --ocal-bg: rgba(15, 140, 140, 0.1); --ocal-ink: #0a6666; }
 .ocal-dot--outgoing, .ocal-ev--outgoing, .ocal-badge--outgoing, .ocal-chip--outgoing, .ocal-filter--outgoing { --ocal-c: #D9651E; --ocal-bg: rgba(217, 101, 30, 0.11); --ocal-ink: #9c4410; }
 .ocal-dot--bom, .ocal-ev--bom, .ocal-badge--bom, .ocal-chip--bom, .ocal-filter--bom { --ocal-c: #5A6B7C; --ocal-bg: rgba(90, 107, 124, 0.12); --ocal-ink: #3d4a57; }
+.ocal-dot--job, .ocal-ev--job, .ocal-badge--job, .ocal-chip--job, .ocal-filter--job { --ocal-c: #B4437A; --ocal-bg: rgba(180, 67, 122, 0.1); --ocal-ink: #86305A; }
 
 .ocal-legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .ocal-legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 0.76rem; font-weight: 600; color: var(--asvi-navy); background: #fff; border: 1px solid var(--asvi-border); border-radius: 999px; padding: 3px 10px; }
@@ -1769,7 +1770,7 @@ h2, .h2 { font-size: var(--asvi-font-h2); font-weight: 700; }
 
 /* Hide event types switched off in the filters */
 .ocal-hide-delivery .ocal-ev--delivery, .ocal-hide-pending .ocal-ev--pending, .ocal-hide-ongoing .ocal-ev--ongoing, .ocal-hide-finished .ocal-ev--finished,
-.ocal-hide-po .ocal-ev--po, .ocal-hide-received .ocal-ev--received, .ocal-hide-outgoing .ocal-ev--outgoing, .ocal-hide-bom .ocal-ev--bom { display: none !important; }
+.ocal-hide-po .ocal-ev--po, .ocal-hide-received .ocal-ev--received, .ocal-hide-outgoing .ocal-ev--outgoing, .ocal-hide-bom .ocal-ev--bom, .ocal-hide-job .ocal-ev--job { display: none !important; }
 [data-ocal-d="link"] { margin-top: 4px; }
 
 .ocal-side { background: #f6f8fb; border: 1px solid var(--asvi-border); border-radius: 12px; padding: 16px; max-height: 620px; overflow-y: auto; }

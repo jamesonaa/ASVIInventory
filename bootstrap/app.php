@@ -7,6 +7,13 @@ use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Support\Env;
+
+// Apache on Windows answers several requests in one process, and putenv() is shared between them:
+// one request ending could make another lose its .env settings.
+if (PHP_SAPI === 'apache2handler') {
+    Env::disablePutenv();
+}
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(

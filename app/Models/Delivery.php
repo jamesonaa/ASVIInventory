@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\NextNumber;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,7 +20,7 @@ class Delivery extends Model
     public const STATUS_CANCELLED = 'cancelled';
 
     protected $fillable = [
-        'delivery_no', 'client_id', 'status', 'batch_key', 'dispatch_date', 'dispatch_time',
+        'delivery_no', 'client_id', 'job_order_id', 'status', 'batch_key', 'dispatch_date', 'dispatch_time',
         'vehicle', 'driver', 'notes', 'created_by', 'dispatched_by', 'dispatched_at',
         'cancelled_by', 'cancelled_at', 'sheet_range',
     ];
@@ -36,6 +37,11 @@ class Delivery extends Model
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);
+    }
+
+    public function jobOrder(): BelongsTo
+    {
+        return $this->belongsTo(JobOrder::class);
     }
 
     public function items(): HasMany
@@ -91,9 +97,9 @@ class Delivery extends Model
     public static function nextNumber(): string
     {
         $prefix = 'DLV-'.now()->format('Y').'-';
-        $last = static::query()->where('delivery_no', 'like', $prefix.'%')->orderByDesc('delivery_no')->value('delivery_no');
-        $n = $last ? (int) substr($last, strlen($prefix)) + 1 : 1;
 
-        return $prefix.str_pad((string) $n, 4, '0', STR_PAD_LEFT);
+        // The ledger's Issued rows count too: they may come from another copy of the app.
+        return NextNumber::after($prefix, static::query()->where('delivery_no', 'like', $prefix.'%')->pluck('delivery_no')
+            ->concat(StockTransaction::query()->where('reference', 'like', $prefix.'%')->distinct()->pluck('reference')));
     }
 }

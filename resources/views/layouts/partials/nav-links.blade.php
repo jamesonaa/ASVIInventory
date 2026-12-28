@@ -13,6 +13,12 @@
     <span>Receive</span>
 </a>
 
+<a href="{{ route('job-orders.index') }}"
+   class="asvi-nav-link {{ request()->routeIs('job-orders.*') ? 'active' : '' }}">
+    <i class="bi bi-briefcase"></i>
+    <span>Job Orders</span>
+</a>
+
 <a href="{{ route('warehouse.deliver.index') }}"
    class="asvi-nav-link {{ request()->routeIs('warehouse.deliver.*') ? 'active' : '' }}">
     <i class="bi bi-truck"></i>
@@ -70,14 +76,25 @@
 {{-- Change Password lives in the account menu (sidebar footer on desktop, top bar on phones). --}}
 @else
 @php
+    $navUser = auth()->user();
+    // Sales, office and technical accounts see only the pages they can open.
+    $navOffice = (bool) $navUser?->hasRole([\App\Models\Role::SLUG_PROJECT_OWNER, \App\Models\Role::SLUG_SECRETARY, \App\Models\Role::SLUG_TECHNICAL]);
+    $navJobKeys = ['job-orders', 'clients', 'rfqs', 'supplier-contacts'];
+    // Job orders waiting for this person: new ones for the secretary, returned ones for their owner.
+    $navJobCount = match (true) {
+        (bool) $navUser?->hasRole([\App\Models\Role::SLUG_ADMIN, \App\Models\Role::SLUG_SECRETARY]) => \App\Models\JobOrder::query()->where('status', \App\Models\JobOrder::STATUS_HANDED_OVER)->count(),
+        (bool) $navUser?->hasRole(\App\Models\Role::SLUG_PROJECT_OWNER) => \App\Models\JobOrder::query()->where('owner_id', $navUser->id)->where('status', \App\Models\JobOrder::STATUS_RETURNED)->count(),
+        default => 0,
+    };
+
     $portalModules = \App\Http\Controllers\PortalController::modulesForUser(auth()->user());
 
     // Dashboard is listed with the modules, as on the Home page.
     // Home is listed with the modules so it can sit in the groups below.
     // Change Password is in the account menu (sidebar footer / phone top bar), not here.
     // Calendar is left out here: the same calendar is already on the Dashboard.
-    // Warehouse Staff (above) keep their Calendar link, since they have no Dashboard.
-    $navModules = collect($portalModules)->keyBy('key')->forget('calendar')
+    // Warehouse Staff (above) and the sales, office and technical accounts keep their Calendar link.
+    $navModules = collect($portalModules)->keyBy('key')->when(! $navOffice, fn ($m) => $m->forget('calendar'))
         ->put('home', [
             'key' => 'home',
             'title' => 'Home',
@@ -95,7 +112,8 @@
 
     // Visual grouping only - keep in step with the groups in portal/index.blade.php.
     $navGroups = [
-        'Overview' => ['home', 'dashboard', 'transaction-history'],
+        'Overview' => ['home', 'dashboard', 'calendar', 'transaction-history'],
+        'Projects' => $navJobKeys,
         'Stock in & out' => ['purchase-orders', 'warehouse'],
         'Inventory' => ['item-catalog', 'project-materials', 'bom-check', 'material-request', 'physical-count'],
     ];
@@ -110,7 +128,8 @@
 @endphp
 
 @foreach($navGroups as $navGroupTitle => $navKeys)
-    @php $navGroupModules = collect($navKeys)->map(fn ($key) => $navModules->get($key))->filter(); @endphp
+    @php $navGroupModules = collect($navKeys)->map(fn ($key) => $navModules->get($key))->filter()
+        ->reject(fn ($m) => $navOffice && ! $m['allowed']); @endphp
     @continue($navGroupModules->isEmpty())
 
     <div class="asvi-nav-section">{{ $navGroupTitle }}</div>
@@ -120,6 +139,7 @@
             $isActive = request()->is('coming-soon/' . $navModule['key'])
                 || ($navModule['key'] === 'home' && request()->routeIs('portal.index'))
                 || ($navModule['key'] === 'dashboard' && request()->routeIs('dashboard'))
+                || (in_array($navModule['key'], ['calendar', ...$navJobKeys], true) && request()->routeIs($navModule['key'].'.*'))
                 || ($navModule['key'] === 'item-catalog' && request()->routeIs('items.*', 'categories.*', 'suppliers.*'))
                 || ($navModule['key'] === 'warehouse' && request()->routeIs('warehouse.*'))
                 || ($navModule['key'] === 'purchase-orders' && request()->routeIs('purchase-orders.*'))
@@ -134,6 +154,9 @@
            class="asvi-nav-link {{ $isActive ? 'active' : '' }} {{ ! $navModule['allowed'] ? 'is-restricted' : '' }}">
             <i class="bi {{ $navModule['icon'] }}"></i>
             <span class="flex-grow-1 text-truncate">{{ $navModule['title'] }}</span>
+            @if($navModule['key'] === 'job-orders' && $navJobCount > 0)
+                <span class="badge rounded-pill text-bg-warning" title="Waiting for you">{{ $navJobCount }}</span>
+            @endif
             @unless($navModule['allowed'])
                 <i class="bi bi-lock-fill ms-1 small opacity-75" title="Restricted for your role" style="font-size: 0.78rem;"></i>
             @endunless

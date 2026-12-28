@@ -19,16 +19,17 @@ class GoogleOAuth
 {
     public const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 
+    public const GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
+
     private const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 
     private const TOKEN_URL = 'https://oauth2.googleapis.com/token';
-
-    private const CACHE_KEY = 'google-oauth-access-token';
 
     public function __construct(
         private readonly string $clientPath,
         private readonly string $tokenPath,
         private readonly int $timeoutSeconds = 30,
+        private readonly string $scope = self::SCOPE,
     ) {
     }
 
@@ -43,7 +44,7 @@ class GoogleOAuth
             'client_id' => $this->client()['client_id'],
             'redirect_uri' => $redirectUri,
             'response_type' => 'code',
-            'scope' => self::SCOPE,
+            'scope' => $this->scope,
             'access_type' => 'offline',
             'prompt' => 'consent',
             'state' => $state,
@@ -66,32 +67,47 @@ class GoogleOAuth
         if (! is_string($refresh) || $refresh === '') {
             throw new RuntimeException('Google did not return a refresh token. Run the sign-in again.');
         }
-        if (! in_array(self::SCOPE, explode(' ', (string) $response->json('scope')), true)) {
-            throw new RuntimeException('Access to Google Sheets was not allowed. Run the sign-in again and allow it.');
+        if (! in_array($this->scope, explode(' ', (string) $response->json('scope')), true)) {
+            throw new RuntimeException("Access to {$this->product()} was not allowed. Run the sign-in again and allow it.");
         }
 
         if (file_put_contents($this->tokenPath, Crypt::encryptString($refresh), LOCK_EX) === false) {
             throw new RuntimeException("Could not save the Google sign-in to {$this->tokenPath}.");
         }
-        Cache::forget(self::CACHE_KEY);
+        Cache::forget($this->cacheKey());
     }
 
     public function accessToken(): string
     {
         // Google access tokens last an hour; renew a little early.
-        return Cache::remember(self::CACHE_KEY, 3000, function (): string {
+        return Cache::remember($this->cacheKey(), 3000, function (): string {
             if (! $this->isConnected()) {
-                throw new RuntimeException('Google is not connected. Run: php artisan asvi:google-login');
+                throw new RuntimeException("{$this->product()} is not connected. Run: {$this->loginCommand()}");
             }
 
             try {
                 $refresh = Crypt::decryptString((string) file_get_contents($this->tokenPath));
             } catch (DecryptException) {
-                throw new RuntimeException('The saved Google sign-in cannot be read (did APP_KEY change?). Run: php artisan asvi:google-login');
+                throw new RuntimeException("The saved Google sign-in cannot be read (did APP_KEY change?). Run: {$this->loginCommand()}");
             }
 
             return $this->requestToken(['grant_type' => 'refresh_token', 'refresh_token' => $refresh])->json('access_token');
         });
+    }
+
+    private function product(): string
+    {
+        return $this->scope === self::GMAIL_SCOPE ? 'Gmail' : 'Google Sheets';
+    }
+
+    private function loginCommand(): string
+    {
+        return 'php artisan asvi:google-login'.($this->scope === self::GMAIL_SCOPE ? ' --gmail' : '');
+    }
+
+    private function cacheKey(): string
+    {
+        return $this->scope === self::GMAIL_SCOPE ? 'google-gmail-access-token' : 'google-oauth-access-token';
     }
 
     private function requestToken(array $fields): Response
@@ -104,7 +120,7 @@ class GoogleOAuth
 
         if ($response->failed() || ! is_string($response->json('access_token'))) {
             $reason = $response->json('error_description') ?? $response->json('error') ?? "HTTP {$response->status()}";
-            $hint = $response->json('error') === 'invalid_grant' ? ' Sign in again: php artisan asvi:google-login' : '';
+            $hint = $response->json('error') === 'invalid_grant' ? " Sign in again: {$this->loginCommand()}" : '';
 
             throw new RuntimeException("Google sign-in failed: {$reason}.{$hint}");
         }

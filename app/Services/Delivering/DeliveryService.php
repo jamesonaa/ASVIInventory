@@ -5,7 +5,9 @@ namespace App\Services\Delivering;
 use App\Models\Client;
 use App\Models\Delivery;
 use App\Models\Item;
+use App\Models\JobOrder;
 use App\Models\User;
+use App\Services\JobOrders\JobOrderService;
 use App\Services\Sheets\IssueWriter;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -14,14 +16,15 @@ use Illuminate\Validation\ValidationException;
 /**
  * The Deliver flow:
  *  - plan(): one delivery per client; the items are set aside (reserved) so nobody else promises them.
+ *  - planForJobOrder(): one delivery from the stock already set aside for a booked job order.
  *  - schedule(): put a delivery on the dispatch schedule (date, time, vehicle, driver).
  *  - dispatch(): the truck leaves. Rows go to the Google Sheet "Issued" tab, then stock goes down.
  *    If the sheet can't be written, nothing changes.
- *  - cancel(): the set-aside items become available again.
+ *  - cancel(): the set-aside items become available again (or go back to their job order).
  */
 class DeliveryService
 {
-    public function __construct(private readonly IssueWriter $writer) {}
+    public function __construct(private readonly IssueWriter $writer, private readonly JobOrderService $jobOrders) {}
 
     /**
      * @param  array<int|string, array<int|string, float|int|string|null>>  $quantities  client_id => [item_id => qty]
@@ -111,6 +114,62 @@ class DeliveryService
         });
     }
 
+    /** @param  array<int|string, float|int|string|null>  $quantities  item_id => qty, up to what is set aside for the job order */
+    public function planForJobOrder(User $user, JobOrder $jobOrder, array $quantities, string $batchKey): Delivery
+    {
+        return DB::transaction(function () use ($user, $jobOrder, $quantities, $batchKey): Delivery {
+            $jobOrder = $this->jobOrders->lock($jobOrder);
+            $existing = Delivery::query()->where('batch_key', $batchKey)->first();
+            if ($existing !== null) {
+                return $existing;
+            }
+            if ($jobOrder->status !== JobOrder::STATUS_BOOKED) {
+                throw ValidationException::withMessages(['qty' => "{$jobOrder->job_order_no} is not booked."]);
+            }
+
+            $materials = $jobOrder->materials()->whereNotNull('item_id')->keyBy('item_id');
+            $wanted = [];
+            $errors = [];
+            foreach ($quantities as $itemId => $raw) {
+                $qty = round((float) $raw, 2);
+                if ($qty <= 0) {
+                    continue;
+                }
+                $material = $materials->get((int) $itemId);
+                if ($material === null) {
+                    $errors[] = 'One of the items is not on this job order any more. Reload the page.';
+                } elseif (! Item::allowsDecimals($material->unit) && floor($qty) !== $qty) {
+                    $errors[] = "{$material->description}: whole numbers only ({$material->unit}).";
+                } elseif ($qty > $material->reserved) {
+                    $errors[] = "{$material->description}: only ".Item::formatQuantity($material->reserved, $material->unit)." {$material->unit} set aside for this job order.";
+                } else {
+                    $wanted[(int) $itemId] = $qty;
+                }
+            }
+            if ($errors === [] && $wanted === []) {
+                $errors[] = 'Enter a quantity for at least one item.';
+            }
+            if ($errors !== []) {
+                throw ValidationException::withMessages(['qty' => $errors]);
+            }
+
+            $delivery = Delivery::query()->create([
+                'delivery_no' => Delivery::nextNumber(),
+                'client_id' => $jobOrder->client_id,
+                'job_order_id' => $jobOrder->id,
+                'status' => Delivery::STATUS_PENDING,
+                'batch_key' => $batchKey,
+                'created_by' => $user->id,
+            ]);
+            foreach ($wanted as $itemId => $qty) {
+                $delivery->items()->create(['item_id' => $itemId, 'quantity' => $qty]);
+            }
+            $this->jobOrders->moveToDelivery($jobOrder, $wanted);
+
+            return $delivery;
+        });
+    }
+
     /** @param array{dispatch_date:string,dispatch_time:?string,vehicle:?string,driver:?string,notes:?string} $data */
     public function schedule(Delivery $delivery, array $data): Delivery
     {
@@ -142,7 +201,7 @@ class DeliveryService
                 throw ValidationException::withMessages(['delivery' => "Delivery {$delivery->delivery_no} must be on the schedule before it can be dispatched."]);
             }
 
-            $delivery->load(['client', 'items']);
+            $delivery->load(['client', 'items', 'jobOrder.project']);
             $items = Item::withTrashed()->whereIn('id', $delivery->items->pluck('item_id'))->lockForUpdate()->get()->keyBy('id');
 
             $errors = [];
@@ -166,7 +225,7 @@ class DeliveryService
                 'date' => $today,
                 'item_label' => $items->get($line->item_id)->sku.' | '.$items->get($line->item_id)->name,
                 'quantity' => (float) $line->quantity,
-                'project' => $delivery->client->name,
+                'project' => $delivery->jobOrder?->project?->name ?? $delivery->client->name,
                 'reference' => $delivery->delivery_no,
                 'issued_to' => $delivery->driver ?: $user->name,
                 'remarks' => $remarks,
@@ -195,6 +254,9 @@ class DeliveryService
     public function cancel(Delivery $delivery, User $user): Delivery
     {
         return DB::transaction(function () use ($delivery, $user): Delivery {
+            if ($delivery->jobOrder !== null) {
+                $this->jobOrders->lock($delivery->jobOrder);
+            }
             /** @var Delivery $delivery */
             $delivery = Delivery::query()->whereKey($delivery->id)->lockForUpdate()->firstOrFail();
             if (! $delivery->isOpen()) {
@@ -202,11 +264,15 @@ class DeliveryService
             }
 
             $delivery->load('items');
-            $items = Item::withTrashed()->whereIn('id', $delivery->items->pluck('item_id'))->lockForUpdate()->get()->keyBy('id');
-            foreach ($delivery->items as $line) {
-                $item = $items->get($line->item_id);
-                $item->reserved_stock = max(0, round((float) $item->reserved_stock - (float) $line->quantity, 2));
-                $item->save();
+            if ($delivery->jobOrder !== null) {
+                $this->jobOrders->returnFromDelivery($delivery);
+            } else {
+                $items = Item::withTrashed()->whereIn('id', $delivery->items->pluck('item_id'))->lockForUpdate()->get()->keyBy('id');
+                foreach ($delivery->items as $line) {
+                    $item = $items->get($line->item_id);
+                    $item->reserved_stock = max(0, round((float) $item->reserved_stock - (float) $line->quantity, 2));
+                    $item->save();
+                }
             }
 
             $delivery->fill([

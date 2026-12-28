@@ -23,7 +23,10 @@ try {
         Wait-Port 3306 'MySQL'
     }
     if (-not (Test-Port 8000)) {
-        Start-Process 'C:\xampp\php\php.exe' -ArgumentList 'artisan', 'serve', '--host=127.0.0.1', '--port=8000' -WorkingDirectory $root -WindowStyle Hidden
+        # XAMPP's Apache with our own settings: 'php artisan serve' cuts off large files on Windows.
+        $env:APP_ROOT = $root -replace '\\', '/'
+        $env:APP_PORT = '8000'
+        Start-Process 'C:\xampp\apache\bin\httpd.exe' -ArgumentList '-f', "`"$env:APP_ROOT/tools/apache.conf`"" -WorkingDirectory $root -WindowStyle Hidden
         Wait-Port 8000 'The app'
     }
     $chrome = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"

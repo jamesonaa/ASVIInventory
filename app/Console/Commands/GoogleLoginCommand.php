@@ -10,12 +10,16 @@ use Symfony\Component\Process\Process;
 
 class GoogleLoginCommand extends Command
 {
-    protected $signature = 'asvi:google-login {--timeout=300 : Seconds to wait for the approval in the browser}';
+    protected $signature = 'asvi:google-login {--gmail : Connect the Gmail account that sends RFQs, instead of Google Sheets} {--timeout=300 : Seconds to wait for the approval in the browser}';
 
-    protected $description = 'Connect the app to Google Sheets by signing in once (no service-account key needed)';
+    protected $description = 'Connect the app to Google Sheets (or Gmail, with --gmail) by signing in once (no service-account key needed)';
 
     public function handle(GoogleOAuth $google): int
     {
+        if ($this->option('gmail')) {
+            $google = app('google.gmail');
+        }
+
         // Google sends the browser back to this one-time listener, reachable only from this computer.
         $server = @stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
         if ($server === false) {
@@ -45,7 +49,7 @@ class GoogleLoginCommand extends Command
             fclose($server);
         }
 
-        $this->info('Google is connected. Next: php artisan asvi:sync-sheet');
+        $this->info($this->option('gmail') ? 'Gmail is connected. RFQs can now be sent from the app.' : 'Google is connected. Next: php artisan asvi:sync-sheet');
 
         return self::SUCCESS;
     }

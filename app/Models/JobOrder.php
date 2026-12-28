@@ -162,6 +162,7 @@ class JobOrder extends Model
 
                 return (object) [
                     'key' => $key,
+                    'section' => $first->sectionName(),
                     'item' => $first->item,
                     'item_id' => $first->item_id,
                     'description' => $first->item?->name ?? $first->description,

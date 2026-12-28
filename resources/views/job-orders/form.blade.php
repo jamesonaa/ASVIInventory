@@ -3,7 +3,12 @@
 @php
     $revising = $mode === 'revise';
     $heading = ['create' => 'New job order', 'edit' => 'Edit '.$jo->job_order_no, 'revise' => 'Revise the BOQ of '.$jo->job_order_no][$mode];
-    $rows = old('lines', $lines) ?: array_fill(0, 3, []);
+    $rows = old('lines', $lines);
+    // A new BOQ starts with every usual section, ready to fill in.
+    if (! collect($rows)->contains(fn ($row) => filled($row['item'] ?? null) || filled($row['qty'] ?? null))) {
+        $rows = array_map(fn (string $name) => ['section' => $name], $sections);
+    }
+    $groups = collect($rows)->groupBy(fn ($row) => $row['section'] ?? '', preserveKeys: true);
     $req = '<span class="text-danger">*</span>';
     $action = ['create' => route('job-orders.store'), 'edit' => $jo->exists ? route('job-orders.update', $jo) : '', 'revise' => $jo->exists ? route('job-orders.revise', $jo) : ''][$mode];
     $fields = [
@@ -24,6 +29,7 @@
 @section('page-title', 'Job Orders')
 @section('page-subtitle', $heading)
 
+@include('job-orders._section-styles')
 @push('styles')
 <style>
     .jo-title { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #082B51; margin-bottom: .75rem; }
@@ -97,16 +103,14 @@
             <datalist id="sectionOptions">@foreach($sections as $s)<option value="{{ $s }}"></option>@endforeach</datalist>
             <datalist id="unitOptions">@foreach($units as $u)<option value="{{ $u }}"></option>@endforeach</datalist>
 
-            <div class="row g-2 d-none d-md-flex small fw-semibold text-muted">
-                <div class="col-md-3">Section</div><div class="col">Item</div><div class="col-md-1 text-end">Qty</div><div class="col-md-1">Unit</div><div class="col-auto" style="width:3rem"></div>
-            </div>
-            <div id="joLines">
-                @foreach($rows as $i => $row)
-                    @include('job-orders._line', ['i' => $i, 'row' => $row])
+            <div id="joSections">
+                @foreach($groups as $name => $group)
+                    @include('job-orders._form-section', ['name' => $name, 'rows' => $group])
                 @endforeach
             </div>
-            <template id="joLineTemplate">@include('job-orders._line', ['i' => '__I__', 'row' => []])</template>
-            <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="joAdd"><i class="bi bi-plus-lg me-1"></i>Add item</button>
+            <template id="joSectionTemplate">@include('job-orders._form-section', ['name' => '', 'rows' => []])</template>
+            <template id="joLineTemplate">@include('job-orders._line', ['i' => '__I__', 'row' => [], 'section' => ''])</template>
+            <button type="button" class="btn btn-sm btn-outline-primary mt-3" id="joAddSection"><i class="bi bi-plus-lg me-1"></i>Add section</button>
         </div>
 
         <div class="d-flex flex-wrap justify-content-end gap-2">
@@ -124,11 +128,12 @@
 @push('scripts')
 <script>
 (function () {
-    const box = document.getElementById('joLines');
-    const template = document.getElementById('joLineTemplate');
+    const box = document.getElementById('joSections');
+    const lineTemplate = document.getElementById('joLineTemplate');
+    const sectionTemplate = document.getElementById('joSectionTemplate');
     const units = {};
     document.querySelectorAll('#itemOptions option').forEach(function (o) { units[o.value] = o.dataset.unit; });
-    let next = Math.max(-1, ...Array.from(box.children, function (r) { return parseInt(r.dataset.line, 10); })) + 1;
+    let next = Math.max(-1, ...Array.from(box.querySelectorAll('.jo-line'), function (r) { return parseInt(r.dataset.line, 10); })) + 1;
 
     // A catalog item brings its own unit, and that unit cannot be changed here.
     function syncUnit(row) {
@@ -138,27 +143,58 @@
         else if (unit.dataset.fromItem) { unit.value = ''; delete unit.dataset.fromItem; }
         unit.readOnly = !!known;
     }
-    function add(focus) {
-        const section = box.lastElementChild ? box.lastElementChild.querySelector('.jo-section').value : '';
-        box.insertAdjacentHTML('beforeend', template.innerHTML.replaceAll('__I__', next++));
-        box.lastElementChild.querySelector('.jo-section').value = section;
-        if (focus) box.lastElementChild.querySelector('.jo-item').focus();
+    function count(section) {
+        const n = Array.from(section.querySelectorAll('.jo-item')).filter(function (i) { return i.value.trim() !== ''; }).length;
+        section.querySelector('.jo-count').textContent = n + (n === 1 ? ' item' : ' items');
     }
-    document.getElementById('joAdd').addEventListener('click', function () { add(true); });
-    box.addEventListener('input', function (e) { if (e.target.matches('.jo-item')) syncUnit(e.target.closest('.jo-line')); });
+    function add(section, focus) {
+        const lines = section.querySelector('.jo-lines');
+        lines.insertAdjacentHTML('beforeend', lineTemplate.innerHTML.replaceAll('__I__', next++));
+        const row = lines.lastElementChild;
+        row.querySelector('.jo-section').value = section.querySelector('.jo-section-name').value;
+        if (focus) { row.querySelector('.jo-item').focus(); row.scrollIntoView({ block: 'nearest' }); }
+    }
+    function addSection() {
+        box.insertAdjacentHTML('beforeend', sectionTemplate.innerHTML);
+        const section = box.lastElementChild;
+        add(section, false);
+        count(section);
+        section.querySelector('.jo-section-name').focus();
+    }
+    document.getElementById('joAddSection').addEventListener('click', addSection);
+    box.addEventListener('input', function (e) {
+        const section = e.target.closest('.jo-section-box');
+        if (e.target.matches('.jo-section-name')) section.querySelectorAll('.jo-section').forEach(function (s) { s.value = e.target.value; });
+        if (e.target.matches('.jo-item')) { syncUnit(e.target.closest('.jo-line')); count(section); }
+    });
     box.addEventListener('click', function (e) {
+        const section = e.target.closest('.jo-section-box');
+        if (e.target.closest('.jo-add')) return add(section, true);
+        if (e.target.closest('.jo-section-remove')) {
+            const n = parseInt(section.querySelector('.jo-count').textContent, 10);
+            if (n > 0 && !confirm('Remove this section and its ' + n + (n === 1 ? ' item?' : ' items?'))) return;
+            section.remove();
+            if (!box.children.length) addSection();
+            return;
+        }
         if (!e.target.closest('.jo-remove')) return;
         e.target.closest('.jo-line').remove();
-        if (!box.children.length) add(true);
+        if (!section.querySelector('.jo-line')) add(section, true);
+        count(section);
     });
     // Enter in a line goes on to the next line instead of sending the form.
     box.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter' || !e.target.matches('.jo-qty, .jo-unit')) return;
+        if (e.key !== 'Enter' || !e.target.matches('.jo-section-name, .jo-item, .jo-qty, .jo-unit')) return;
         e.preventDefault();
         const row = e.target.closest('.jo-line');
-        if (row.nextElementSibling) row.nextElementSibling.querySelector('.jo-item').focus(); else add(true);
+        if (!row) return e.target.closest('.jo-section-box').querySelector('.jo-item').focus();
+        if (e.target.matches('.jo-item')) return row.querySelector('.jo-qty').focus();
+        if (row.nextElementSibling) row.nextElementSibling.querySelector('.jo-item').focus(); else add(row.closest('.jo-section-box'), true);
     });
-    Array.from(box.children).forEach(syncUnit);
+    box.querySelectorAll('.jo-line').forEach(syncUnit);
+    box.querySelectorAll('.jo-section-box').forEach(count);
+    const wrong = box.querySelector('.is-invalid');
+    if (wrong) wrong.scrollIntoView({ block: 'center' });
 })();
 </script>
 @endpush

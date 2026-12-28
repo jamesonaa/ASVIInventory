@@ -29,10 +29,13 @@
     @else
     <form method="POST" action="{{ route('rfqs.auto.store', $jo) }}" class="asvi-card" id="autoForm">
         @csrf
-        <div class="table-responsive"><table class="table asvi-table align-middle mb-0">
-            <thead><tr><th style="width:2rem"></th><th>Item</th><th class="text-end">To buy</th><th style="min-width:20rem">Supplier</th><th class="text-end" style="width:9rem">Unit price</th><th class="text-end">Total</th></tr></thead>
+        <div class="p-3">
+        @foreach($rows->groupBy(fn ($row) => $row->material->section, preserveKeys: true) as $section => $group)
+        <x-boq-section :title="$section" class="auto-section">
+        <table class="table asvi-table align-middle mb-0" style="min-width: 58rem; table-layout: fixed">
+            <thead><tr><th style="width:2.5rem"></th><th>Item</th><th class="text-end" style="width:6rem">To buy</th><th style="width:26rem">Supplier</th><th class="text-end" style="width:9rem">Unit price</th><th class="text-end" style="width:8rem">Total</th></tr></thead>
             <tbody>
-            @foreach($rows as $i => $row)
+            @foreach($group as $i => $row)
                 @php
                     $m = $row->material;
                     $best = $row->offers->first();
@@ -71,8 +74,11 @@
                 </tr>
             @endforeach
             </tbody>
-            <tfoot><tr><td colspan="5" class="text-end fw-bold">Expected total (PHP), prices as listed</td><td class="asvi-num fw-bold" id="autoTotal">—</td></tr></tfoot>
-        </table></div>
+        </table>
+        </x-boq-section>
+        @endforeach
+        </div>
+        <div class="px-3 pb-3 text-end fw-bold">Expected total (PHP), prices as listed: <span class="fs-5" id="autoTotal">—</span></div>
         <div class="p-3 d-flex flex-wrap justify-content-between align-items-center gap-2 border-top">
             <span class="small text-muted">Makes one RFQ per supplier. Ticked items leave any other RFQ not sent yet. Prices stay in the app and are not shown to suppliers.</span>
             <button class="btn btn-asvi-primary">Make RFQs</button>
@@ -99,6 +105,11 @@
             row.querySelector('[data-total]').textContent = on && price > 0 ? peso.format(sum) : '—';
             if (on && price > 0) total += sum;
         });
+        form.querySelectorAll('.auto-section').forEach(function (section) {
+            const lines = section.querySelectorAll('.auto-line');
+            const ticked = section.querySelectorAll('.auto-line input[type=checkbox]:checked').length;
+            section.querySelector('.boq-head').lastElementChild.textContent = ticked + ' of ' + lines.length + ' ticked';
+        });
         document.getElementById('autoTotal').textContent = total > 0 ? peso.format(total) : '—';
     }
     form.addEventListener('change', function (e) {
@@ -112,6 +123,8 @@
     });
     form.addEventListener('input', calc);
     calc();
+    const wrong = form.querySelector('.is-invalid');
+    if (wrong) wrong.scrollIntoView({ block: 'center' });
 })();
 </script>
 @endpush

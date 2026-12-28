@@ -49,6 +49,12 @@ class JobOrderLine extends Model
             : 'text-'.md5(mb_strtolower(trim((string) preg_replace('/\s+/', ' ', $this->description)).'|'.$this->unit));
     }
 
+    /** The BOQ section this line is shown under. */
+    public function sectionName(): string
+    {
+        return filled($this->section) ? $this->section : 'Other items';
+    }
+
     public function toBuy(): float
     {
         return max(0.0, round((float) $this->quantity_needed - (float) $this->quantity_reserved - (float) $this->quantity_delivered, 2));

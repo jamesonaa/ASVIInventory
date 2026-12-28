@@ -175,6 +175,23 @@ class JobOrderFlowTest extends TestCase
         $this->assertDatabaseHas('activity_logs', ['kind' => ActivityLog::JOB_HANDED_OVER, 'subject_id' => $jo->id]);
     }
 
+    public function test_the_boq_is_shown_by_section(): void
+    {
+        $jo = $this->handedOver([[$this->panel, 12], ['Special bracket', 4, 'pc', 'Mounting System'], [$this->wire, 5, '', 'Wires & Conduits'], ['Tape', 1, 'pc', '']]);
+        $sections = ['Main Components', 'Mounting System', 'Wires & Conduits', 'Other items'];
+        $this->assertSame($sections, $jo->materials()->pluck('section')->all());
+        $this->actingAs($this->secretary)->get(route('job-orders.show', $jo))->assertOk()->assertSeeInOrder($sections);
+        $this->get(route('rfqs.auto', $jo))->assertOk()->assertSeeInOrder(['Main Components', 'Mounting System', 'Other items']);
+
+        // A line added to the first section has the highest number but is sent first: it stays in its section.
+        $this->actingAs($this->owner)->post(route('job-orders.revise', $jo), ['reason' => 'x', 'lines' => [
+            0 => ['section' => 'A', 'item' => 'First', 'qty' => 1, 'unit' => 'pc'],
+            9 => ['section' => 'A', 'item' => 'Added', 'qty' => 1, 'unit' => 'pc'],
+            1 => ['section' => 'B', 'item' => 'Second', 'qty' => 1, 'unit' => 'pc'],
+        ]])->assertSessionHasNoErrors();
+        $this->assertSame(['First', 'Added', 'Second'], $jo->lines()->pluck('description')->all());
+    }
+
     public function test_handing_over_twice_changes_nothing(): void
     {
         $jo = $this->handedOver([[$this->panel, 4]]);

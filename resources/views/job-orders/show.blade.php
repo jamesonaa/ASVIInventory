@@ -89,7 +89,10 @@
             <div class="px-3 py-2 border-bottom"><span class="fw-bold small">Not matched to the Item List yet</span>
                 <div class="small text-muted">Match these so stock can be set aside, and so they can go on a PO. A new item must first be added in the Google Sheet.</div></div>
             <datalist id="linkItems">@foreach($items as $item)<option value="{{ $item->sku }} | {{ $item->name }}">{{ $item->unit }}</option>@endforeach</datalist>
-            @foreach($jo->lines->whereNull('item_id') as $line)
+            <div class="p-3">
+            @foreach($jo->lines->whereNull('item_id')->groupBy(fn ($l) => $l->sectionName()) as $section => $group)
+            <x-boq-section :title="$section" :info="$group->count().' to match'">
+            @foreach($group as $line)
                 @php $guess = $guesses[$line->id] ?? null; @endphp
                 <form method="POST" action="{{ route('job-orders.lines.link', [$jo, $line]) }}" class="row g-2 align-items-center px-3 py-2 border-bottom">
                     @csrf
@@ -100,6 +103,9 @@
                     <div class="col-4 col-md-1 text-end"><button class="btn btn-sm btn-outline-primary">Match</button></div>
                 </form>
             @endforeach
+            </x-boq-section>
+            @endforeach
+            </div>
         </div>
     @endif
 
@@ -110,37 +116,35 @@
                 <form method="POST" action="{{ route('job-orders.check-stock', $jo) }}">@csrf<button class="btn btn-sm btn-link p-0"><i class="bi bi-arrow-repeat me-1"></i>Check stock again</button></form>
             @endif
         </div>
-        <div class="table-responsive">
-            <table class="table asvi-table align-middle">
-                @if($active)
-                    <thead><tr><th>Item</th><th class="text-end">Needed</th><th class="text-end">Set aside</th><th class="text-end">Sent to delivery</th><th class="text-end">On order</th><th class="text-end">To buy</th></tr></thead>
-                    <tbody>
-                        @foreach($materials as $m)
-                            <tr>
-                                <td>{{ $m->description }}<div class="small text-muted font-monospace">{{ $m->item?->sku ?? 'not in Item List' }}</div></td>
-                                <td class="asvi-num">{{ $fmt($m->needed, $m->unit) }} {{ $m->unit }}</td>
-                                <td class="asvi-num text-success fw-semibold">{{ $m->reserved > 0 ? $fmt($m->reserved, $m->unit) : '–' }}</td>
-                                <td class="asvi-num">{{ $m->delivered > 0 ? $fmt($m->delivered, $m->unit) : '–' }}</td>
-                                <td class="asvi-num">{{ $m->on_order > 0 ? $fmt($m->on_order, $m->unit) : '–' }}</td>
-                                <td class="asvi-num {{ $m->to_order > 0 ? 'text-danger fw-bold' : '' }}">{{ $m->to_order > 0 ? $fmt($m->to_order, $m->unit) : '–' }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                @else
-                    <thead><tr><th>Section</th><th>Item</th><th class="text-end">Quantity</th></tr></thead>
-                    <tbody>
-                        @foreach($jo->lines as $line)
-                            <tr><td>{{ $line->section ?? '—' }}</td><td>{{ $line->item?->name ?? $line->description }}<div class="small text-muted font-monospace">{{ $line->item?->sku ?? 'not in Item List' }}</div></td><td class="asvi-num">{{ $line->quantityLabel() }} {{ $line->unit }}</td></tr>
-                        @endforeach
-                    </tbody>
-                @endif
-            </table>
+        <div class="p-3">
+            @if($active)
+                @foreach($materials->groupBy('section') as $section => $group)
+                    @php $buy = $group->filter(fn ($m) => $m->to_order > 0)->count(); @endphp
+                    <x-boq-section :title="$section" :info="$group->count().' item'.($group->count() === 1 ? '' : 's').($buy > 0 ? ', '.$buy.' to buy' : ', none to buy')">
+                        <table class="table asvi-table align-middle" style="min-width: 44rem; table-layout: fixed">
+                            <thead><tr><th style="width: 40%">Item</th><th class="text-end">Needed</th><th class="text-end">Set aside</th><th class="text-end">Sent to delivery</th><th class="text-end">On order</th><th class="text-end">To buy</th></tr></thead>
+                            <tbody>
+                                @foreach($group as $m)
+                                    <tr>
+                                        <td>{{ $m->description }}<div class="small text-muted font-monospace">{{ $m->item?->sku ?? 'not in Item List' }}</div></td>
+                                        <td class="asvi-num">{{ $fmt($m->needed, $m->unit) }} {{ $m->unit }}</td>
+                                        <td class="asvi-num text-success fw-semibold">{{ $m->reserved > 0 ? $fmt($m->reserved, $m->unit) : '–' }}</td>
+                                        <td class="asvi-num">{{ $m->delivered > 0 ? $fmt($m->delivered, $m->unit) : '–' }}</td>
+                                        <td class="asvi-num">{{ $m->on_order > 0 ? $fmt($m->on_order, $m->unit) : '–' }}</td>
+                                        <td class="asvi-num {{ $m->to_order > 0 ? 'text-danger fw-bold' : '' }}">{{ $m->to_order > 0 ? $fmt($m->to_order, $m->unit) : '–' }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </x-boq-section>
+                @endforeach
+            @else
+                @include('job-orders._boq', ['exact' => false])
+            @endif
         </div>
         @if($active)
             <details class="px-3 py-2 small"><summary>Approved BOQ, exactly as entered</summary>
-                <table class="table asvi-table mt-2"><thead><tr><th>Section</th><th>Item</th><th class="text-end">Quantity</th></tr></thead><tbody>
-                    @foreach($jo->lines as $line)<tr><td>{{ $line->section ?? '—' }}</td><td>{{ $line->description }}</td><td class="asvi-num">{{ $line->quantityLabel() }} {{ $line->unit }}</td></tr>@endforeach
-                </tbody></table>
+                <div class="mt-2">@include('job-orders._boq', ['exact' => true])</div>
             </details>
         @endif
     </div>
@@ -169,11 +173,18 @@
                     @csrf
                     <div class="small fw-semibold mb-1">Or choose yourself: ask a supplier for these items</div>
                     <div class="small text-muted mb-2">Items with no RFQ yet are ticked. You can ask several suppliers for the same item to compare prices.</div>
-                    @foreach($toOrder as $m)
+                    @php $n = 0; @endphp
+                    @foreach($toOrder->groupBy('section') as $section => $group)
+                    <x-boq-section :title="$section" :info="$group->count().' to buy'">
+                    <div class="px-3 py-2">
+                    @foreach($group as $m)
                         @php $asked = $onRfq->get($m->key); @endphp
-                        <div class="form-check small"><input class="form-check-input" type="checkbox" name="keys[]" value="{{ $m->key }}" id="k{{ $loop->index }}" @checked(! $asked)>
-                            <label class="form-check-label" for="k{{ $loop->index }}">{{ $m->description }} <strong>{{ $fmt($m->to_order, $m->unit) }} {{ $m->unit }}</strong>
+                        <div class="form-check small"><input class="form-check-input" type="checkbox" name="keys[]" value="{{ $m->key }}" id="k{{ ++$n }}" @checked(! $asked)>
+                            <label class="form-check-label" for="k{{ $n }}">{{ $m->description }} <strong>{{ $fmt($m->to_order, $m->unit) }} {{ $m->unit }}</strong>
                                 <span class="text-muted">{{ $asked ? 'asked: '.$asked->pluck('supplier')->unique()->implode(', ') : 'no RFQ yet' }}</span></label></div>
+                    @endforeach
+                    </div>
+                    </x-boq-section>
                     @endforeach
                     <div class="d-flex gap-2 mt-2">
                         <select name="supplier_id" class="form-select form-select-sm" style="max-width: 24rem" required aria-label="Supplier">

@@ -17,8 +17,15 @@
     .wd-text { flex: 1 1 auto; min-width: 0; }
     .wd-text > div { overflow-wrap: anywhere; }
     .wd-do { flex: 0 0 auto; min-width: 5.25rem; text-align: center; }
+    .wd-new { border: 2px solid #E0A412; background: #FFF6DC; overflow: hidden; }
+    .wd-new .wd-row { padding: 1rem 1.25rem; border-top-color: #F0D48A; border-left-width: 8px; }
+    .wd-new .wd-row:hover, .wd-new .wd-row:focus-visible { background: #FFEDB8; }
+    .wd-new .wd-row .btn { min-width: 8rem; }
+    @media (max-width: 575.98px) { .wd-new .wd-row { flex-wrap: wrap; } .wd-new .wd-text, .wd-new .wd-row .btn { flex: 1 1 100%; } }
 </style>
 @endpush
+
+@php [$toBook, $actions] = $actions->partition(fn (array $row) => $row['do'] === 'Book'); @endphp
 
 @section('content')
     <div class="asvi-page-header">
@@ -35,6 +42,20 @@
 
     <div class="d-flex justify-content-end small text-muted mb-1"><span data-live-stamp><i class="bi bi-arrow-repeat me-1"></i>Updates by itself</span></div>
     <div data-live-refresh="dash-work">
+        @if($toBook->isNotEmpty())
+            <section class="asvi-card wd-new mb-3" aria-label="Job orders to book">
+                <div class="fs-5 fw-bold px-3 py-3"><i class="bi bi-bell-fill me-2" style="color:#B97F00" aria-hidden="true"></i>{{ $toBook->count() }} new job order{{ $toBook->count() === 1 ? '' : 's' }} to book</div>
+                @foreach($toBook as $row)
+                    <a href="{{ $row['url'] }}" class="wd-row wd-tone-warning">
+                        <span class="wd-text">
+                            <div class="fs-5 fw-bold">{{ $row['title'] }}</div>
+                            <div class="text-muted">{{ $row['about'] }} &middot; {{ $row['when'] }}</div>
+                        </span>
+                        <span class="btn btn-lg btn-asvi-primary">Book now</span>
+                    </a>
+                @endforeach
+            </section>
+        @endif
         <div class="row row-cols-2 row-cols-lg-4 g-3 mb-3">
             @foreach($tiles as $tile)
                 <div class="col">
@@ -66,7 +87,7 @@
                                 <span class="btn btn-sm btn-outline-secondary wd-do">{{ $row['do'] }}</span>
                             </a>
                         @empty
-                            <div class="px-3 pb-4 text-center small text-muted"><i class="bi bi-check2-circle d-block h4 mb-1 text-success"></i>Nothing is waiting for you.</div>
+                            <div class="px-3 pb-4 text-center small text-muted"><i class="bi bi-check2-circle d-block h4 mb-1 text-success"></i>{{ $toBook->isEmpty() ? 'Nothing is waiting for you.' : 'Nothing else is waiting for you.' }}</div>
                         @endforelse
                         @if($moreActions > 0)
                             <div class="px-3 py-2 small text-muted border-top">And {{ $moreActions }} more. Open them from the boxes above.</div>

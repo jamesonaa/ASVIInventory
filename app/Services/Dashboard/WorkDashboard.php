@@ -115,7 +115,7 @@ class WorkDashboard
         }
 
         // sortBy keeps the order above within the same urgency.
-        return $rows->sortBy(fn (array $r) => $r['tone'] === 'danger' ? 0 : 1)->values();
+        return $rows->sortBy(fn (array $r) => $r['do'] === 'Book' ? 0 : ($r['tone'] === 'danger' ? 1 : 2))->values();
     }
 
     /** @return Collection<int, JobOrder>|null projects still to deliver, nearest target date first; null when the account has none to see */

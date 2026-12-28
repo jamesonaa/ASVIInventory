@@ -62,7 +62,8 @@ class WorkDashboardTest extends TestCase
 
         $page = $this->dashboard($this->account(Role::SLUG_SECRETARY))->assertDontSee('RFQ-DEAD')->assertDontSee('RFQ-EARLY')->assertDontSee('JO-DRAFT')->assertDontSee('New job order');
         $this->assertSame(['To book' => 1, 'RFQs to send' => 1, 'Waiting for suppliers' => 2, 'Quoted, no PO yet' => 0, 'POs on the way' => 2, 'Active projects' => 2], $this->counts($page));
-        $this->assertSame(['Follow up', 'Follow up', 'Book', 'Send'], $page->viewData('actions')->pluck('do')->all(), 'late ones first');
+        $this->assertSame(['Book', 'Follow up', 'Follow up', 'Send'], $page->viewData('actions')->pluck('do')->all(), 'new job orders first, then late ones');
+        $page->assertSee('1 new job order to book')->assertSee('Book now');
         $page->assertSee('1 past the reply-by date')->assertSee('1 past the delivery date');
     }
 

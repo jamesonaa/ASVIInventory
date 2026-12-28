@@ -91,7 +91,8 @@ The database seeder creates three sample accounts so you can test each role. **C
 - **Secretary:** books or returns job orders, client profiles, supplier contacts, RFQs, quotations and purchase orders.
 - **Technical:** views job orders, clients and the calendar. No prices and no CONFORME.
 
-Create accounts with `php artisan asvi:create-user`.
+Create accounts under **Admin Settings → Users → New user**. Choosing a role ticks its usual access boxes; an Admin can change
+them for each person. (`php artisan asvi:create-user` also works and gives the role's usual access.)
 
 ---
 

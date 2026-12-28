@@ -43,12 +43,12 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
 
     // Item Catalog (Admin & Staff can CRUD; Crew Lead can view only)
     Route::get('/items', [ItemController::class, 'index'])
-        ->middleware('role:admin,staff,crew_lead,warehouse')
+        ->middleware('access:items')
         ->middleware('sheet.autosync')
         ->name('items.index');
 
     // Warehouse Staff: own dashboard (Incoming / Count / Outgoing) and Receive from a Purchase Order
-    Route::middleware('role:admin,warehouse')->group(function (): void {
+    Route::middleware('access:warehouse')->group(function (): void {
         Route::get('/warehouse', [WarehouseController::class, 'dashboard'])->middleware('sheet.autosync')->name('warehouse.dashboard');
         Route::get('/warehouse/receive', [WarehouseController::class, 'receiveIndex'])->name('warehouse.receive.index');
         Route::get('/warehouse/receive/{purchaseOrder}', [WarehouseController::class, 'receiveShow'])->name('warehouse.receive.show');
@@ -68,12 +68,12 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
     });
 
     Route::get('/calendar', [CalendarController::class, 'index'])
-        ->middleware('role:admin,warehouse,project_owner,secretary,technical')
+        ->middleware('access:calendar')
         ->name('calendar.index');
 
     // Job orders: the project owner makes them and hands them over, the secretary books them.
     // Which ones an account may open is decided by JobOrder::visibleTo().
-    Route::middleware('role:admin,project_owner')->group(function (): void {
+    Route::middleware('access:job_orders.create')->group(function (): void {
         Route::get('/job-orders/create', [JobOrderController::class, 'create'])->name('job-orders.create');
         Route::post('/job-orders', [JobOrderController::class, 'store'])->name('job-orders.store');
         Route::get('/job-orders/{jobOrder}/edit', [JobOrderController::class, 'edit'])->name('job-orders.edit');
@@ -82,17 +82,20 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::get('/job-orders/{jobOrder}/revise', [JobOrderController::class, 'reviseForm'])->name('job-orders.revise.form');
         Route::post('/job-orders/{jobOrder}/revise', [JobOrderController::class, 'revise'])->name('job-orders.revise');
     });
-    Route::middleware('role:admin,project_owner,secretary')->group(function (): void {
+    Route::middleware('access:job_orders.create,job_orders.book')->group(function (): void {
         Route::get('/job-orders/{jobOrder}/conforme', [JobOrderController::class, 'conforme'])->name('job-orders.conforme');
         Route::post('/job-orders/{jobOrder}/cancel', [JobOrderController::class, 'cancel'])->name('job-orders.cancel');
         Route::post('/job-orders/{jobOrder}/lines/{line}/link', [JobOrderController::class, 'linkLine'])->name('job-orders.lines.link');
     });
-    Route::middleware('role:admin,secretary')->group(function (): void {
+    Route::middleware('access:job_orders.book')->group(function (): void {
         Route::post('/job-orders/{jobOrder}/book', [JobOrderController::class, 'book'])->name('job-orders.book');
         Route::post('/job-orders/{jobOrder}/return', [JobOrderController::class, 'sendBack'])->name('job-orders.return');
         Route::post('/job-orders/{jobOrder}/check-stock', [JobOrderController::class, 'checkStock'])->name('job-orders.check-stock');
 
-        // Requests for quotation (supplier prices)
+        Route::put('/clients/{client}', [ClientController::class, 'update'])->name('clients.update');
+    });
+    // Requests for quotation (supplier prices)
+    Route::middleware('access:rfqs')->group(function (): void {
         Route::get('/rfqs', [RfqController::class, 'index'])->name('rfqs.index');
         Route::post('/job-orders/{jobOrder}/rfqs', [RfqController::class, 'store'])->name('rfqs.store');
         Route::get('/job-orders/{jobOrder}/compare', [RfqController::class, 'compare'])->name('rfqs.compare');
@@ -106,19 +109,18 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
 
         Route::get('/supplier-contacts', [SupplierContactController::class, 'index'])->name('supplier-contacts.index');
         Route::put('/supplier-contacts/{supplier}', [SupplierContactController::class, 'update'])->name('supplier-contacts.update');
-        Route::put('/clients/{client}', [ClientController::class, 'update'])->name('clients.update');
     });
-    Route::middleware('role:admin,project_owner,secretary,technical')->group(function (): void {
+    Route::middleware('access:clients')->group(function (): void {
         Route::get('/clients', [ClientController::class, 'index'])->name('clients.index');
         Route::get('/clients/{client}', [ClientController::class, 'show'])->name('clients.show');
     });
-    Route::middleware('role:admin,project_owner,secretary,technical,warehouse')->group(function (): void {
+    Route::middleware('access:job_orders.view,job_orders.create,warehouse')->group(function (): void {
         Route::get('/job-orders', [JobOrderController::class, 'index'])->name('job-orders.index');
         Route::get('/job-orders/{jobOrder}', [JobOrderController::class, 'show'])->name('job-orders.show');
     });
 
     // Purchase Orders: Admin, Secretary and Warehouse Staff add them; only Admin cancels (below)
-    Route::middleware('role:admin,warehouse,secretary')->group(function (): void {
+    Route::middleware('access:purchase_orders')->group(function (): void {
         Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->name('purchase-orders.index');
         Route::get('/purchase-orders/create', [PurchaseOrderController::class, 'create'])->name('purchase-orders.create');
         Route::post('/purchase-orders/scan', [PurchaseOrderController::class, 'scan'])->middleware('throttle:20,1')->name('purchase-orders.scan');
@@ -154,7 +156,7 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         });
     });
 
-    Route::middleware('role:admin,staff')->group(function (): void {
+    Route::middleware('access:items.edit')->group(function (): void {
         Route::post('/items', [ItemController::class, 'store'])->name('items.store');
         Route::put('/items/{item}', [ItemController::class, 'update'])->name('items.update');
         Route::patch('/items/{item}/toggle-active', [ItemController::class, 'toggleActive'])->name('items.toggle-active');
@@ -166,6 +168,8 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::delete('/subcategories/{subcategory}', [CategoryController::class, 'destroySubcategory'])->name('subcategories.destroy');
         Route::resource('suppliers', SupplierController::class)->except(['show', 'create', 'edit']);
 
+    });
+    Route::middleware('access:stock_records')->group(function (): void {
         // Physical Count (hidden unless config('inventory.modules.physical_count') is on)
         Route::middleware('module:physical_count')->group(function (): void {
             Route::get('/physical-count', [PhysicalCountController::class, 'index'])->name('physical-count.index');
@@ -202,7 +206,7 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
     });
 
     // Item QR codes: view / download / print labels, and the scanner with its lookup
-    Route::middleware('role:admin,staff,crew_lead,warehouse')->group(function (): void {
+    Route::middleware('access:items')->group(function (): void {
         Route::get('/items/qr/labels', [QrCodeController::class, 'labels'])->name('items.qr.labels');
         Route::get('/items/{item}/qr.svg', [QrCodeController::class, 'image'])->name('items.qr.image');
         Route::get('/items/{item}/qr/download', [QrCodeController::class, 'download'])->name('items.qr.download');
@@ -213,7 +217,7 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
     });
 
     // BOM Check: upload a BOQ, compare it with stock, download the coloured result (read-only on stock)
-    Route::middleware('role:admin,staff,warehouse')->group(function (): void {
+    Route::middleware('access:bom_check')->group(function (): void {
         Route::get('/bom-check', [BomController::class, 'index'])->name('bom.index');
         Route::post('/bom-check', [BomController::class, 'store'])->middleware('throttle:20,1')->name('bom.store');
         Route::get('/bom-check/{bom}', [BomController::class, 'show'])->name('bom.show');
@@ -224,7 +228,7 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
     });
 
     // Project Materials (read-only): what was issued to each project, from the ledger's Issued tab
-    Route::middleware('role:admin,staff,crew_lead,warehouse')->group(function (): void {
+    Route::middleware('access:project_materials')->group(function (): void {
         Route::get('/project-materials', [ProjectMaterialsController::class, 'index'])->middleware('sheet.autosync')->name('project-materials.index');
         Route::get('/project-materials/{project}', [ProjectMaterialsController::class, 'show'])->middleware('sheet.autosync')->name('project-materials.show');
         Route::get('/project-materials/{project}/print', [ProjectMaterialsController::class, 'print'])->name('project-materials.print');
@@ -232,7 +236,7 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
     });
 
     Route::get('/items/{item}', [ItemController::class, 'show'])
-        ->middleware('role:admin,staff,crew_lead,warehouse')
+        ->middleware('access:items')
         ->name('items.show');
 
     // Upcoming module placeholders (protected by role middleware + Gate)

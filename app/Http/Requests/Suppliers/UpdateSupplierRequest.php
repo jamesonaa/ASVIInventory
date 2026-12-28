@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Suppliers;
 
-use App\Models\Role;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -10,7 +9,7 @@ class UpdateSupplierRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->hasRole([Role::SLUG_ADMIN, Role::SLUG_STAFF]) ?? false;
+        return $this->user()?->canUse('items.edit') ?? false;
     }
 
     /**

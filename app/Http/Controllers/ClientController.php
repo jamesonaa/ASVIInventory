@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Client;
 use App\Models\JobOrder;
-use App\Models\Role;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -30,7 +29,7 @@ class ClientController extends Controller
         return view('clients.show', [
             'client' => $client->load(['owner', 'deliveries' => fn ($q) => $q->latest('id')->limit(20)]),
             'jobOrders' => JobOrder::query()->visibleTo($request->user())->where('client_id', $client->id)->latest('id')->get(),
-            'canEdit' => $request->user()->hasRole([Role::SLUG_ADMIN, Role::SLUG_SECRETARY]),
+            'canEdit' => $request->user()->canUse('job_orders.book'),
         ]);
     }
 

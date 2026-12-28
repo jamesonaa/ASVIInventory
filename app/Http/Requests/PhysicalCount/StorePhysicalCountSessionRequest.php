@@ -3,7 +3,6 @@
 namespace App\Http\Requests\PhysicalCount;
 
 use App\Models\Item;
-use App\Models\Role;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -11,7 +10,7 @@ class StorePhysicalCountSessionRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->hasRole([Role::SLUG_ADMIN, Role::SLUG_STAFF]) ?? false;
+        return $this->user()?->canUse('stock_records') ?? false;
     }
 
     /**

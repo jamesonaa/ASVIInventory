@@ -6,7 +6,6 @@ use App\Models\Item;
 use App\Models\PurchaseOrder;
 use App\Models\Rfq;
 use App\Models\RfqLine;
-use App\Models\Role;
 use App\Models\Supplier;
 use App\Services\Bom\BomMatcher;
 use App\Services\Purchasing\PoDocumentReader;
@@ -56,7 +55,7 @@ class PurchaseOrderController extends Controller
     /** Form values taken from a supplier's quotation (?rfq=), for the accounts that may see supplier prices. */
     private function fromQuotation(Request $request): array
     {
-        $rfq = $request->user()->hasRole([Role::SLUG_ADMIN, Role::SLUG_SECRETARY])
+        $rfq = $request->user()->canUse('rfqs')
             ? Rfq::query()->with(['supplier', 'jobOrder', 'lines.item', 'lines.rfq'])->where('status', Rfq::STATUS_REPLIED)->find($request->integer('rfq'))
             : null;
         if ($rfq === null) {

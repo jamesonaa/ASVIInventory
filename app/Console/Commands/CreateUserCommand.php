@@ -45,6 +45,7 @@ class CreateUserCommand extends Command
         $user->fill([
             'name' => (string) ($this->option('name') ?: ($user->name ?: ucfirst(explode('@', $email)[0]))),
             'role_id' => $role->id,
+            'access' => null, // the role's usual access; change it in Admin Settings, Users
             'password' => Hash::make($password),
             'is_active' => true,
         ]);

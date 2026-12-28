@@ -7,7 +7,6 @@ use App\Models\Item;
 use App\Models\JobOrder;
 use App\Models\JobOrderLine;
 use App\Models\Project;
-use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Bom\BomComparison;
@@ -67,7 +66,7 @@ class JobOrderController extends Controller
 
     public function edit(Request $request, JobOrder $jobOrder): View|RedirectResponse
     {
-        $this->visible($request, $jobOrder);
+        $this->owned($request, $jobOrder);
 
         return $jobOrder->isEditable()
             ? $this->form($jobOrder, 'edit')
@@ -76,7 +75,7 @@ class JobOrderController extends Controller
 
     public function update(Request $request, JobOrder $jobOrder): RedirectResponse
     {
-        $this->visible($request, $jobOrder);
+        $this->owned($request, $jobOrder);
 
         return $this->saveForm($request, $jobOrder);
     }
@@ -88,8 +87,9 @@ class JobOrderController extends Controller
         $user = $request->user();
         $jobOrder->load(['owner', 'booker', 'client', 'project', 'lines.item', 'revisions.user', 'deliveries.items']);
 
-        $isSecretary = $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_SECRETARY]);
-        $isOwner = $user->isAdmin() || $jobOrder->owner_id === $user->id;
+        $isSecretary = $user->canUse('job_orders.book');
+        $isOwner = $this->isOwner($request, $jobOrder);
+        $canBuy = $user->canUse('rfqs');
         $canLink = ($isSecretary || $isOwner) && $jobOrder->status !== JobOrder::STATUS_CANCELLED;
 
         return view('job-orders.show', [
@@ -97,7 +97,8 @@ class JobOrderController extends Controller
             'materials' => $jobOrder->materials(),
             'isSecretary' => $isSecretary,
             'isOwner' => $isOwner,
-            'isWarehouse' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_WAREHOUSE]),
+            'isWarehouse' => $user->canUse('warehouse'),
+            'canBuy' => $canBuy,
             'canSeeConforme' => $isSecretary || $isOwner,
             'canLink' => $canLink,
             // Best guesses for lines typed by hand, so matching one is a single click.
@@ -107,15 +108,15 @@ class JobOrderController extends Controller
             'items' => $canLink && $jobOrder->lines->contains(fn (JobOrderLine $l) => $l->item_id === null) ? $this->itemOptions() : collect(),
             'sameClients' => $isSecretary && $jobOrder->status === JobOrder::STATUS_HANDED_OVER ? $this->clientsLike($jobOrder->client_name) : collect(),
             'projects' => $isSecretary && $jobOrder->status === JobOrder::STATUS_HANDED_OVER ? Project::query()->orderBy('name')->get(['id', 'name', 'code']) : collect(),
-            'rfqs' => $isSecretary ? $jobOrder->rfqs()->with(['supplier', 'lines'])->orderBy('id')->get() : collect(),
-            'suppliers' => $isSecretary && $jobOrder->isActive() ? Supplier::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect(),
-            'purchaseOrders' => $isSecretary ? $jobOrder->purchaseOrders()->with('supplier')->latest('id')->get() : collect(),
+            'rfqs' => $canBuy ? $jobOrder->rfqs()->with(['supplier', 'lines'])->orderBy('id')->get() : collect(),
+            'suppliers' => $canBuy && $jobOrder->isActive() ? Supplier::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect(),
+            'purchaseOrders' => $user->canUse('purchase_orders') && ! $user->usesWarehouseMenu() ? $jobOrder->purchaseOrders()->with('supplier')->latest('id')->get() : collect(),
         ]);
     }
 
     public function handOver(Request $request, JobOrder $jobOrder): RedirectResponse
     {
-        $this->visible($request, $jobOrder);
+        $this->owned($request, $jobOrder);
         $jobOrder = $this->service->handOver($jobOrder);
 
         return redirect()->route('job-orders.show', $jobOrder)
@@ -166,7 +167,7 @@ class JobOrderController extends Controller
 
     public function cancel(Request $request, JobOrder $jobOrder): RedirectResponse
     {
-        $this->visible($request, $jobOrder);
+        $this->ownedOrBooked($request, $jobOrder);
         $reason = $this->reason($request, 'cancel');
         $this->service->cancel($jobOrder, $request->user(), $reason);
 
@@ -176,7 +177,7 @@ class JobOrderController extends Controller
 
     public function reviseForm(Request $request, JobOrder $jobOrder): View|RedirectResponse
     {
-        $this->visible($request, $jobOrder);
+        $this->owned($request, $jobOrder);
 
         return $jobOrder->isActive()
             ? $this->form($jobOrder, 'revise')
@@ -185,7 +186,7 @@ class JobOrderController extends Controller
 
     public function revise(Request $request, JobOrder $jobOrder): RedirectResponse
     {
-        $this->visible($request, $jobOrder);
+        $this->owned($request, $jobOrder);
         $data = $request->validate(['reason' => ['required', 'string', 'max:500']] + $this->lineRules(), ['reason.required' => 'Write why the BOQ changed.']);
         $jobOrder = $this->service->revise($jobOrder, $request->user(), trim($data['reason']), $this->lines($data['lines']));
 
@@ -195,7 +196,7 @@ class JobOrderController extends Controller
 
     public function linkLine(Request $request, JobOrder $jobOrder, JobOrderLine $line, BomComparison $units): RedirectResponse
     {
-        $this->visible($request, $jobOrder);
+        $this->ownedOrBooked($request, $jobOrder);
         abort_unless($line->job_order_id === $jobOrder->id, 404);
         $data = $request->validate(['item' => ['required', 'string', 'max:300'], 'quantity' => ['nullable', 'numeric', 'gt:0', 'max:9999999']]);
 
@@ -225,7 +226,7 @@ class JobOrderController extends Controller
     /** The client's signed CONFORME; it shows the selling price, so not everyone may open it. */
     public function conforme(Request $request, JobOrder $jobOrder): StreamedResponse
     {
-        $this->visible($request, $jobOrder);
+        $this->ownedOrBooked($request, $jobOrder);
         abort_unless($jobOrder->conforme_path !== null && Storage::disk('local')->exists($jobOrder->conforme_path), 404);
 
         return Storage::disk('local')->response($jobOrder->conforme_path, $jobOrder->conforme_name, ['X-Content-Type-Options' => 'nosniff']);
@@ -260,6 +261,26 @@ class JobOrderController extends Controller
     private function visible(Request $request, JobOrder $jobOrder): void
     {
         abort_unless(JobOrder::query()->visibleTo($request->user())->whereKey($jobOrder->id)->exists(), 404);
+    }
+
+    private function isOwner(Request $request, JobOrder $jobOrder): bool
+    {
+        $user = $request->user();
+
+        return $user->isAdmin() || ($jobOrder->owner_id === $user->id && $user->canUse('job_orders.create'));
+    }
+
+    /** Some accounts see every job order; only its owner may change it. */
+    private function owned(Request $request, JobOrder $jobOrder): void
+    {
+        $this->visible($request, $jobOrder);
+        abort_unless($this->isOwner($request, $jobOrder), 403);
+    }
+
+    private function ownedOrBooked(Request $request, JobOrder $jobOrder): void
+    {
+        $this->visible($request, $jobOrder);
+        abort_unless($this->isOwner($request, $jobOrder) || $request->user()->canUse('job_orders.book'), 403);
     }
 
     private function form(JobOrder $jobOrder, string $mode): View

@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\EnsureSheetIsNotMaster;
+use App\Http\Middleware\EnsureUserHasAccess;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Foundation\Application;
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
             'role' => EnsureUserHasRole::class,
+            'access' => EnsureUserHasAccess::class,
             'sheet.editable' => EnsureSheetIsNotMaster::class,
             'module' => EnsureModuleEnabled::class,
             'sheet.autosync' => \App\Http\Middleware\AutoSyncSheet::class,

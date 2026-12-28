@@ -111,14 +111,14 @@ class ActivityLog extends Model
         };
     }
 
-    /** Same roles as the page's route. */
+    /** Same access as the page's route. */
     private function opensFor(User $user): bool
     {
         return match ($this->subject_type) {
-            'purchase_order', 'po_receipt' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_WAREHOUSE, Role::SLUG_SECRETARY]),
-            'delivery' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_WAREHOUSE]),
-            'bom_import' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_STAFF, Role::SLUG_WAREHOUSE]),
-            'rfq' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_SECRETARY]),
+            'purchase_order', 'po_receipt' => $user->canUse('purchase_orders'),
+            'delivery' => $user->canUse('warehouse'),
+            'bom_import' => $user->canUse('bom_check'),
+            'rfq' => $user->canUse('rfqs'),
             default => true,
         };
     }

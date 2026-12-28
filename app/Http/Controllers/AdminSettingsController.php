@@ -15,6 +15,7 @@ use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\HistoricalImportService;
+use App\Support\Access;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -75,6 +76,9 @@ class AdminSettingsController extends Controller
             'name' => $validated['name'],
             'email' => $validated['email'],
             'role_id' => $validated['role_id'],
+            'access' => $request->boolean('access_form')
+                ? Access::toStore(Role::query()->findOrFail($validated['role_id'])->slug, $validated['access'] ?? [])
+                : null,
             'password' => $validated['password'],
             'is_active' => $request->boolean('is_active', true),
         ]);
@@ -125,6 +129,12 @@ class AdminSettingsController extends Controller
             'role_id' => $newRole->id,
             'is_active' => $newActive,
         ];
+
+        if ($request->boolean('access_form')) {
+            $payload['access'] = Access::toStore($newRole->slug, $validated['access'] ?? []);
+        } elseif ($newRole->id !== $user->role_id) {
+            $payload['access'] = null; // the boxes belonged to the old role
+        }
 
         if (! empty($validated['password'])) {
             $payload['password'] = $validated['password'];

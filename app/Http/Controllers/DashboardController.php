@@ -17,7 +17,7 @@ class DashboardController extends Controller
         $user = $request->user();
 
         // Warehouse staff have their own dashboard (Incoming / Count / Outgoing).
-        if ($user->hasRole(Role::SLUG_WAREHOUSE)) {
+        if ($user->usesWarehouseMenu()) {
             return redirect()->route('warehouse.dashboard');
         }
 
@@ -106,13 +106,13 @@ class DashboardController extends Controller
                 'label' => 'Add Item',
                 'icon' => 'bi-plus-circle',
                 'url' => route('items.index', ['open' => 'create']),
-                'allowed' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_STAFF]),
+                'allowed' => $user->canUse('items.edit'),
             ],
             [
                 'label' => 'Receive from PO',
                 'icon' => 'bi-box-arrow-in-down',
                 'url' => route('warehouse.receive.index'),
-                'allowed' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_WAREHOUSE]),
+                'allowed' => $user->canUse('warehouse'),
             ],
             [
                 'label' => 'New Request',
@@ -125,7 +125,7 @@ class DashboardController extends Controller
                 'label' => 'Deliver',
                 'icon' => 'bi-truck',
                 'url' => route('warehouse.deliver.index'),
-                'allowed' => $user->hasRole([Role::SLUG_ADMIN, Role::SLUG_WAREHOUSE]),
+                'allowed' => $user->canUse('warehouse'),
             ],
         ];
 

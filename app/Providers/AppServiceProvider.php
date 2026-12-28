@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Controllers\PortalController;
 use App\Models\Item;
 use App\Models\MaterialRequest;
 use App\Models\Role;
@@ -122,22 +123,11 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::define('access-admin', fn (User $user): bool => $user->isAdmin());
 
-        Gate::define('view-catalog', fn (User $user): bool => $user->hasRole([
-            Role::SLUG_ADMIN,
-            Role::SLUG_STAFF,
-            Role::SLUG_CREW_LEAD,
-            Role::SLUG_WAREHOUSE,
-        ]));
+        Gate::define('view-catalog', fn (User $user): bool => $user->canUse('items'));
 
-        Gate::define('manage-catalog', fn (User $user): bool => $user->hasRole([
-            Role::SLUG_ADMIN,
-            Role::SLUG_STAFF,
-        ]));
+        Gate::define('manage-catalog', fn (User $user): bool => $user->canUse('items.edit'));
 
-        Gate::define('manage-stock', fn (User $user): bool => $user->hasRole([
-            Role::SLUG_ADMIN,
-            Role::SLUG_STAFF,
-        ]));
+        Gate::define('manage-stock', fn (User $user): bool => $user->canUse('stock_records'));
 
         Gate::define('create-material-request', fn (User $user): bool => $user->hasRole([
             Role::SLUG_ADMIN,
@@ -145,9 +135,7 @@ class AppServiceProvider extends ServiceProvider
         ]));
 
         Gate::define('access-module', function (User $user, array $module): bool {
-            $allowedRoles = $module['roles'] ?? [];
-
-            return $user->hasRole($allowedRoles);
+            return PortalController::opensModule($user, $module);
         });
     }
 }

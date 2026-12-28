@@ -107,7 +107,7 @@
             <span class="fw-bold small">Details</span>
             <span class="small">
                 @if($canSeeConforme && $jo->conforme_path)<a href="{{ route('job-orders.conforme', $jo) }}" target="_blank" rel="noopener"><i class="bi bi-paperclip"></i> Signed CONFORME</a>@endif
-                @if($jo->client && auth()->user()->hasRole(['admin', 'project_owner', 'secretary', 'technical'])) &middot; <a href="{{ route('clients.show', $jo->client) }}">Client profile</a>@endif
+                @if($jo->client && auth()->user()->canUse('clients')) &middot; <a href="{{ route('clients.show', $jo->client) }}">Client profile</a>@endif
             </span>
         </div>
         <dl class="row g-0 mb-0 px-3 py-2 small">
@@ -181,7 +181,7 @@
     </div>
 
     {{-- Secretary: quotations and POs --}}
-    @if($isSecretary && ($active || $rfqs->isNotEmpty()))
+    @if($canBuy && ($active || $rfqs->isNotEmpty()))
         <div class="asvi-card mb-3" id="rfqs">
             <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
                 <span class="fw-bold small">Requests for quotation</span>
@@ -236,7 +236,7 @@
         </div>
     @endif
 
-    @if($jo->revisions->isNotEmpty() && ! ($isWarehouse && ! $isSecretary))
+    @if($jo->revisions->isNotEmpty() && ($isOwner || auth()->user()->canUse('job_orders.view')))
         <div class="asvi-card mb-3">
             <div class="px-3 py-2 border-bottom fw-bold small">Earlier BOQ revisions</div>
             @foreach($jo->revisions as $rev)

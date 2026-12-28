@@ -51,7 +51,7 @@
             <tr><td class="lbl">Reply by</td><td>{{ $rfq->reply_by?->format('F j, Y') ?? '-' }}</td></tr>
         </table></td>
     </tr></table>
-    <p>Please quote your best price for the items below. Kindly fill in the blank columns and return this form to {{ $c['email'] }}.</p>
+    <p>Please quote your best price for the items below. Kindly fill in the blank columns and return this form to {{ $c['rfq_from'] }}.</p>
     <table class="items">
         <thead><tr><th style="width: 4%">No.</th><th style="width: 33%">Item and specifications</th><th style="width: 7%">Qty</th><th style="width: 6%">Unit</th><th style="width: 12%">Unit price (PHP)</th><th style="width: 12%">VAT-ex price (PHP)</th><th style="width: 12%">VAT-inc price (PHP)</th><th style="width: 14%">Warranty</th></tr></thead>
         <tbody>

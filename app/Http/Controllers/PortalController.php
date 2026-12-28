@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -23,7 +22,7 @@ class PortalController extends Controller
                 'title' => 'Job Orders',
                 'description' => 'Approved projects from handover to delivery: BOQ, stock set aside, and what is still to buy.',
                 'icon' => 'bi-briefcase',
-                'roles' => ['Admin', 'Project Owner', 'Secretary', 'Technical'],
+                'access' => ['job_orders.view', 'job_orders.create', 'warehouse'],
                 'phase' => 'Active',
                 'route_name' => 'job-orders.index',
             ],
@@ -32,7 +31,7 @@ class PortalController extends Controller
                 'title' => 'Clients',
                 'description' => 'Client profiles: contacts, site, job orders and deliveries.',
                 'icon' => 'bi-people',
-                'roles' => ['Admin', 'Project Owner', 'Secretary', 'Technical'],
+                'access' => 'clients',
                 'phase' => 'Active',
                 'route_name' => 'clients.index',
             ],
@@ -41,7 +40,7 @@ class PortalController extends Controller
                 'title' => 'RFQs',
                 'description' => 'Requests for quotation: check, email to suppliers, record replies and compare prices.',
                 'icon' => 'bi-envelope-paper',
-                'roles' => ['Admin', 'Secretary'],
+                'access' => 'rfqs',
                 'phase' => 'Active',
                 'route_name' => 'rfqs.index',
             ],
@@ -50,7 +49,7 @@ class PortalController extends Controller
                 'title' => 'Supplier Contacts',
                 'description' => 'Contact person, mobile, email and address of each supplier.',
                 'icon' => 'bi-person-rolodex',
-                'roles' => ['Admin', 'Secretary'],
+                'access' => 'rfqs',
                 'phase' => 'Active',
                 'route_name' => 'supplier-contacts.index',
             ],
@@ -59,7 +58,7 @@ class PortalController extends Controller
                 'title' => 'Inventory List',
                 'description' => 'Browse solar hardware, SKUs, categories, and current warehouse stock.',
                 'icon' => 'bi-box-seam',
-                'roles' => ['Admin', 'Staff', 'Crew Lead'],
+                'access' => 'items',
                 'phase' => 'Active',
                 'route_name' => 'items.index',
             ],
@@ -68,7 +67,7 @@ class PortalController extends Controller
                 'title' => 'Project Materials',
                 'description' => 'See every item issued to each project, with totals per item; print or export to CSV.',
                 'icon' => 'bi-buildings',
-                'roles' => ['Admin', 'Staff', 'Crew Lead', 'Warehouse Staff'],
+                'access' => 'project_materials',
                 'phase' => 'Active',
                 'route_name' => 'project-materials.index',
             ],
@@ -77,7 +76,7 @@ class PortalController extends Controller
                 'title' => 'BOM Check',
                 'description' => 'Upload a BOQ / BOM and see what is in stock (green), partly (amber), out (red) or not in the catalog (grey); download the result.',
                 'icon' => 'bi-list-check',
-                'roles' => ['Admin', 'Staff', 'Warehouse Staff'],
+                'access' => 'bom_check',
                 'phase' => 'Active',
                 'route_name' => 'bom.index',
             ],
@@ -95,7 +94,7 @@ class PortalController extends Controller
                 'title' => 'Physical Count',
                 'description' => 'Reconcile physical warehouse counts against system balances.',
                 'icon' => 'bi-clipboard2-data',
-                'roles' => ['Admin', 'Staff'],
+                'access' => 'stock_records',
                 'phase' => 'Active',
                 'route_name' => 'physical-count.index',
             ],
@@ -104,7 +103,7 @@ class PortalController extends Controller
                 'title' => 'Transaction History',
                 'description' => 'Audit stock movements with user, supplier, and reference logs.',
                 'icon' => 'bi-clock-history',
-                'roles' => ['Admin', 'Staff'],
+                'access' => 'stock_records',
                 'phase' => 'Active',
                 'route_name' => 'transaction-history.index',
             ],
@@ -113,7 +112,7 @@ class PortalController extends Controller
                 'title' => 'Purchase Orders',
                 'description' => 'Copy Purchase Orders into the system so the warehouse can receive them (Warehouse Staff can add them too).',
                 'icon' => 'bi-receipt',
-                'roles' => ['Admin', 'Secretary'],
+                'access' => 'purchase_orders',
                 'phase' => 'Active',
                 'route_name' => 'purchase-orders.index',
             ],
@@ -122,7 +121,7 @@ class PortalController extends Controller
                 'title' => 'Warehouse',
                 'description' => 'Warehouse dashboard: incoming, current and outgoing stock; receive against Purchase Orders.',
                 'icon' => 'bi-truck',
-                'roles' => ['Admin'],
+                'access' => 'warehouse',
                 'phase' => 'Active',
                 'route_name' => 'warehouse.dashboard',
             ],
@@ -131,7 +130,7 @@ class PortalController extends Controller
                 'title' => 'Calendar',
                 'description' => 'What happened on each day: POs issued and received, client deliveries, BOM checks, supplier deliveries and projects.',
                 'icon' => 'bi-calendar3',
-                'roles' => ['Admin', 'Project Owner', 'Secretary', 'Technical'],
+                'access' => 'calendar',
                 'phase' => 'Active',
                 'route_name' => 'calendar.index',
             ],
@@ -164,7 +163,7 @@ class PortalController extends Controller
     public static function modulesForUser(?User $user): array
     {
         return array_map(function (array $module) use ($user): array {
-            $allowed = $user !== null && $user->hasRole($module['roles']);
+            $allowed = $user !== null && self::opensModule($user, $module);
 
             return [
                 ...$module,
@@ -176,13 +175,19 @@ class PortalController extends Controller
         }, self::modules());
     }
 
+    /** @param  array<string, mixed>  $module  "access" names areas (App\Support\Access); the others go by role */
+    public static function opensModule(User $user, array $module): bool
+    {
+        return isset($module['access']) ? $user->canUse($module['access']) : $user->hasRole($module['roles'] ?? []);
+    }
+
     /**
      * Display the Staff Portal landing page.
      */
     public function index(): View|RedirectResponse
     {
         // Warehouse Staff only see their own dashboard.
-        if (auth()->user()?->hasRole(Role::SLUG_WAREHOUSE)) {
+        if (auth()->user()?->usesWarehouseMenu()) {
             return redirect()->route('warehouse.dashboard');
         }
 

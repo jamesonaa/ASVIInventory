@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Access;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,6 +20,7 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'role_id',
+        'access',
         'name',
         'email',
         'password',
@@ -42,6 +44,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'access' => 'array',
         ];
     }
 
@@ -86,6 +89,24 @@ class User extends Authenticatable
 
         return in_array($role->slug, $allowed, true)
             || in_array($role->name, $allowed, true);
+    }
+
+    /** @return list<string> the areas this account may use, see App\Support\Access */
+    public function areas(): array
+    {
+        return $this->isAdmin() ? array_keys(Access::AREAS) : ($this->access ?? Access::defaultsFor($this->role?->slug));
+    }
+
+    /** @param  string|array<int, string>  $areas  any one of these is enough */
+    public function canUse(string|array $areas): bool
+    {
+        return array_intersect((array) $areas, $this->areas()) !== [];
+    }
+
+    /** Warehouse Staff have their own menu and start page, unless an Admin chose their access box by box. */
+    public function usesWarehouseMenu(): bool
+    {
+        return $this->hasRole(Role::SLUG_WAREHOUSE) && $this->access === null;
     }
 
     public function isAdmin(): bool

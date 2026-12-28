@@ -6,7 +6,7 @@
 
 @include('warehouse._styles')
 
-@php $canCreate = auth()->user()->hasRole([\App\Models\Role::SLUG_ADMIN, \App\Models\Role::SLUG_PROJECT_OWNER]); @endphp
+@php $canCreate = auth()->user()->canUse('job_orders.create'); @endphp
 
 @section('content')
     <div class="asvi-page-header">

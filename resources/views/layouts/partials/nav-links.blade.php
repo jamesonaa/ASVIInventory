@@ -1,4 +1,4 @@
-@if(auth()->user()?->hasRole(\App\Models\Role::SLUG_WAREHOUSE))
+@if(auth()->user()?->usesWarehouseMenu())
 <div class="asvi-nav-section">Warehouse</div>
 
 <a href="{{ route('warehouse.dashboard') }}"
@@ -77,15 +77,17 @@
 @else
 @php
     $navUser = auth()->user();
-    // Sales, office and technical accounts see only the pages they can open.
-    $navOffice = (bool) $navUser?->hasRole([\App\Models\Role::SLUG_PROJECT_OWNER, \App\Models\Role::SLUG_SECRETARY, \App\Models\Role::SLUG_TECHNICAL]);
+    // Sales, office and technical accounts, and those with access chosen box by box, see only the pages they can open.
+    $navOffice = $navUser?->access !== null || (bool) $navUser?->hasRole([\App\Models\Role::SLUG_PROJECT_OWNER, \App\Models\Role::SLUG_SECRETARY, \App\Models\Role::SLUG_TECHNICAL]);
     $navJobKeys = ['job-orders', 'clients', 'rfqs', 'supplier-contacts'];
     // Job orders waiting for this person: new ones for the secretary, returned ones for their owner.
-    $navJobCount = match (true) {
-        (bool) $navUser?->hasRole([\App\Models\Role::SLUG_ADMIN, \App\Models\Role::SLUG_SECRETARY]) => \App\Models\JobOrder::query()->where('status', \App\Models\JobOrder::STATUS_HANDED_OVER)->count(),
-        (bool) $navUser?->hasRole(\App\Models\Role::SLUG_PROJECT_OWNER) => \App\Models\JobOrder::query()->where('owner_id', $navUser->id)->where('status', \App\Models\JobOrder::STATUS_RETURNED)->count(),
-        default => 0,
-    };
+    $navJobCount = 0;
+    if ($navUser?->canUse('job_orders.book')) {
+        $navJobCount += \App\Models\JobOrder::query()->where('status', \App\Models\JobOrder::STATUS_HANDED_OVER)->count();
+    }
+    if ($navUser?->canUse('job_orders.create') && ! $navUser->isAdmin()) {
+        $navJobCount += \App\Models\JobOrder::query()->where('owner_id', $navUser->id)->where('status', \App\Models\JobOrder::STATUS_RETURNED)->count();
+    }
 
     $portalModules = \App\Http\Controllers\PortalController::modulesForUser(auth()->user());
 

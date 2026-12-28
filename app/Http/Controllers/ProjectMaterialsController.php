@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Delivery;
 use App\Models\Item;
 use App\Models\Project;
-use App\Models\Role;
 use App\Models\StockTransaction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -76,7 +75,7 @@ class ProjectMaterialsController extends Controller
             'summary' => $this->summary($project, $filters),
             'filters' => $filters,
             'deliveryNumbers' => $this->deliveryNumbers($lines->getCollection()),
-            'canOpenDeliveries' => $request->user()->hasRole([Role::SLUG_ADMIN, Role::SLUG_WAREHOUSE]),
+            'canOpenDeliveries' => $request->user()->canUse('warehouse'),
         ]);
     }
 

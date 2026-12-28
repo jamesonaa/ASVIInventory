@@ -37,7 +37,7 @@
     @include('layouts.partials.logout-confirm')
 
     {{-- Warehouse Staff: chat notepad, opened from the sidebar or the phone top bar --}}
-    @if(auth()->user()?->hasRole(\App\Models\Role::SLUG_WAREHOUSE))
+    @if(auth()->user()?->usesWarehouseMenu())
         <x-warehouse-chat variant="popup" />
     @endif
 

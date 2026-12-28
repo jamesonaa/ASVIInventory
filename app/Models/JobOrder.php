@@ -97,13 +97,14 @@ class JobOrder extends Model
     /** The job orders this account may see. Drafts belong to their owner until handed over. */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
-        return match (true) {
-            $user->isAdmin() => $query,
-            $user->hasRole(Role::SLUG_PROJECT_OWNER) => $query->where('owner_id', $user->id),
-            $user->hasRole([Role::SLUG_SECRETARY, Role::SLUG_TECHNICAL]) => $query->where('status', '!=', self::STATUS_DRAFT),
-            $user->hasRole(Role::SLUG_WAREHOUSE) => $query->where('status', self::STATUS_BOOKED),
-            default => $query->whereRaw('1 = 0'),
-        };
+        if ($user->isAdmin()) {
+            return $query;
+        }
+
+        return $query->where(fn (Builder $q) => $q->whereRaw('1 = 0')
+            ->when($user->canUse('job_orders.create'), fn (Builder $w) => $w->orWhere('owner_id', $user->id))
+            ->when($user->canUse('job_orders.view'), fn (Builder $w) => $w->orWhere('status', '!=', self::STATUS_DRAFT))
+            ->when($user->canUse('warehouse'), fn (Builder $w) => $w->orWhere('status', self::STATUS_BOOKED)));
     }
 
     public function isEditable(): bool

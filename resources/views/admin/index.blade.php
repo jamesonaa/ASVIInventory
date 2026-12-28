@@ -156,7 +156,7 @@
                                     </div>
                                 </td>
                                 <td class="d-none d-md-table-cell adm-email">{{ $u->email }}</td>
-                                <td class="d-none d-sm-table-cell"><span class="adm-role adm-tone-{{ $tone }}">{{ $u->role->name ?? '—' }}</span></td>
+                                <td class="d-none d-sm-table-cell"><span class="adm-role adm-tone-{{ $tone }}">{{ $u->role->name ?? '—' }}</span>@if($u->access !== null)<span class="d-block small text-muted mt-1">Custom access</span>@endif</td>
                                 <td class="d-none d-sm-table-cell">
                                     <span class="adm-status {{ $u->is_active ? 'is-on' : 'is-off' }}">
                                         <span class="adm-status-dot" aria-hidden="true"></span>{{ $u->is_active ? 'Active' : 'Inactive' }}
@@ -174,6 +174,7 @@
                                             data-email="{{ $u->email }}"
                                             data-role-id="{{ $u->role_id }}"
                                             data-active="{{ $u->is_active ? '1' : '0' }}"
+                                            data-access="{{ implode(' ', $u->areas()) }}"
                                             aria-label="Edit {{ $u->name }}">
                                         <i class="bi bi-pencil-square" aria-hidden="true"></i><span>Edit</span>
                                     </button>
@@ -217,7 +218,7 @@
                     <label for="add_u_role" class="form-label">Role <span class="text-danger">*</span></label>
                     <select id="add_u_role" name="role_id" class="form-select @if($openAddUser) @error('role_id') is-invalid @enderror @endif" required>
                         @foreach($roles as $role)
-                            <option value="{{ $role->id }}" {{ $openAddUser && (string) old('role_id') === (string) $role->id ? 'selected' : '' }}>
+                            <option value="{{ $role->id }}" data-slug="{{ $role->slug }}" {{ $openAddUser && (string) old('role_id') === (string) $role->id ? 'selected' : '' }}>
                                 {{ $role->name }}
                             </option>
                         @endforeach
@@ -243,6 +244,8 @@
                         </div>
                     </div>
                 </div>
+
+                @include('admin._access', ['prefix' => 'add_a', 'role' => 'add_u_role', 'checked' => $openAddUser ? (array) old('access', []) : \App\Support\Access::defaultsFor($roles->first()?->slug)])
             </div>
         </x-form-modal>
 
@@ -272,7 +275,7 @@
                     <label for="edit_u_role" class="form-label">Role <span class="text-danger">*</span></label>
                     <select id="edit_u_role" name="role_id" class="form-select @if($openEditUser) @error('role_id') is-invalid @enderror @endif" required>
                         @foreach($roles as $role)
-                            <option value="{{ $role->id }}" {{ $openEditUser && (string) old('role_id', $reopenUserObj?->role_id) === (string) $role->id ? 'selected' : '' }}>
+                            <option value="{{ $role->id }}" data-slug="{{ $role->slug }}" {{ $openEditUser && (string) old('role_id', $reopenUserObj?->role_id) === (string) $role->id ? 'selected' : '' }}>
                                 {{ $role->name }}
                             </option>
                         @endforeach
@@ -298,6 +301,8 @@
                         </div>
                     </div>
                 </div>
+
+                @include('admin._access', ['prefix' => 'edit_a', 'role' => 'edit_u_role', 'checked' => $openEditUser ? (array) (old('access_form') ? old('access', []) : ($reopenUserObj?->areas() ?? [])) : []])
             </div>
         </x-form-modal>
 
@@ -315,7 +320,41 @@
                         document.getElementById('edit_u_password').value = '';
                         document.getElementById('edit_u_password_conf').value = '';
                         document.getElementById('edit_u_active').checked = btn.dataset.active === '1';
+                        const access = (btn.dataset.access || '').split(' ');
+                        modal.querySelectorAll('[name="access[]"]').forEach(function (box) { box.checked = access.includes(box.value); });
+                        lockForAdmin(modal.querySelector('[data-access-set]'));
                     });
+                });
+
+                // Access boxes: a role ticks its usual ones, and a box brings along the one it needs.
+                function roleOf(set) {
+                    return document.getElementById(set.dataset.accessRole).selectedOptions[0]?.dataset.slug || '';
+                }
+                function lockForAdmin(set) {
+                    const admin = roleOf(set) === 'admin';
+                    set.querySelectorAll('[name="access[]"]').forEach(function (box) {
+                        box.disabled = admin;
+                        if (admin) { box.checked = true; }
+                    });
+                    set.querySelector('[data-access-note]').textContent = admin
+                        ? 'Admin always has everything, including Admin Settings.'
+                        : 'Choosing a role ticks its usual boxes. Change any of them for this person.';
+                }
+                document.querySelectorAll('[data-access-set]').forEach(function (set) {
+                    const boxes = Array.from(set.querySelectorAll('[name="access[]"]'));
+                    document.getElementById(set.dataset.accessRole).addEventListener('change', function () {
+                        const role = roleOf(set);
+                        boxes.forEach(function (box) { box.checked = box.dataset.roles.split(' ').includes(role); });
+                        lockForAdmin(set);
+                    });
+                    set.addEventListener('change', function (event) {
+                        const box = event.target;
+                        boxes.forEach(function (other) {
+                            if (box.checked && other.value === box.dataset.needs) { other.checked = true; }
+                            if (! box.checked && other.dataset.needs === box.value) { other.checked = false; }
+                        });
+                    });
+                    lockForAdmin(set);
                 });
 
             });
@@ -328,7 +367,7 @@
         <div class="adm-section-head">
             <div>
                 <h3 class="adm-card-title">Role permissions</h3>
-                <p class="adm-section-sub">What each role can do. Read-only: these rules are enforced across routes, policies and controllers.</p>
+                <p class="adm-section-sub">What each role can do. To change it for one person, edit that account under Users.</p>
             </div>
         </div>
 
@@ -355,6 +394,7 @@
 
             @foreach($roles as $role)
                 @php
+                    $roleMatrix[$role->slug] ??= array_map(fn ($area) => \App\Support\Access::AREAS[$area]['label'].'.', \App\Support\Access::defaultsFor($role->slug));
                     $tone = $admRoleTone[$role->slug] ?? 'slate';
                     $members = $users->where('role_id', $role->id);
                 @endphp

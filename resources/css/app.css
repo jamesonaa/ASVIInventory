@@ -4276,3 +4276,6 @@ body:has(.asvi-bye-modal.show) .modal-backdrop.show {
     box-shadow: 0 8px 18px rgba(11, 45, 80, 0.18);
     transform: rotate(1.1deg);
 }
+
+.adm-access { border-top: 1px solid var(--bs-border-color); padding-top: 12px; }
+.adm-access-group { margin: 12px 0 6px; font-size: 0.72rem; font-weight: 700; color: var(--asvi-navy); }

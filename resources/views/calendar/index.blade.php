@@ -2,7 +2,7 @@
 
 @section('title', 'Calendar')
 @section('page-title', 'Calendar')
-@section('page-subtitle', 'What happened each day: POs issued and received, client deliveries, BOM checks')
+@section('page-subtitle', 'Projects, deliveries and what was done each day')
 
 @section('content')
     @include('dashboard.partials.operations-calendar')

@@ -131,8 +131,10 @@
     </div>
 
     {{-- Operations Calendar: compact view + full-calendar modal --}}
-    @include('dashboard.partials.operations-calendar')
-    @include('dashboard.partials.operations-calendar-script')
+    @if(auth()->user()->canUse('calendar'))
+        @include('dashboard.partials.operations-calendar')
+        @include('dashboard.partials.operations-calendar-script')
+    @endif
 @endsection
 
 @push('scripts')

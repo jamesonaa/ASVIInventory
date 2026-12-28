@@ -3,18 +3,35 @@
 namespace App\Services\Calendar;
 
 use App\Models\ActivityLog;
+use App\Models\JobOrder;
 use App\Models\Project;
 use App\Models\SupplierReceipt;
+use App\Models\User;
 use Carbon\Carbon;
 
 /**
  * Events for the Operations Calendar (dashboard and Calendar page): supplier deliveries, project
  * timelines and the activity log (PO issued/received/cancelled, deliveries, BOM checks).
+ * Projects and client deliveries are for everyone with the calendar; the rest only for accounts that work with it.
  */
 class OperationsCalendar
 {
+    /** Kinds of entry (colours in the calendar) that need one of these areas as well. */
+    private const NEEDS = [
+        'delivery' => ['purchase_orders', 'warehouse', 'stock_records'],
+        'po' => ['purchase_orders', 'warehouse'],
+        'received' => ['purchase_orders', 'warehouse'],
+        'bom' => ['bom_check'],
+        'job' => ['job_orders.view', 'job_orders.create', 'warehouse', 'rfqs'],
+    ];
+
+    public static function shows(User $user, string $kind): bool
+    {
+        return ! isset(self::NEEDS[$kind]) || $user->canUse(self::NEEDS[$kind]);
+    }
+
     /** @return array{currentMonth: Carbon, prevMonth: string, nextMonth: string, eventsByDay: array<string, list<array>>} */
-    public function forMonth(?string $month): array
+    public function forMonth(?string $month, User $user): array
     {
         $monthParam = (string) $month;
         try {
@@ -28,7 +45,7 @@ class OperationsCalendar
         $monthStart = $currentMonth->copy()->startOfMonth();
         $monthEnd = $currentMonth->copy()->endOfMonth();
 
-        $deliveries = SupplierReceipt::query()
+        $deliveries = ! self::shows($user, 'delivery') ? collect() : SupplierReceipt::query()
             ->with(['supplier:id,name', 'project:id,name'])
             ->where('is_opening_balance', false)
             ->whereBetween('received_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
@@ -97,7 +114,7 @@ class OperationsCalendar
             }
         }
 
-        foreach ($this->activity($monthStart, $monthEnd) as $dayKey => $events) {
+        foreach ($this->activity($monthStart, $monthEnd, $user) as $dayKey => $events) {
             foreach ($events as $event) {
                 $eventsByDay[$dayKey][] = $event;
             }
@@ -113,14 +130,23 @@ class OperationsCalendar
     }
 
     /** Logged activity in the month, by day, in the calendar's event shape. */
-    private function activity(Carbon $monthStart, Carbon $monthEnd): array
+    private function activity(Carbon $monthStart, Carbon $monthEnd, User $user): array
     {
         $byDay = [];
+        $kinds = array_keys(array_filter(ActivityLog::GROUPS, fn (string $group) => self::shows($user, $group)));
+        if (! $user->canUse('rfqs')) {
+            $kinds = array_diff($kinds, [ActivityLog::RFQ_SENT]);
+        }
         $logs = ActivityLog::query()
             ->with('user:id,name')
             ->whereBetween('happened_at', [$monthStart->copy()->startOfDay(), $monthEnd->copy()->endOfDay()])
+            ->whereIn('kind', $kinds)
+            // Job orders: only those the account may open.
+            ->where(fn ($q) => $q->where('subject_type', '!=', 'job_order')
+                ->orWhereIn('subject_id', JobOrder::query()->visibleTo($user)->select('id')))
             ->orderBy('happened_at')
             ->get();
+        $targets = ActivityLog::targets($logs, $user);
 
         foreach ($logs as $log) {
             $byDay[$log->happened_at->toDateString()][] = [
@@ -134,7 +160,7 @@ class OperationsCalendar
                 'detail_dates' => $log->happened_at->format('M j, Y g:i A'),
                 'detail_meta' => $log->details ?? '',
                 'by' => $log->user?->name ?? '',
-                'url' => $log->url() ?? '',
+                'url' => $log->url($targets) ?? '',
             ];
         }
 

@@ -50,7 +50,7 @@ class RfqController extends Controller
             }
 
             return $drafter->addTo($jobOrder, Supplier::query()->findOrFail($data['supplier_id']), $data['keys']);
-        });
+        }, attempts: 3);
 
         return redirect()->route('rfqs.show', $rfq)->with('success', "{$rfq->rfq_no} for {$rfq->supplier->name} is ready to check.");
     }

@@ -77,34 +77,23 @@ class AuthAndRbacTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_all_roles_see_all_eight_modules_with_restricted_badges_where_applicable(): void
+    public function test_each_role_sees_only_the_modules_it_can_open(): void
     {
-        // Calendar has no Home card: the same calendar is on the Dashboard.
-        $allModuleTitles = array_diff(array_column(PortalController::modules(), 'title'), ['Calendar']);
-
-        $admin = User::query()->where('email', 'admin@apollosolar.local')->firstOrFail();
-        $adminPortal = $this->actingAs($admin)->get(route('portal.index'));
-        $adminPortal->assertStatus(200);
-        foreach ($allModuleTitles as $title) {
-            $adminPortal->assertSee($title);
+        // Admin has no Calendar link: the same calendar is on the Dashboard.
+        $titles = array_diff(array_column(PortalController::modules(), 'title'), ['Calendar']);
+        $sees = [
+            'admin@apollosolar.local' => $titles,
+            'staff@apollosolar.local' => ['Inventory List', 'Project Materials', 'BOM Check', 'Material Request', 'Physical Count', 'Transaction History'],
+            'crewlead@apollosolar.local' => ['Inventory List', 'Project Materials', 'Material Request'],
+        ];
+        foreach ($sees as $email => $allowed) {
+            $portal = $this->actingAs(User::query()->where('email', $email)->firstOrFail())->get(route('portal.index'));
+            $portal->assertOk()->assertDontSee('bi-lock-fill')->assertDontSee('Restricted');
+            foreach ($titles as $title) {
+                $link = 'text-truncate">'.$title.'</span>';
+                in_array($title, $allowed, true) ? $portal->assertSee($link, false) : $portal->assertDontSee($link, false);
+            }
         }
-        $adminPortal->assertDontSee('bi-lock-fill');
-
-        $staff = User::query()->where('email', 'staff@apollosolar.local')->firstOrFail();
-        $staffPortal = $this->actingAs($staff)->get(route('portal.index'));
-        $staffPortal->assertStatus(200);
-        foreach ($allModuleTitles as $title) {
-            $staffPortal->assertSee($title);
-        }
-        $staffPortal->assertSee('Restricted');
-
-        $crewLead = User::query()->where('email', 'crewlead@apollosolar.local')->firstOrFail();
-        $crewPortal = $this->actingAs($crewLead)->get(route('portal.index'));
-        $crewPortal->assertStatus(200);
-        foreach ($allModuleTitles as $title) {
-            $crewPortal->assertSee($title);
-        }
-        $crewPortal->assertSee('Restricted');
     }
 
     public function test_staff_gets_403_on_admin_routes_and_can_access_staff_and_request_view_routes(): void

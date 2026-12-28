@@ -23,7 +23,7 @@
         'description' => 'Summary metrics, low-stock alerts, and recent stock movements.',
         'icon' => 'bi-speedometer2',
         'url' => route('dashboard'),
-        'allowed' => true,
+        'allowed' => auth()->user()->canUse('items'),
     ]);
 
     // Pollo's ID card: what he helps with, in Pollo's words. Only the pages this user can open are listed.
@@ -36,18 +36,18 @@
         ['key' => 'project-materials',   'icon' => 'bi-buildings',     'title' => 'Knows project usage',        'text' => 'Tracks and exports materials issued per project.'],
         ['key' => 'bom-check',           'icon' => 'bi-list-check',    'title' => 'Checks a BOQ for you',       'text' => 'Instant stock status: green, amber, or red.'],
         ['key' => 'dashboard',           'icon' => 'bi-speedometer2',  'title' => 'Warns on low stock',         'text' => 'Flags items below minimum stock levels.'],
-        ['key' => 'calendar',            'icon' => 'bi-calendar-week', 'title' => 'Keeps the schedule',         'text' => 'Unified calendar for deliveries and project timelines.', 'module' => 'dashboard'],
+        ['key' => 'calendar',            'icon' => 'bi-calendar-week', 'title' => 'Keeps the schedule',         'text' => 'Unified calendar for deliveries and project timelines.'],
         ['key' => 'material-request',    'icon' => 'bi-clipboard-check', 'title' => 'Handles site requests',    'text' => 'Submit and track field material requests.'],
         ['key' => 'physical-count',      'icon' => 'bi-search',        'title' => 'Double-checks the count',    'text' => 'Compares shelf counts with system records.'],
         ['key' => 'transaction-history', 'icon' => 'bi-clock-history', 'title' => 'Remembers every move',       'text' => 'Full audit log of stock movements and suppliers.'],
         ['key' => 'admin-settings',      'icon' => 'bi-gear',          'title' => 'Helps admins run things',    'text' => 'Manages users, roles, projects, and Sheet sync.'],
     ])->map(function (array $skill) use ($moduleCards) {
-        $module = $moduleCards->get($skill['module'] ?? $skill['key']);
+        $module = $moduleCards->get($skill['key']);
         if (! $module || ! $module['allowed']) {
             return null;
         }
 
-        return $skill + ['page' => $skill['key'] === 'calendar' ? 'Dashboard' : $module['title']];
+        return $skill + ['page' => $skill['key'] === 'calendar' && auth()->user()->isAdmin() ? 'Dashboard' : $module['title']];
     })->filter()->push([
         'key' => 'account', 'icon' => 'bi-shield-lock', 'title' => 'Keeps your account safe',
         'text' => 'Update your account password anytime.', 'page' => 'Change Password',

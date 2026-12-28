@@ -99,7 +99,7 @@ class Delivery extends Model
         $prefix = 'DLV-'.now()->format('Y').'-';
 
         // The ledger's Issued rows count too: they may come from another copy of the app.
-        return NextNumber::after($prefix, static::query()->where('delivery_no', 'like', $prefix.'%')->pluck('delivery_no')
+        return NextNumber::after($prefix, static::query()->where('delivery_no', 'like', $prefix.'%')->lockForUpdate()->pluck('delivery_no')
             ->concat(StockTransaction::query()->where('reference', 'like', $prefix.'%')->distinct()->pluck('reference')));
     }
 }

@@ -176,20 +176,21 @@ class JobOrder extends Model
             });
     }
 
-    public static function nextJobOrderNo(): string
+    /** @param  bool  $saving  true inside the transaction that uses the number, see NextNumber */
+    public static function nextJobOrderNo(bool $saving = false): string
     {
         $prefix = 'JO-'.now()->format('Y').'-';
 
-        return NextNumber::after($prefix, static::query()->where('job_order_no', 'like', $prefix.'%')->pluck('job_order_no')
+        return NextNumber::after($prefix, static::query()->where('job_order_no', 'like', $prefix.'%')->when($saving, fn ($q) => $q->lockForUpdate())->pluck('job_order_no')
             ->concat(PurchaseOrder::query()->where('job_order_no', 'like', $prefix.'%')->pluck('job_order_no')));
     }
 
     /** ASVI-26-0038, continuing from the highest number the system knows. */
-    public static function nextProjectNo(): string
+    public static function nextProjectNo(bool $saving = false): string
     {
         $prefix = 'ASVI-'.now()->format('y').'-';
 
-        return NextNumber::after($prefix, static::query()->where('project_no', 'like', $prefix.'%')->pluck('project_no')
+        return NextNumber::after($prefix, static::query()->where('project_no', 'like', $prefix.'%')->when($saving, fn ($q) => $q->lockForUpdate())->pluck('project_no')
             ->concat(Project::query()->where('code', 'like', $prefix.'%')->pluck('code')));
     }
 }

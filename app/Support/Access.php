@@ -33,7 +33,7 @@ class Access
             'roles' => [Role::SLUG_PROJECT_OWNER, Role::SLUG_SECRETARY, Role::SLUG_TECHNICAL],
         ],
         'calendar' => [
-            'group' => 'Projects', 'label' => 'Calendar', 'hint' => 'Deliveries, POs and job orders by day.',
+            'group' => 'Projects', 'label' => 'Calendar', 'hint' => 'Projects and deliveries by day. POs, RFQs, job orders and BOM checks show only if the account has them too.',
             'roles' => [Role::SLUG_WAREHOUSE, Role::SLUG_PROJECT_OWNER, Role::SLUG_SECRETARY, Role::SLUG_TECHNICAL],
         ],
         'rfqs' => [
@@ -49,7 +49,7 @@ class Access
             'roles' => [Role::SLUG_WAREHOUSE],
         ],
         'items' => [
-            'group' => 'Inventory', 'label' => 'Inventory list', 'hint' => 'Items, stock and QR codes.',
+            'group' => 'Inventory', 'label' => 'Inventory list', 'hint' => 'Items, stock, QR codes and the Dashboard.',
             'roles' => [Role::SLUG_STAFF, Role::SLUG_CREW_LEAD, Role::SLUG_WAREHOUSE],
         ],
         'items.edit' => [

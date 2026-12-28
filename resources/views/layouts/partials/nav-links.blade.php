@@ -77,8 +77,6 @@
 @else
 @php
     $navUser = auth()->user();
-    // Sales, office and technical accounts, and those with access chosen box by box, see only the pages they can open.
-    $navOffice = $navUser?->access !== null || (bool) $navUser?->hasRole([\App\Models\Role::SLUG_PROJECT_OWNER, \App\Models\Role::SLUG_SECRETARY, \App\Models\Role::SLUG_TECHNICAL]);
     $navJobKeys = ['job-orders', 'clients', 'rfqs', 'supplier-contacts'];
     // Job orders waiting for this person: new ones for the secretary, returned ones for their owner.
     $navJobCount = 0;
@@ -94,9 +92,8 @@
     // Dashboard is listed with the modules, as on the Home page.
     // Home is listed with the modules so it can sit in the groups below.
     // Change Password is in the account menu (sidebar footer / phone top bar), not here.
-    // Calendar is left out here: the same calendar is already on the Dashboard.
-    // Warehouse Staff (above) and the sales, office and technical accounts keep their Calendar link.
-    $navModules = collect($portalModules)->keyBy('key')->when(! $navOffice, fn ($m) => $m->forget('calendar'))
+    // Admin has no Calendar link: the same calendar is on the Dashboard.
+    $navModules = collect($portalModules)->keyBy('key')->when($navUser?->isAdmin(), fn ($m) => $m->forget('calendar'))
         ->put('home', [
             'key' => 'home',
             'title' => 'Home',
@@ -109,7 +106,7 @@
             'title' => 'Dashboard',
             'icon' => 'bi-speedometer2',
             'url' => route('dashboard'),
-            'allowed' => true,
+            'allowed' => (bool) $navUser?->canUse('items'),
         ]);
 
     // Visual grouping only - keep in step with the groups in portal/index.blade.php.
@@ -130,8 +127,8 @@
 @endphp
 
 @foreach($navGroups as $navGroupTitle => $navKeys)
-    @php $navGroupModules = collect($navKeys)->map(fn ($key) => $navModules->get($key))->filter()
-        ->reject(fn ($m) => $navOffice && ! $m['allowed']); @endphp
+    {{-- Everyone sees only the pages they can open. --}}
+    @php $navGroupModules = collect($navKeys)->map(fn ($key) => $navModules->get($key))->filter(fn ($m) => $m && $m['allowed']); @endphp
     @continue($navGroupModules->isEmpty())
 
     <div class="asvi-nav-section">{{ $navGroupTitle }}</div>
@@ -153,15 +150,12 @@
                 || ($navModule['key'] === 'admin-settings' && request()->routeIs('admin.*'));
         @endphp
         <a href="{{ $navModule['url'] }}"
-           class="asvi-nav-link {{ $isActive ? 'active' : '' }} {{ ! $navModule['allowed'] ? 'is-restricted' : '' }}">
+           class="asvi-nav-link {{ $isActive ? 'active' : '' }}">
             <i class="bi {{ $navModule['icon'] }}"></i>
             <span class="flex-grow-1 text-truncate">{{ $navModule['title'] }}</span>
             @if($navModule['key'] === 'job-orders' && $navJobCount > 0)
                 <span class="badge rounded-pill text-bg-warning" title="Waiting for you">{{ $navJobCount }}</span>
             @endif
-            @unless($navModule['allowed'])
-                <i class="bi bi-lock-fill ms-1 small opacity-75" title="Restricted for your role" style="font-size: 0.78rem;"></i>
-            @endunless
         </a>
     @endforeach
 @endforeach

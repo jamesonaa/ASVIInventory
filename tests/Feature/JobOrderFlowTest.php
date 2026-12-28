@@ -274,7 +274,7 @@ class JobOrderFlowTest extends TestCase
         $this->actingAs($technical)->get(route('job-orders.conforme', $jo))->assertForbidden();
         $this->actingAs($this->secretary)->get(route('job-orders.conforme', $jo))->assertOk();
         foreach ([$this->owner, $this->secretary, $technical] as $user) {
-            foreach ([route('portal.index'), route('dashboard'), route('calendar.index'), route('clients.index'), route('clients.show', $jo->fresh()->client_id), route('job-orders.index')] as $url) {
+            foreach ([route('portal.index'), route('calendar.index'), route('clients.index'), route('clients.show', $jo->fresh()->client_id), route('job-orders.index')] as $url) {
                 $this->actingAs($user)->get($url)->assertOk();
             }
         }

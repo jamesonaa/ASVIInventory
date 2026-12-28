@@ -16,6 +16,8 @@
         'bom' => ['label' => 'BOM checks', 'short' => 'BOM Check', 'icon' => 'bi-list-check'],
         'job' => ['label' => 'Job orders & RFQs', 'short' => 'Job order', 'icon' => 'bi-briefcase'],
     ];
+    // Only the kinds this account gets to see.
+    $calKinds = array_filter($calKinds, fn (string $k) => \App\Services\Calendar\OperationsCalendar::shows(auth()->user(), $k), ARRAY_FILTER_USE_KEY);
     $calActivityKinds = ['po', 'received', 'outgoing', 'bom', 'job'];
 
     // Projects repeat on every day they run; keep one entry per event and remember which days it covers.
@@ -86,7 +88,7 @@
     <div class="ocal-card-head">
         <div>
             <h2 class="ocal-title">Operations Calendar &mdash; {{ $currentMonth->format('F Y') }}</h2>
-            <div class="ocal-sub">Supplier deliveries, projects, and what was done: POs issued and received, client deliveries, BOM checks</div>
+            <div class="ocal-sub">Projects, deliveries and what was done each day</div>
         </div>
         <div class="ocal-nav">
             <a href="{{ $calNav($prevMonth, false) }}" class="btn btn-sm ocal-btn"><i class="bi bi-chevron-left"></i> Prev</a>
@@ -180,7 +182,7 @@
                 <div class="min-w-0">
                     <h2 class="ocal-modal-title" id="opsCalTitle">Operations Calendar {{ $currentMonth->format('Y') }} <span class="visually-hidden">&mdash; {{ $currentMonth->format('F') }}</span></h2>
                     <div class="ocal-modal-month" aria-hidden="true">{{ $currentMonth->format('F') }}</div>
-                    <div class="ocal-sub">Supplier deliveries, projects, and what was done: POs issued and received, client deliveries, BOM checks</div>
+                    <div class="ocal-sub">Projects, deliveries and what was done each day</div>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-shrink-0">
                     <div class="ocal-views" role="tablist" aria-label="Calendar view">

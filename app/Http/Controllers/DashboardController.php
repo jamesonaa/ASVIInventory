@@ -21,6 +21,11 @@ class DashboardController extends Controller
             return redirect()->route('warehouse.dashboard');
         }
 
+        // It is all stock figures; without the inventory an account goes to what it does have.
+        if (! $user->canUse('items')) {
+            return redirect()->route($user->canUse('calendar') ? 'calendar.index' : 'portal.index');
+        }
+
         // 1. Summary Card Aggregates (soft-deleted items excluded automatically by SoftDeletes)
         $itemCounts = Item::query()
             ->selectRaw('COUNT(*) as total')
@@ -98,7 +103,7 @@ class DashboardController extends Controller
         ];
 
         // 3. Month-View Calendar (supplier deliveries, projects by status, and logged activity)
-        ['currentMonth' => $currentMonth, 'eventsByDay' => $eventsByDay] = $calendar->forMonth($request->string('month')->toString());
+        $calendarData = $user->canUse('calendar') ? $calendar->forMonth($request->string('month')->toString(), $user) : [];
 
         // Quick Actions with role access metadata
         $quickActions = [
@@ -134,11 +139,8 @@ class DashboardController extends Controller
             'pieChart' => $pieChart,
             'barChart' => $barChart,
             'histogramChart' => $histogramChart,
-            'currentMonth' => $currentMonth,
-            'prevMonth' => $currentMonth->copy()->subMonth()->format('Y-m'),
-            'nextMonth' => $currentMonth->copy()->addMonth()->format('Y-m'),
-            'eventsByDay' => $eventsByDay,
             'quickActions' => $quickActions,
+            ...$calendarData,
         ]);
     }
 }

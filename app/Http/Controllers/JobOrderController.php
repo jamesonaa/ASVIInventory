@@ -305,9 +305,13 @@ class JobOrderController extends Controller
     private function saveForm(Request $request, ?JobOrder $jobOrder): RedirectResponse
     {
         $request->merge(array_map(fn ($v) => strtoupper(trim((string) $v)), $request->only(['job_order_no', 'project_no'])));
+        // Numbers left as the form offered them: if someone else saved first, this job order gets the next free one.
+        $auto = $jobOrder !== null ? [] : array_values(array_filter(['job_order_no', 'project_no'],
+            fn (string $field) => $request->input($field) !== '' && $request->input($field) === $request->input("offered.{$field}")));
+        $free = fn (string $field, ...$rules) => in_array($field, $auto, true) ? [] : $rules;
         $data = $request->validate([
-            'job_order_no' => ['required', 'string', 'max:60', 'regex:/^[A-Z0-9\-\/ #.]+$/', Rule::unique('job_orders')->ignore($jobOrder)],
-            'project_no' => ['required', 'string', 'max:30', 'regex:/^[A-Z0-9\-\/ #.]+$/', Rule::unique('job_orders')->ignore($jobOrder), Rule::unique('projects', 'code')],
+            'job_order_no' => ['required', 'string', 'max:60', 'regex:/^[A-Z0-9\-\/ #.]+$/', ...$free('job_order_no', Rule::unique('job_orders')->ignore($jobOrder))],
+            'project_no' => ['required', 'string', 'max:30', 'regex:/^[A-Z0-9\-\/ #.]+$/', ...$free('project_no', Rule::unique('job_orders')->ignore($jobOrder), Rule::unique('projects', 'code'))],
             'client_name' => ['required', 'string', 'max:150'],
             'contact_person' => ['nullable', 'string', 'max:120'],
             'contact_mobile' => ['nullable', 'string', 'max:40'],
@@ -333,7 +337,10 @@ class JobOrderController extends Controller
             $details['conforme_name'] = Str::limit($file->getClientOriginalName(), 250, '');
         }
 
-        $jobOrder = $this->service->save($jobOrder, $request->user(), $details, $lines);
+        $jobOrder = $this->service->save($jobOrder, $request->user(), $details, $lines, $auto);
+        if ($auto !== [] && $jobOrder->only($auto) != array_intersect_key($details, array_flip($auto))) {
+            $request->session()->flash('info', "Someone else just used the number on your form, so this is now {$jobOrder->job_order_no}, project {$jobOrder->project_no}.");
+        }
 
         if ($request->input('then') === 'handover') {
             try {

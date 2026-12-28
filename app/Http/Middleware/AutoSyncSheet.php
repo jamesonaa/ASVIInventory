@@ -25,6 +25,11 @@ class AutoSyncSheet
             $window = max(30, (int) config('google_sheets.auto_sync_after_seconds', 120));
             // Cache::add only succeeds for the first request in the window, so syncs never pile up.
             if (Cache::add('asvi-sheet-auto-sync', now()->toIso8601String(), $window)) {
+                // Under Apache the browser waits until PHP ends, unless it knows how long the page is.
+                if (! function_exists('fastcgi_finish_request') && is_string($response->getContent())) {
+                    $response->headers->set('Content-Length', (string) strlen($response->getContent()));
+                    $response->headers->set('Connection', 'close');
+                }
                 app()->terminating(function (): void {
                     app(LedgerSyncService::class)->run(app(LedgerSource::class), SheetSyncRun::TRIGGER_AUTO);
                 });

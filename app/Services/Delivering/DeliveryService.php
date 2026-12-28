@@ -111,7 +111,7 @@ class DeliveryService
             }
 
             return $created;
-        });
+        }, attempts: 3);
     }
 
     /** @param  array<int|string, float|int|string|null>  $quantities  item_id => qty, up to what is set aside for the job order */
@@ -167,7 +167,7 @@ class DeliveryService
             $this->jobOrders->moveToDelivery($jobOrder, $wanted);
 
             return $delivery;
-        });
+        }, attempts: 3);
     }
 
     /** @param array{dispatch_date:string,dispatch_time:?string,vehicle:?string,driver:?string,notes:?string} $data */

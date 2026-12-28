@@ -43,6 +43,12 @@
     <form method="POST" action="{{ $action }}" enctype="multipart/form-data" id="joForm">
         @csrf
         @if($mode === 'edit') @method('PUT') @endif
+        @if($mode === 'create')
+            {{-- Lets the server tell an untouched number from a typed one, see JobOrderController::saveForm() --}}
+            @foreach(['job_order_no', 'project_no'] as $number)
+                <input type="hidden" name="offered[{{ $number }}]" value="{{ old("offered.{$number}", $jo->{$number}) }}">
+            @endforeach
+        @endif
 
         @if($revising)
             <div class="asvi-card p-3 mb-3">

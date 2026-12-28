@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 
 /**
  * Something that happened in the warehouse or purchasing, kept so it can be shown on the calendar.
@@ -92,23 +93,51 @@ class ActivityLog extends Model
         return self::LABELS[$this->kind] ?? ucfirst(str_replace('_', ' ', $this->kind));
     }
 
-    /** Page to open for this entry, or null when it no longer exists or the signed-in account may not open it. */
-    public function url(): ?string
+    /**
+     * Page to open for this entry, or null when it no longer exists or the signed-in account may not open it.
+     *
+     * @param  array<string, array<int, int>>|null  $targets  from targets(), when many entries are listed
+     */
+    public function url(?array $targets = null): ?string
     {
         $user = auth()->user();
         if ($this->subject_id === null || ($user !== null && ! $this->opensFor($user))) {
             return null;
         }
+        $id = ($targets ?? self::targets(collect([$this]), $user))[$this->subject_type][$this->subject_id] ?? null;
 
-        return match ($this->subject_type) {
-            'purchase_order' => PurchaseOrder::query()->whereKey($this->subject_id)->exists() ? route('purchase-orders.show', $this->subject_id) : null,
-            'po_receipt' => ($po = PurchaseOrderReceipt::query()->whereKey($this->subject_id)->value('purchase_order_id')) ? route('purchase-orders.show', $po) : null,
-            'delivery' => Delivery::query()->whereKey($this->subject_id)->exists() ? route('warehouse.schedules.index') : null,
-            'job_order' => ($user === null ? JobOrder::query() : JobOrder::query()->visibleTo($user))->whereKey($this->subject_id)->exists() ? route('job-orders.show', $this->subject_id) : null,
-            'rfq' => Rfq::query()->whereKey($this->subject_id)->exists() ? route('rfqs.show', $this->subject_id) : null,
-            'bom_import' => BomImport::query()->whereKey($this->subject_id)->exists() ? route('bom.show', $this->subject_id) : null,
+        return $id === null ? null : match ($this->subject_type) {
+            'purchase_order', 'po_receipt' => route('purchase-orders.show', $id),
+            'delivery' => route('warehouse.schedules.index'),
+            'job_order' => route('job-orders.show', $id),
+            'rfq' => route('rfqs.show', $id),
+            'bom_import' => route('bom.show', $id),
             default => null,
         };
+    }
+
+    /**
+     * Records these entries can still open, looked up once per type: subject type => [subject id => id of the page's record].
+     *
+     * @param  Collection<int, ActivityLog>  $logs
+     * @return array<string, array<int, int>>
+     */
+    public static function targets(Collection $logs, ?User $user): array
+    {
+        return $logs->groupBy('subject_type')->map(function (Collection $group, string $type) use ($user): array {
+            $query = match ($type) {
+                'purchase_order' => PurchaseOrder::query(),
+                'po_receipt' => PurchaseOrderReceipt::query(),
+                'delivery' => Delivery::query(),
+                'job_order' => $user === null ? JobOrder::query() : JobOrder::query()->visibleTo($user),
+                'rfq' => Rfq::query(),
+                'bom_import' => BomImport::query(),
+                default => null,
+            };
+
+            return $query === null ? [] : $query->whereKey($group->pluck('subject_id')->unique()->all())
+                ->pluck($type === 'po_receipt' ? 'purchase_order_id' : 'id', 'id')->all();
+        })->all();
     }
 
     /** Same access as the page's route. */

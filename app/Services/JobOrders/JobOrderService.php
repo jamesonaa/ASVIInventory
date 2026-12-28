@@ -35,11 +35,15 @@ class JobOrderService
      *
      * @param  array<string, mixed>  $details
      * @param  list<array{section: ?string, item_id: ?int, description: string, unit: string, quantity: float}>  $lines
+     * @param  list<string>  $autoNumbers  job_order_no and/or project_no, when a new job order just takes the next free one
      */
-    public function save(?JobOrder $jobOrder, User $user, array $details, array $lines): JobOrder
+    public function save(?JobOrder $jobOrder, User $user, array $details, array $lines, array $autoNumbers = []): JobOrder
     {
-        return DB::transaction(function () use ($jobOrder, $user, $details, $lines): JobOrder {
+        return DB::transaction(function () use ($jobOrder, $user, $details, $lines, $autoNumbers): JobOrder {
             if ($jobOrder === null) {
+                foreach ($autoNumbers as $field) {
+                    $details[$field] = $field === 'project_no' ? JobOrder::nextProjectNo(true) : JobOrder::nextJobOrderNo(true);
+                }
                 $jobOrder = new JobOrder(['owner_id' => $user->id, 'status' => JobOrder::STATUS_DRAFT]);
             } else {
                 $jobOrder = $this->lock($jobOrder);
@@ -52,7 +56,7 @@ class JobOrderService
             $this->replaceLines($jobOrder, $lines);
 
             return $jobOrder;
-        });
+        }, attempts: 3);
     }
 
     public function handOver(JobOrder $jobOrder): JobOrder
@@ -77,7 +81,7 @@ class JobOrderService
             $this->rfqs->refresh($jobOrder);
 
             return $jobOrder;
-        });
+        }, attempts: 3);
     }
 
     public function sendBack(JobOrder $jobOrder, User $user, string $reason): JobOrder

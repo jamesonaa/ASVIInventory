@@ -107,6 +107,6 @@ class Rfq extends Model
     {
         $prefix = 'RFQ-'.now()->format('Y').'-';
 
-        return NextNumber::after($prefix, static::query()->where('rfq_no', 'like', $prefix.'%')->pluck('rfq_no'));
+        return NextNumber::after($prefix, static::query()->where('rfq_no', 'like', $prefix.'%')->lockForUpdate()->pluck('rfq_no'));
     }
 }

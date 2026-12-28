@@ -26,6 +26,8 @@ try {
         # XAMPP's Apache with our own settings: 'php artisan serve' cuts off large files on Windows.
         $env:APP_ROOT = $root -replace '\\', '/'
         $env:APP_PORT = '8000'
+        # Keeps compiled PHP in memory, so pages open several times faster. XAMPP's own php.ini stays as it is.
+        $env:PHP_INI_SCAN_DIR = "$env:APP_ROOT/tools/php"
         Start-Process 'C:\xampp\apache\bin\httpd.exe' -ArgumentList '-f', "`"$env:APP_ROOT/tools/apache.conf`"" -WorkingDirectory $root -WindowStyle Hidden
         Wait-Port 8000 'The app'
     }

@@ -2,7 +2,11 @@
 
 namespace App\Support;
 
-/** Document numbers such as DLV-2026-0004: one more than the highest already used, compared as numbers. */
+/**
+ * Document numbers such as DLV-2026-0004: one more than the highest already used, compared as numbers.
+ * When saving, read the used numbers with lockForUpdate() inside the transaction, so two people saving at the
+ * same moment wait for each other and get different numbers.
+ */
 class NextNumber
 {
     /** @param  iterable<int, string|null>  $used */

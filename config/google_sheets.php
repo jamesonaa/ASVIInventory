@@ -12,6 +12,13 @@ return [
     'credentials_path' => env('GOOGLE_SERVICE_ACCOUNT_JSON', storage_path('app/private/google-service-account.json')),
 
     /*
+     | The General Pricelist Google Sheet: what suppliers ask per product, read for "Auto-generate RFQs".
+     | The connected Google account must be able to open it. Empty turns the pricelist off.
+     */
+    'pricelist_spreadsheet_id' => env('PRICELIST_SPREADSHEET_ID'),
+    'pricelist_tab' => env('PRICELIST_TAB', 'General Pricelist'),
+
+    /*
      | Google sign-in, for organizations that block service-account keys: a "Desktop app" OAuth client file,
      | then `php artisan asvi:google-login` once. Ignored while a service-account key exists.
      */

@@ -43,11 +43,12 @@
             @csrf @method('PUT')
             <div class="px-3 py-2 border-bottom fw-bold small">Items to quote</div>
             <div class="table-responsive"><table class="table asvi-table align-middle">
-                <thead><tr><th>Item</th><th>Specs shown to the supplier</th><th class="text-end">Quantity</th><th class="text-center">Remove</th></tr></thead>
+                <thead><tr><th>Item</th><th>Specs shown to the supplier</th><th class="text-end">Quantity</th><th class="text-end" style="width:10rem">Expected price<div class="fw-normal">not shown to the supplier</div></th><th class="text-center">Remove</th></tr></thead>
                 <tbody>@foreach($rfq->lines as $l)
                     <tr><td>{{ $l->description }}</td>
                         <td><input type="text" name="lines[{{ $l->id }}][spec]" value="{{ old("lines.{$l->id}.spec", $l->spec) }}" maxlength="500" class="form-control form-control-sm" aria-label="Specs of {{ $l->description }}"></td>
                         <td class="asvi-num">{{ Item::formatQuantity($l->quantity, $l->unit) }} {{ $l->unit }}</td>
+                        <td><input type="number" name="lines[{{ $l->id }}][list_price]" value="{{ old("lines.{$l->id}.list_price", $l->list_price) }}" min="0.01" step="0.01" class="form-control form-control-sm text-end" aria-label="Expected price of {{ $l->description }}">@if($l->list_price_note)<div class="small text-muted text-end">{{ $l->list_price_note }}</div>@endif</td>
                         <td class="text-center"><input type="checkbox" class="form-check-input" name="lines[{{ $l->id }}][remove]" value="1" aria-label="Remove {{ $l->description }}"></td></tr>
                 @endforeach</tbody>
             </table></div>
@@ -99,7 +100,7 @@
             <div class="table-responsive"><table class="table asvi-table align-middle">
                 <thead><tr><th>Item</th><th class="text-end">Quantity</th><th class="text-end" style="width:9rem">Unit price</th><th class="text-end">Unit VAT-ex</th><th class="text-end">Unit VAT-inc</th><th class="text-end">Total VAT-inc</th><th style="width:11rem">Warranty</th></tr></thead>
                 <tbody>@foreach($rfq->lines as $l)
-                    <tr class="reply-line" data-qty="{{ (float) $l->quantity }}"><td>{{ $l->description }}</td><td class="asvi-num">{{ Item::formatQuantity($l->quantity, $l->unit) }} {{ $l->unit }}</td>
+                    <tr class="reply-line" data-qty="{{ (float) $l->quantity }}"><td>{{ $l->description }}@if($l->list_price)<div class="small text-muted">Expected {{ $peso($l->list_price) }} ({{ $l->list_price_note }})</div>@endif</td><td class="asvi-num">{{ Item::formatQuantity($l->quantity, $l->unit) }} {{ $l->unit }}</td>
                         <td><input type="number" name="prices[{{ $l->id }}][unit_price]" value="{{ old("prices.{$l->id}.unit_price", $l->unit_price) }}" min="0" step="0.01" class="form-control form-control-sm text-end reply-price" aria-label="Unit price of {{ $l->description }}"></td>
                         <td class="asvi-num" data-ex>—</td><td class="asvi-num" data-inc>—</td><td class="asvi-num" data-total>—</td>
                         <td><input type="text" name="prices[{{ $l->id }}][warranty]" value="{{ old("prices.{$l->id}.warranty", $l->warranty) }}" maxlength="120" class="form-control form-control-sm" aria-label="Warranty of {{ $l->description }}" placeholder="e.g. 5 years"></td></tr>

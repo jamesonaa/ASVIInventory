@@ -99,6 +99,8 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
     Route::middleware('access:rfqs')->group(function (): void {
         Route::get('/rfqs', [RfqController::class, 'index'])->name('rfqs.index');
         Route::post('/job-orders/{jobOrder}/rfqs', [RfqController::class, 'store'])->name('rfqs.store');
+        Route::get('/job-orders/{jobOrder}/auto-rfqs', [RfqController::class, 'auto'])->name('rfqs.auto');
+        Route::post('/job-orders/{jobOrder}/auto-rfqs', [RfqController::class, 'autoStore'])->name('rfqs.auto.store');
         Route::get('/job-orders/{jobOrder}/compare', [RfqController::class, 'compare'])->name('rfqs.compare');
         Route::get('/rfqs/{rfq}', [RfqController::class, 'show'])->name('rfqs.show');
         Route::put('/rfqs/{rfq}', [RfqController::class, 'update'])->name('rfqs.update');

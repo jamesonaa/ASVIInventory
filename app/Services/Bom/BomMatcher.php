@@ -165,6 +165,15 @@ class BomMatcher
             ->values();
     }
 
+    /** Every word and rating of the description is found in the item: "6kW Hybrid Inverter" is not a grid-tied one. */
+    public function hasEverything(string $description, Item $item): bool
+    {
+        $text = implode(' ', array_filter([$item->name, $item->brand, $item->model, $item->spec]));
+
+        return array_diff_key($this->words($description), $this->words($text)) === []
+            && array_diff_key($this->ratings($description), $this->ratings($text)) === [];
+    }
+
     private function loadCatalog(): void
     {
         if ($this->catalog !== null) {

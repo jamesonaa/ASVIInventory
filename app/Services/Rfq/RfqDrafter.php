@@ -7,6 +7,7 @@ use App\Models\JobOrder;
 use App\Models\Rfq;
 use App\Models\RfqLine;
 use App\Models\Supplier;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -42,8 +43,9 @@ class RfqDrafter
      * Put items on the supplier's draft (made when there is none).
      *
      * @param  list<string>  $keys  material keys, see JobOrder::materials()
+     * @param  array<string, array<string, mixed>>  $details  extra line fields per key, such as the expected price
      */
-    public function addTo(JobOrder $jobOrder, Supplier $supplier, array $keys): Rfq
+    public function addTo(JobOrder $jobOrder, Supplier $supplier, array $keys, array $details = []): Rfq
     {
         $materials = $jobOrder->materials()->only($keys)->filter(fn (object $m) => $m->to_order > 0);
         if ($materials->isEmpty()) {
@@ -66,10 +68,34 @@ class RfqDrafter
                 'spec' => $m->item === null ? null : self::spec($m->item),
                 'quantity' => $m->to_order,
                 'unit' => $m->unit,
+                ...($details[$m->key] ?? []),
             ]);
         }
 
         return $draft;
+    }
+
+    /**
+     * Put each item on the draft of the one supplier chosen for it, taking it off the other drafts.
+     * RFQs already sent stay as they are.
+     *
+     * @param  array<string, array{supplier: Supplier, details: array<string, mixed>}>  $choices  per material key
+     * @return Collection<int, Rfq>
+     */
+    public function assign(JobOrder $jobOrder, array $choices): Collection
+    {
+        $rfqs = collect($choices)->groupBy(fn (array $c) => $c['supplier']->id, preserveKeys: true)
+            ->map(fn (Collection $group) => $this->addTo($jobOrder, $group->first()['supplier'], $group->keys()->all(), $group->map(fn (array $c) => $c['details'])->all()));
+
+        foreach ($jobOrder->rfqs()->where('status', Rfq::STATUS_DRAFT)->with('lines')->get() as $draft) {
+            $moved = $draft->lines->filter(fn (RfqLine $l) => isset($choices[$l->line_key]) && $choices[$l->line_key]['supplier']->id !== $draft->supplier_id);
+            $moved->each->delete();
+            if ($moved->count() === $draft->lines->count()) {
+                $draft->delete();
+            }
+        }
+
+        return $rfqs->values();
     }
 
     /** A typed line now has a catalog item: RFQs already made for it follow, so its quotes can become a PO. */

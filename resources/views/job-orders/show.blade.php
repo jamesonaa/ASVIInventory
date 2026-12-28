@@ -185,7 +185,10 @@
         <div class="asvi-card mb-3" id="rfqs">
             <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
                 <span class="fw-bold small">Requests for quotation</span>
-                @if($quoted->isNotEmpty())<a href="{{ route('rfqs.compare', $jo) }}" class="btn btn-sm btn-outline-primary">Compare prices</a>@endif
+                <span class="d-flex flex-wrap gap-2 justify-content-end">
+                    @if($quoted->isNotEmpty())<a href="{{ route('rfqs.compare', $jo) }}" class="btn btn-sm btn-outline-primary">Compare prices</a>@endif
+                    @if($active && $toOrder->isNotEmpty())<a href="{{ route('rfqs.auto', $jo) }}" class="btn btn-sm btn-asvi-primary"><i class="bi bi-magic me-1"></i>Auto-generate (cheapest)</a>@endif
+                </span>
             </div>
             @if($jo->status === 'handed_over' && $rfqs->isNotEmpty())<div class="px-3 pt-2 small text-muted">Drafted automatically. You can send them after you accept and book this job order.</div>@endif
             @forelse($rfqs as $r)
@@ -199,7 +202,7 @@
             @if($active && $toOrder->isNotEmpty())
                 <form method="POST" action="{{ route('rfqs.store', $jo) }}" class="p-3 border-top">
                     @csrf
-                    <div class="small fw-semibold mb-1">Ask a supplier for these items</div>
+                    <div class="small fw-semibold mb-1">Or choose yourself: ask a supplier for these items</div>
                     <div class="small text-muted mb-2">Items with no RFQ yet are ticked. You can ask several suppliers for the same item to compare prices.</div>
                     @foreach($toOrder as $m)
                         @php $asked = $onRfq->get($m->key); @endphp

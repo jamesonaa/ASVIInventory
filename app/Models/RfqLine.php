@@ -7,11 +7,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RfqLine extends Model
 {
-    protected $fillable = ['rfq_id', 'line_key', 'item_id', 'description', 'spec', 'quantity', 'unit', 'unit_price', 'warranty'];
+    /** Where list_price came from when it is not the pricelist. */
+    public const TYPED_IN = 'Typed in';
+
+    /** list_price is what ASVI expects to pay; unit_price is what the supplier quoted. */
+    protected $fillable = ['rfq_id', 'line_key', 'item_id', 'description', 'spec', 'quantity', 'unit', 'unit_price', 'warranty', 'list_price', 'list_price_note'];
 
     protected function casts(): array
     {
-        return ['quantity' => 'decimal:2', 'unit_price' => 'decimal:2'];
+        return ['quantity' => 'decimal:2', 'unit_price' => 'decimal:2', 'list_price' => 'decimal:2'];
     }
 
     public function rfq(): BelongsTo

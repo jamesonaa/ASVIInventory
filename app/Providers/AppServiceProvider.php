@@ -10,8 +10,11 @@ use App\Models\User;
 use App\Policies\ItemPolicy;
 use App\Policies\MaterialRequestPolicy;
 use App\Services\Activity\ActivityRecorder;
+use App\Services\Bom\BomComparison;
+use App\Services\Bom\BomMatcher;
 use App\Services\Ledger\GoogleSheetsLedgerSource;
 use App\Services\Ledger\LedgerSource;
+use App\Services\Pricelist\Pricelist;
 use App\Services\Purchasing\ClaudePoDocumentReader;
 use App\Services\Purchasing\GeminiPoDocumentReader;
 use App\Services\Purchasing\PoDocumentReader;
@@ -57,6 +60,19 @@ class AppServiceProvider extends ServiceProvider
             (array) config('google_sheets.tabs'),
             (int) config('google_sheets.timeout_seconds', 30),
             $this->googleTokenFetcher(),
+        ));
+
+        $this->app->scoped(Pricelist::class, fn () => new Pricelist(
+            blank(config('google_sheets.pricelist_spreadsheet_id')) ? null : new GoogleSheetsLedgerSource(
+                (string) config('google_sheets.pricelist_spreadsheet_id'),
+                (string) config('google_sheets.credentials_path'),
+                [(string) config('google_sheets.pricelist_tab')],
+                (int) config('google_sheets.timeout_seconds', 30),
+                $this->googleTokenFetcher(),
+            ),
+            (string) config('google_sheets.pricelist_tab'),
+            $this->app->make(BomMatcher::class),
+            $this->app->make(BomComparison::class),
         ));
 
         $this->app->bind(DeliveryWriter::class, fn () => new GoogleSheetsDeliveryWriter(

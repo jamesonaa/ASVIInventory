@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\JobOrder;
 use App\Models\Rfq;
 use App\Models\RfqEmail;
+use App\Models\RfqLine;
 use App\Models\Supplier;
 use App\Services\JobOrders\JobOrderService;
+use App\Services\Pricelist\Pricelist;
 use App\Services\Rfq\RfqDrafter;
 use App\Services\Rfq\RfqMailer;
 use App\Services\Rfq\RfqSender;
@@ -55,6 +57,95 @@ class RfqController extends Controller
         return redirect()->route('rfqs.show', $rfq)->with('success', "{$rfq->rfq_no} for {$rfq->supplier->name} is ready to check.");
     }
 
+    /** Cheapest supplier per item from the pricelist, to check and change before the RFQs are made. */
+    public function auto(Request $request, JobOrder $jobOrder, Pricelist $pricelist): View|RedirectResponse
+    {
+        if (! $jobOrder->isActive()) {
+            return redirect()->route('job-orders.show', $jobOrder)->with('error', "{$jobOrder->job_order_no} is {$jobOrder->statusLabel()}.");
+        }
+        $problem = $pricelist->refresh($request->boolean('refresh'));
+        $asked = $jobOrder->rfqs()->open()->where('status', '!=', Rfq::STATUS_DRAFT)->with(['supplier', 'lines'])->get()
+            ->flatMap(fn (Rfq $r) => $r->lines->map(fn (RfqLine $l) => ['key' => $l->line_key, 'supplier' => $r->supplier->name]))
+            ->groupBy('key')->map(fn ($rows) => $rows->pluck('supplier')->unique()->implode(', '));
+
+        return view('rfqs.auto', [
+            'jo' => $jobOrder,
+            'rows' => $jobOrder->materials()->filter(fn (object $m) => $m->to_order > 0)->values()->map(function (object $m) use ($pricelist, $asked): object {
+                $offers = $pricelist->offersFor($m);
+
+                return (object) ['material' => $m, 'offers' => $offers, 'pick' => $offers->firstWhere('fits', true), 'maybe' => $pricelist->maybeCheaper($offers), 'asked' => $asked->get($m->key)];
+            }),
+            'suppliers' => Supplier::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'readAt' => $pricelist->readAt(),
+            'problem' => $problem,
+        ]);
+    }
+
+    /** Make one draft RFQ per chosen supplier. */
+    public function autoStore(Request $request, JobOrder $jobOrder, Pricelist $pricelist, RfqDrafter $drafter, JobOrderService $jobOrders): RedirectResponse
+    {
+        $data = $request->validate([
+            'lines' => ['required', 'array'],
+            'lines.*.key' => ['required', 'string', 'max:60'],
+            'lines.*.include' => ['nullable', 'boolean'],
+            'lines.*.from' => ['nullable', 'string', 'max:40'],
+            'lines.*.price' => ['nullable', 'numeric', 'gt:0', 'max:999999999'],
+        ], ['lines.*.price.*' => 'Enter a price above zero, or leave it empty.']);
+
+        if ($pricelist->readAt() === null) {
+            $pricelist->refresh();
+        }
+        $suppliers = Supplier::query()->where('is_active', true)->get()->keyBy('id');
+        $choices = [];
+        $errors = [];
+        foreach ($data['lines'] as $i => $line) {
+            if (empty($line['include'])) {
+                continue;
+            }
+            // "list:<key>" is a pricelist row, "supplier:<id>" a supplier chosen by hand.
+            [$kind, $id] = array_pad(explode(':', $line['from'] ?? '', 2), 2, '');
+            $offer = $kind === 'list' ? $pricelist->find($id) : null;
+            $supplier = $suppliers->get($offer['supplier_id'] ?? ($kind === 'supplier' ? (int) $id : 0));
+            if ($supplier === null) {
+                $errors["lines.{$i}.from"] = $kind === 'list' ? 'This price is no longer in the pricelist. Choose again.' : 'Choose a supplier, or untick this item.';
+
+                continue;
+            }
+            $price = isset($line['price']) ? round((float) $line['price'], 2) : null;
+            $details = ['list_price' => $price, 'list_price_note' => $price === null ? null : ($offer !== null && $price === $offer['price']
+                ? mb_substr(implode(', ', array_filter(['Pricelist', $offer['list_date'], $offer['vat']])), 0, 120) : RfqLine::TYPED_IN)];
+            // The BOQ only says "DC MCB 20A": tell the supplier which of their products is meant.
+            if ($offer !== null && ! str_starts_with($line['key'], 'item-')) {
+                $details['spec'] = $offer['product'];
+            }
+            $choices[$line['key']] = ['supplier' => $supplier, 'details' => $details];
+        }
+        if ($errors !== [] || $choices === []) {
+            throw ValidationException::withMessages($errors ?: ['lines' => 'Tick at least one item.']);
+        }
+
+        $rfqs = DB::transaction(function () use ($jobOrder, $choices, $drafter, $jobOrders) {
+            $jobOrder = $jobOrders->lock($jobOrder);
+            if (! $jobOrder->isActive()) {
+                throw ValidationException::withMessages(['lines' => "{$jobOrder->job_order_no} is {$jobOrder->statusLabel()}."]);
+            }
+            $stillNeeded = $jobOrder->materials()->filter(fn (object $m) => $m->to_order > 0)->keys()->flip()->all();
+            $choices = array_intersect_key($choices, $stillNeeded);
+            if ($choices === []) {
+                throw ValidationException::withMessages(['lines' => 'These items no longer have to be ordered.']);
+            }
+
+            return $drafter->assign($jobOrder, $choices);
+        }, attempts: 3);
+
+        $covered = RfqLine::query()->whereHas('rfq', fn ($q) => $q->open()->where('job_order_id', $jobOrder->id))->pluck('line_key');
+        $left = $jobOrder->materials()->filter(fn (object $m) => $m->to_order > 0)->except($covered)->pluck('description');
+
+        return redirect()->to(route('job-orders.show', $jobOrder).'#rfqs')
+            ->with($left->isEmpty() ? [] : ['info' => 'Still without an RFQ: '.$left->implode(', ').'.'])
+            ->with('success', ($rfqs->count() === 1 ? 'This RFQ is' : 'These RFQs are').' ready to check: '.$rfqs->map(fn (Rfq $r) => "{$r->rfq_no} for {$r->supplier->name}")->implode(', ').'.');
+    }
+
     public function show(Request $request, Rfq $rfq, RfqSender $sender, RfqMailer $mailer): View
     {
         $rfq->load(['supplier', 'jobOrder', 'lines.item', 'emails.sender']);
@@ -77,6 +168,7 @@ class RfqController extends Controller
             'lines' => ['array'],
             'lines.*.spec' => ['nullable', 'string', 'max:500'],
             'lines.*.remove' => ['nullable', 'boolean'],
+            'lines.*.list_price' => ['nullable', 'numeric', 'gt:0', 'max:999999999'],
         ]);
         if (! $rfq->isDraft()) {
             return back()->with('error', 'This RFQ was already sent, so it can no longer be changed.');
@@ -86,7 +178,16 @@ class RfqController extends Controller
             $rfq->update(['reply_by' => $data['reply_by'] ?? null, 'notes' => $data['notes'] ?? null]);
             foreach ($rfq->lines as $line) {
                 $row = $data['lines'][$line->id] ?? [];
-                ! empty($row['remove']) ? $line->delete() : $line->update(['spec' => $row['spec'] ?? null]);
+                if (! empty($row['remove'])) {
+                    $line->delete();
+
+                    continue;
+                }
+                $line->fill(['spec' => $row['spec'] ?? null, 'list_price' => $row['list_price'] ?? null]);
+                if ($line->isDirty('list_price')) {
+                    $line->list_price_note = $line->list_price === null ? null : RfqLine::TYPED_IN;
+                }
+                $line->save();
             }
         });
         if (! $rfq->lines()->exists()) {

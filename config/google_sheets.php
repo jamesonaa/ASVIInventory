@@ -12,6 +12,13 @@ return [
     'credentials_path' => env('GOOGLE_SERVICE_ACCOUNT_JSON', storage_path('app/private/google-service-account.json')),
 
     /*
+     | Google sign-in, for organizations that block service-account keys: a "Desktop app" OAuth client file,
+     | then `php artisan asvi:google-login` once. Ignored while a service-account key exists.
+     */
+    'oauth_client_path' => env('GOOGLE_OAUTH_CLIENT_JSON', storage_path('app/private/google-oauth-client.json')),
+    'oauth_token_path' => storage_path('app/private/google-oauth-token'),
+
+    /*
      | Tabs read on every sync.
      */
     'tabs' => ['Items', 'Lists', 'Beginning Inventory', 'Deliveries', 'Issued', 'Adjustments', 'Stock On Hand'],

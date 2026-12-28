@@ -99,6 +99,9 @@ Material Requests still work.
 
 **Setup**
 1. Put the service-account key at `storage/app/private/google-service-account.json` (never commit it) and share the sheet with that account's email as **Viewer**.
+   If your organization blocks service-account keys, save a **Desktop app** OAuth client file as
+   `storage/app/private/google-oauth-client.json` and run `php artisan asvi:google-login` once instead.
+   The app then acts as the Google account that signed in, which needs Editor access to the sheet.
 2. Optional `.env` overrides: `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_SHEETS_SYNC_MINUTES`, `INVENTORY_SHEET_IS_MASTER`.
 
 **Commands**

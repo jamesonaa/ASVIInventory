@@ -15,9 +15,11 @@ use App\Services\Purchasing\ClaudePoDocumentReader;
 use App\Services\Purchasing\GeminiPoDocumentReader;
 use App\Services\Purchasing\PoDocumentReader;
 use App\Services\Sheets\DeliveryWriter;
+use App\Services\Sheets\GoogleOAuth;
 use App\Services\Sheets\GoogleSheetsDeliveryWriter;
 use App\Services\Sheets\GoogleSheetsIssueWriter;
 use App\Services\Sheets\IssueWriter;
+use Closure;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -29,23 +31,32 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(GoogleOAuth::class, fn () => new GoogleOAuth(
+            (string) config('google_sheets.oauth_client_path'),
+            (string) config('google_sheets.oauth_token_path'),
+            (int) config('google_sheets.timeout_seconds', 30),
+        ));
+
         $this->app->bind(LedgerSource::class, fn () => new GoogleSheetsLedgerSource(
             (string) config('google_sheets.spreadsheet_id'),
             (string) config('google_sheets.credentials_path'),
             (array) config('google_sheets.tabs'),
             (int) config('google_sheets.timeout_seconds', 30),
+            $this->googleTokenFetcher(),
         ));
 
         $this->app->bind(DeliveryWriter::class, fn () => new GoogleSheetsDeliveryWriter(
             (string) config('google_sheets.spreadsheet_id'),
             (string) config('google_sheets.credentials_path'),
             (int) config('google_sheets.timeout_seconds', 30),
+            $this->googleTokenFetcher(),
         ));
 
         $this->app->bind(IssueWriter::class, fn () => new GoogleSheetsIssueWriter(
             (string) config('google_sheets.spreadsheet_id'),
             (string) config('google_sheets.credentials_path'),
             (int) config('google_sheets.timeout_seconds', 30),
+            $this->googleTokenFetcher(),
         ));
 
         $this->app->bind(PoDocumentReader::class, fn () => config('services.po_scan.provider') === 'gemini'
@@ -59,6 +70,16 @@ class AppServiceProvider extends ServiceProvider
                 (string) (config('services.po_scan.model') ?: 'claude-opus-5-5'),
                 (int) config('services.po_scan.timeout_seconds', 120),
             ));
+    }
+
+    /** A service-account key wins when present; otherwise the Google sign-in is used, if there is one. */
+    private function googleTokenFetcher(): ?Closure
+    {
+        $google = $this->app->make(GoogleOAuth::class);
+
+        return ! is_file((string) config('google_sheets.credentials_path')) && $google->isConnected()
+            ? fn (): string => $google->accessToken()
+            : null;
     }
 
     /**

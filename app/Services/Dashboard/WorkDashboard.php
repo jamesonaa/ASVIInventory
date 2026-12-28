@@ -161,9 +161,10 @@ class WorkDashboard
         return Rfq::query()->where('status', $status)->whereHas('jobOrder', fn (Builder $q) => $q->whereIn('status', JobOrder::ACTIVE_STATUSES));
     }
 
+    /** They can be sent only once the job order is booked, see RfqSender. */
     private function rfqsToSend(): Builder
     {
-        return $this->rfqs(Rfq::STATUS_DRAFT);
+        return $this->rfqs(Rfq::STATUS_DRAFT)->whereHas('jobOrder', fn (Builder $q) => $q->where('status', JobOrder::STATUS_BOOKED));
     }
 
     private function lateReplies(): Builder

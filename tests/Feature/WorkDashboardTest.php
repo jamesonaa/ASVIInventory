@@ -50,7 +50,8 @@ class WorkDashboardTest extends TestCase
 
     public function test_the_secretary_sees_bookings_rfqs_and_orders_to_follow_up(): void
     {
-        $jo = $this->jobOrder('JO-1', JobOrder::STATUS_HANDED_OVER);
+        $this->rfq('RFQ-EARLY', $this->jobOrder('JO-NEW', JobOrder::STATUS_HANDED_OVER), Rfq::STATUS_DRAFT); // sent only after booking
+        $jo = $this->jobOrder('JO-1', JobOrder::STATUS_BOOKED);
         $this->rfq('RFQ-SEND', $jo, Rfq::STATUS_DRAFT);
         $this->rfq('RFQ-LATE', $jo, Rfq::STATUS_SENT, ['reply_by' => today()->subDay()]);
         $this->rfq('RFQ-TODAY', $jo, Rfq::STATUS_SENT, ['reply_by' => today()]);
@@ -59,8 +60,8 @@ class WorkDashboardTest extends TestCase
         $this->po('PO-FINE', ['expected_date' => today()]);
         $this->jobOrder('JO-DRAFT', JobOrder::STATUS_DRAFT);
 
-        $page = $this->dashboard($this->account(Role::SLUG_SECRETARY))->assertDontSee('RFQ-DEAD')->assertDontSee('JO-DRAFT')->assertDontSee('New job order');
-        $this->assertSame(['To book' => 1, 'RFQs to send' => 1, 'Waiting for suppliers' => 2, 'Quoted, no PO yet' => 0, 'POs on the way' => 2, 'Active projects' => 1], $this->counts($page));
+        $page = $this->dashboard($this->account(Role::SLUG_SECRETARY))->assertDontSee('RFQ-DEAD')->assertDontSee('RFQ-EARLY')->assertDontSee('JO-DRAFT')->assertDontSee('New job order');
+        $this->assertSame(['To book' => 1, 'RFQs to send' => 1, 'Waiting for suppliers' => 2, 'Quoted, no PO yet' => 0, 'POs on the way' => 2, 'Active projects' => 2], $this->counts($page));
         $this->assertSame(['Follow up', 'Follow up', 'Book', 'Send'], $page->viewData('actions')->pluck('do')->all(), 'late ones first');
         $page->assertSee('1 past the reply-by date')->assertSee('1 past the delivery date');
     }

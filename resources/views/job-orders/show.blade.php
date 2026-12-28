@@ -10,6 +10,7 @@
     use App\Models\Item;
     $fmt = fn ($q, $u) => Item::formatQuantity($q, $u);
     $active = $jo->isActive();
+    $booking = $isSecretary && $jo->status === 'handed_over';
     $toOrder = $materials->filter(fn ($m) => $m->to_order > 0);
     $onRfq = $rfqs->where('status', '!=', 'cancelled')->flatMap(fn ($r) => $r->lines->map(fn ($l) => ['key' => $l->line_key, 'supplier' => $r->supplier->name]))->groupBy('key');
     $quoted = $rfqs->where('status', 'replied');
@@ -46,9 +47,6 @@
             @if($isOwner && $active)
                 <a href="{{ route('job-orders.revise.form', $jo) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil me-1"></i>Revise BOQ</a>
             @endif
-            @if($isSecretary && $jo->status === 'handed_over')
-                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#returnModal">Return to owner</button>
-            @endif
             @if($isWarehouse && $jo->status === 'booked' && $setAside)
                 <a href="{{ route('job-orders.deliver.form', $jo) }}" class="btn btn-sm btn-asvi-primary"><i class="bi bi-truck me-1"></i>Deliver</a>
             @endif
@@ -65,43 +63,9 @@
     @endif
 
     {{-- Secretary: accept and book --}}
-    @if($isSecretary && $jo->status === 'handed_over')
-        @php $choice = old('client_choice', $sameClients->isEmpty() ? 'new' : ''); @endphp
-        <form method="POST" action="{{ route('job-orders.book', $jo) }}" class="asvi-card p-3 mb-3" id="bookForm">
-            @csrf
-            <h3 class="h5 fw-bold">Accept and book</h3>
-            @if($sameClients->isNotEmpty())
-                <p class="small mb-2">A client with a similar name is already on file. Is it the same client?</p>
-                @foreach($sameClients as $c)
-                    <div class="form-check"><input class="form-check-input" type="radio" name="client_choice" id="client{{ $c->id }}" value="{{ $c->id }}" required @checked($choice === (string) $c->id)>
-                        <label class="form-check-label" for="client{{ $c->id }}">Yes, it is <strong>{{ $c->name }}</strong> <span class="text-muted small">{{ implode(' · ', array_filter([$c->site_address ?? $c->address, $c->contact_mobile])) }}</span></label></div>
-                @endforeach
-                <div class="form-check mb-2"><input class="form-check-input" type="radio" name="client_choice" id="clientNew" value="new" required @checked($choice === 'new')>
-                    <label class="form-check-label" for="clientNew">No, make a new client profile</label></div>
-            @else
-                <input type="hidden" name="client_choice" value="new">
-            @endif
-            <div class="row g-2" id="clientFields">
-                @foreach([['name', 'Client name', $jo->client_name, 150], ['contact_person', 'Contact person', $jo->contact_person, 120], ['contact_mobile', 'Mobile no.', $jo->contact_mobile, 40], ['email', 'Email', $jo->client_email, 150], ['address', 'Client address', $jo->client_address, 255], ['site_address', 'Site address', $jo->site_address, 255]] as [$name, $label, $value, $max])
-                    <div class="col-12 col-md-4">
-                        <label class="form-label small fw-semibold mb-1" for="b_{{ $name }}">{{ $label }}</label>
-                        <input type="{{ $name === 'email' ? 'email' : 'text' }}" id="b_{{ $name }}" name="{{ $name }}" value="{{ old($name, $value) }}" maxlength="{{ $max }}" class="form-control form-control-sm @error($name) is-invalid @enderror">
-                    </div>
-                @endforeach
-            </div>
-            <div class="row g-2 mt-1 align-items-end">
-                <div class="col-12 col-md-6">
-                    <label class="form-label small fw-semibold mb-1" for="project_id">Project</label>
-                    <select id="project_id" name="project_id" class="form-select form-select-sm">
-                        <option value="">New project {{ $jo->project_no }}</option>
-                        @foreach($projects as $p)<option value="{{ $p->id }}" @selected((string) old('project_id') === (string) $p->id)>Existing: {{ $p->name }}</option>@endforeach
-                    </select>
-                </div>
-                <div class="col-12 col-md-6 text-end"><button class="btn btn-asvi-primary"><i class="bi bi-check2-circle me-1"></i>Accept and book</button></div>
-            </div>
-        </form>
-    @endif
-
+    @if($booking)
+        @include('job-orders._book-form')
+    @else
     <div class="asvi-card mb-3">
         <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
             <span class="fw-bold small">Details</span>
@@ -117,6 +81,7 @@
             @endforeach
         </dl>
     </div>
+    @endif
 
     {{-- Lines typed by hand need a catalog item before they can be set aside, received or delivered --}}
     @if($canLink && $jo->lines->contains(fn ($l) => $l->item_id === null))

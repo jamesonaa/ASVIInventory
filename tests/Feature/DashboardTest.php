@@ -29,8 +29,9 @@ class DashboardTest extends TestCase
 
         $adminRes = $this->actingAs($admin)->get(route('dashboard'));
         $adminRes->assertStatus(200)
-            ->assertSee('Total Items')
+            ->assertSee('Active projects')
             ->assertSee('Operations Calendar')
+            ->assertDontSee('Total Items')
             ->assertDontSee('Requests to approve')
             ->assertDontSee('Waiting for action')
             ->assertDontSee('Recent movements');
@@ -57,7 +58,7 @@ class DashboardTest extends TestCase
         $deletedItem = Item::query()->where('sku', 'ASVI-INV-0001')->firstOrFail();
         $deletedItem->delete();
 
-        $res = $this->actingAs($admin)->get(route('dashboard'));
+        $res = $this->actingAs($admin)->get(route('dashboard.inventory'));
         $res->assertStatus(200);
 
         $summary = $res->viewData('summary');
@@ -107,7 +108,7 @@ class DashboardTest extends TestCase
         Item::query()->delete();
         Project::query()->delete();
 
-        $res = $this->actingAs($admin)->get(route('dashboard'));
+        $res = $this->actingAs($admin)->get(route('dashboard.inventory'));
         $res->assertStatus(200)
             ->assertSee('No active items to chart yet.')
             ->assertSee('No stock balances to chart yet.');

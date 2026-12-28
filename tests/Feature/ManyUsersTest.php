@@ -32,9 +32,9 @@ class ManyUsersTest extends TestCase
         $locked = [
             Role::SLUG_STAFF => ['admin.index', 'warehouse.dashboard', 'purchase-orders.index', 'job-orders.index', 'rfqs.index', 'clients.index'],
             Role::SLUG_CREW_LEAD => ['admin.index', 'transaction-history.index', 'bom.index', 'purchase-orders.index', 'rfqs.index'],
-            Role::SLUG_PROJECT_OWNER => ['admin.index', 'dashboard', 'items.index', 'rfqs.index', 'purchase-orders.index'],
-            Role::SLUG_SECRETARY => ['admin.index', 'dashboard', 'items.index', 'warehouse.dashboard'],
-            Role::SLUG_TECHNICAL => ['admin.index', 'dashboard', 'items.index', 'rfqs.index', 'purchase-orders.index'],
+            Role::SLUG_PROJECT_OWNER => ['admin.index', 'dashboard.inventory', 'items.index', 'rfqs.index', 'purchase-orders.index'],
+            Role::SLUG_SECRETARY => ['admin.index', 'dashboard.inventory', 'items.index', 'warehouse.dashboard'],
+            Role::SLUG_TECHNICAL => ['admin.index', 'dashboard.inventory', 'items.index', 'rfqs.index', 'purchase-orders.index'],
         ];
         foreach ($locked as $role => $routes) {
             $page = $this->actingAs($this->account($role))->get(route('portal.index'))->assertOk()->assertDontSee('bi-lock-fill');
@@ -47,13 +47,19 @@ class ManyUsersTest extends TestCase
 
     public function test_stock_totals_and_the_calendar_need_their_own_access(): void
     {
-        $this->actingAs($this->account(Role::SLUG_ADMIN))->get(route('dashboard'))->assertOk()->assertSee('Total Items')->assertSee('Operations Calendar');
-        $this->actingAs($this->account(Role::SLUG_STAFF))->get(route('dashboard'))->assertOk()->assertSee('Total Items')->assertDontSee('Operations Calendar');
-        $this->actingAs($this->account(Role::SLUG_STAFF, ['items', 'calendar']))->get(route('dashboard'))->assertOk()->assertSee('Operations Calendar');
+        // The stock figures are the dashboard of accounts that only have the inventory, and a page of their own for the others.
+        $this->actingAs($this->account(Role::SLUG_ADMIN))->get(route('dashboard'))->assertOk()->assertDontSee('Total Items')->assertSee('Operations Calendar')->assertSee(route('dashboard.inventory'));
+        $this->get(route('dashboard.inventory'))->assertOk()->assertSee('Total Items')->assertSee('Stock Overview')->assertDontSee('Operations Calendar');
+        $this->actingAs($this->account(Role::SLUG_STAFF))->get(route('dashboard'))->assertOk()->assertSee('Total Items')->assertDontSee('Operations Calendar')->assertDontSee('Stock Overview');
+        $this->actingAs($this->account(Role::SLUG_STAFF, ['items', 'calendar']))->get(route('dashboard'))->assertOk()->assertSee('Total Items')->assertSee('Operations Calendar');
+        foreach ([Role::SLUG_PROJECT_OWNER, Role::SLUG_SECRETARY, Role::SLUG_TECHNICAL] as $role) {
+            $this->actingAs($this->account($role))->get(route('dashboard'))->assertOk()->assertDontSee('Total Items')->assertDontSee('Stock Volume')->assertSee('Operations Calendar');
+            $this->get(route('dashboard.inventory'))->assertForbidden();
+        }
 
-        // Without the inventory there is no dashboard: they go to what they do have.
-        $this->actingAs($this->account(Role::SLUG_SECRETARY))->get(route('dashboard'))->assertRedirect(route('calendar.index'));
-        $this->actingAs($this->account(Role::SLUG_SECRETARY, ['rfqs', 'job_orders.view']))->get(route('dashboard'))->assertRedirect(route('portal.index'));
+        // Nothing for a dashboard: they go to what they do have.
+        $this->actingAs($this->account(Role::SLUG_SECRETARY, ['calendar']))->get(route('dashboard'))->assertRedirect(route('calendar.index'));
+        $this->actingAs($this->account(Role::SLUG_SECRETARY, ['clients']))->get(route('dashboard'))->assertRedirect(route('portal.index'));
     }
 
     public function test_the_calendar_shows_each_account_only_its_own_kind_of_work(): void

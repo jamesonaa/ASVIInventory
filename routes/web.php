@@ -37,6 +37,7 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
 
     Route::get('/', [PortalController::class, 'index'])->name('portal.index');
     Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('sheet.autosync')->name('dashboard');
+    Route::get('/dashboard/inventory', [DashboardController::class, 'inventory'])->middleware(['access:items', 'sheet.autosync'])->name('dashboard.inventory');
 
     Route::get('/account/password', [PasswordController::class, 'edit'])->name('account.password.edit');
     Route::put('/account/password', [PasswordController::class, 'update'])->name('account.password.update');

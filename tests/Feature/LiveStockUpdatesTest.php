@@ -63,7 +63,7 @@ class LiveStockUpdatesTest extends TestCase
     public function test_dashboards_mark_their_live_parts_and_load_the_refresher(): void
     {
         config(['google_sheets.auto_sync_on_open' => false]);
-        $this->actingAs($this->admin())->get(route('dashboard'))->assertOk()
+        $this->actingAs($this->admin())->get(route('dashboard.inventory'))->assertOk()
             ->assertSee('data-live-refresh="dash-summary"', false)
             ->assertSee('data-live-refresh="dash-chart-data"', false)
             ->assertSee('js/asvi-live-refresh.js', false)

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Dashboard\WorkDashboard;
 use App\Support\Access;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -101,6 +102,18 @@ class User extends Authenticatable
     public function canUse(string|array $areas): bool
     {
         return array_intersect((array) $areas, $this->areas()) !== [];
+    }
+
+    /** Something to show on the Dashboard: their work, or the stock figures. */
+    public function hasDashboard(): bool
+    {
+        return $this->canUse([...WorkDashboard::AREAS, 'items']);
+    }
+
+    /** The stock figures have their own page when the Dashboard already shows other work. */
+    public function hasStockOverview(): bool
+    {
+        return $this->canUse('items') && $this->canUse(WorkDashboard::AREAS);
     }
 
     /** Warehouse Staff have their own menu and start page, unless an Admin chose their access box by box. */

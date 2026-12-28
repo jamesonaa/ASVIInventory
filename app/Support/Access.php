@@ -49,7 +49,7 @@ class Access
             'roles' => [Role::SLUG_WAREHOUSE],
         ],
         'items' => [
-            'group' => 'Inventory', 'label' => 'Inventory list', 'hint' => 'Items, stock, QR codes and the Dashboard.',
+            'group' => 'Inventory', 'label' => 'Inventory list', 'hint' => 'Items, stock, QR codes and the stock overview.',
             'roles' => [Role::SLUG_STAFF, Role::SLUG_CREW_LEAD, Role::SLUG_WAREHOUSE],
         ],
         'items.edit' => [

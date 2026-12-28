@@ -6,13 +6,18 @@ use App\Models\Category;
 use App\Models\Item;
 use App\Models\Role;
 use App\Services\Calendar\OperationsCalendar;
+use App\Services\Dashboard\WorkDashboard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request, OperationsCalendar $calendar): View|RedirectResponse
+    /** Longest "Needs your action" list; the boxes above it lead to the rest. */
+    private const ACTIONS_SHOWN = 8;
+
+    /** Each account's own work. One that only has the inventory gets the Stock Overview here instead. */
+    public function index(Request $request, OperationsCalendar $calendar, WorkDashboard $work): View|RedirectResponse
     {
         $user = $request->user();
 
@@ -20,11 +25,37 @@ class DashboardController extends Controller
         if ($user->usesWarehouseMenu()) {
             return redirect()->route('warehouse.dashboard');
         }
-
-        // It is all stock figures; without the inventory an account goes to what it does have.
-        if (! $user->canUse('items')) {
-            return redirect()->route($user->canUse('calendar') ? 'calendar.index' : 'portal.index');
+        if (! $user->canUse(WorkDashboard::AREAS)) {
+            return $user->canUse('items') ? $this->inventory($request, $calendar)
+                : redirect()->route($user->canUse('calendar') ? 'calendar.index' : 'portal.index');
         }
+
+        $actions = $work->actions($user);
+
+        return view('dashboard.index', [
+            'tiles' => $work->tiles($user),
+            'hasActions' => $user->canUse(WorkDashboard::ACTION_AREAS),
+            'actions' => $actions->take(self::ACTIONS_SHOWN),
+            'moreActions' => max(0, $actions->count() - self::ACTIONS_SHOWN),
+            'upcoming' => $work->upcoming($user),
+            'quickActions' => array_values(array_filter([
+                ['label' => 'New job order', 'icon' => 'bi-plus-lg', 'url' => route('job-orders.create'), 'allowed' => $user->canUse('job_orders.create')],
+                ['label' => 'New purchase order', 'icon' => 'bi-receipt', 'url' => route('purchase-orders.create'), 'allowed' => $user->canUse('purchase_orders')],
+                ['label' => 'Receive from PO', 'icon' => 'bi-box-arrow-in-down', 'url' => route('warehouse.receive.index'), 'allowed' => $user->canUse('warehouse')],
+                ['label' => 'Deliver', 'icon' => 'bi-truck', 'url' => route('warehouse.deliver.index'), 'allowed' => $user->canUse('warehouse')],
+            ], fn (array $action) => $action['allowed'])),
+            ...($user->canUse('calendar') ? $calendar->forMonth($request->string('month')->toString(), $user) : []),
+        ]);
+    }
+
+    /** Stock figures and charts, for accounts with the inventory. */
+    public function inventory(Request $request, OperationsCalendar $calendar): View|RedirectResponse
+    {
+        $user = $request->user();
+        if ($user->usesWarehouseMenu()) {
+            return redirect()->route('warehouse.dashboard');
+        }
+        $isDashboard = ! $user->canUse(WorkDashboard::AREAS);
 
         // 1. Summary Card Aggregates (soft-deleted items excluded automatically by SoftDeletes)
         $itemCounts = Item::query()
@@ -102,8 +133,8 @@ class DashboardController extends Controller
             ],
         ];
 
-        // 3. Month-View Calendar (supplier deliveries, projects by status, and logged activity)
-        $calendarData = $user->canUse('calendar') ? $calendar->forMonth($request->string('month')->toString(), $user) : [];
+        // 3. Month-View Calendar, unless it is already on the account's dashboard (supplier deliveries, projects by status, and logged activity)
+        $calendarData = $isDashboard && $user->canUse('calendar') ? $calendar->forMonth($request->string('month')->toString(), $user) : [];
 
         // Quick Actions with role access metadata
         $quickActions = [
@@ -134,7 +165,8 @@ class DashboardController extends Controller
             ],
         ];
 
-        return view('dashboard.index', [
+        return view('dashboard.inventory', [
+            'heading' => $isDashboard ? 'Dashboard' : 'Stock Overview',
             'summary' => $summary,
             'pieChart' => $pieChart,
             'barChart' => $barChart,

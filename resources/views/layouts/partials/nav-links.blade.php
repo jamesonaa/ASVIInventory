@@ -92,8 +92,8 @@
     // Dashboard is listed with the modules, as on the Home page.
     // Home is listed with the modules so it can sit in the groups below.
     // Change Password is in the account menu (sidebar footer / phone top bar), not here.
-    // Admin has no Calendar link: the same calendar is on the Dashboard.
-    $navModules = collect($portalModules)->keyBy('key')->when($navUser?->isAdmin(), fn ($m) => $m->forget('calendar'))
+    // The calendar is on the Dashboard; it has its own link only for accounts without one.
+    $navModules = collect($portalModules)->keyBy('key')->when($navUser?->hasDashboard(), fn ($m) => $m->forget('calendar'))
         ->put('home', [
             'key' => 'home',
             'title' => 'Home',
@@ -106,7 +106,14 @@
             'title' => 'Dashboard',
             'icon' => 'bi-speedometer2',
             'url' => route('dashboard'),
-            'allowed' => (bool) $navUser?->canUse('items'),
+            'allowed' => (bool) $navUser?->hasDashboard(),
+        ])
+        ->put('stock-overview', [
+            'key' => 'stock-overview',
+            'title' => 'Stock Overview',
+            'icon' => 'bi-bar-chart',
+            'url' => route('dashboard.inventory'),
+            'allowed' => (bool) $navUser?->hasStockOverview(),
         ]);
 
     // Visual grouping only - keep in step with the groups in portal/index.blade.php.
@@ -114,7 +121,7 @@
         'Overview' => ['home', 'dashboard', 'calendar', 'transaction-history'],
         'Projects' => $navJobKeys,
         'Stock in & out' => ['purchase-orders', 'warehouse'],
-        'Inventory' => ['item-catalog', 'project-materials', 'bom-check', 'material-request', 'physical-count'],
+        'Inventory' => ['stock-overview', 'item-catalog', 'project-materials', 'bom-check', 'material-request', 'physical-count'],
     ];
     $navSettings = ['admin-settings'];
 
@@ -138,6 +145,7 @@
             $isActive = request()->is('coming-soon/' . $navModule['key'])
                 || ($navModule['key'] === 'home' && request()->routeIs('portal.index'))
                 || ($navModule['key'] === 'dashboard' && request()->routeIs('dashboard'))
+                || ($navModule['key'] === 'stock-overview' && request()->routeIs('dashboard.inventory'))
                 || (in_array($navModule['key'], ['calendar', ...$navJobKeys], true) && request()->routeIs($navModule['key'].'.*'))
                 || ($navModule['key'] === 'item-catalog' && request()->routeIs('items.*', 'categories.*', 'suppliers.*'))
                 || ($navModule['key'] === 'warehouse' && request()->routeIs('warehouse.*'))

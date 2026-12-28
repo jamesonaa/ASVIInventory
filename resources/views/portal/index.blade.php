@@ -20,9 +20,13 @@
     $moduleCards = collect($modules)->keyBy('key')->put('dashboard', [
         'key' => 'dashboard',
         'title' => 'Dashboard',
-        'description' => 'Summary metrics, low-stock alerts, and recent stock movements.',
+        'description' => 'Your work, projects and dates.',
         'icon' => 'bi-speedometer2',
         'url' => route('dashboard'),
+        'allowed' => auth()->user()->hasDashboard(),
+    ])->put('low-stock', [
+        'key' => 'low-stock',
+        'title' => auth()->user()->hasStockOverview() ? 'Stock Overview' : 'Dashboard',
         'allowed' => auth()->user()->canUse('items'),
     ]);
 
@@ -35,7 +39,8 @@
         ['key' => 'warehouse',           'icon' => 'bi-truck',         'title' => 'Receives and delivers',      'text' => 'PO receiving, site dispatch, and QR scanning.'],
         ['key' => 'project-materials',   'icon' => 'bi-buildings',     'title' => 'Knows project usage',        'text' => 'Tracks and exports materials issued per project.'],
         ['key' => 'bom-check',           'icon' => 'bi-list-check',    'title' => 'Checks a BOQ for you',       'text' => 'Instant stock status: green, amber, or red.'],
-        ['key' => 'dashboard',           'icon' => 'bi-speedometer2',  'title' => 'Warns on low stock',         'text' => 'Flags items below minimum stock levels.'],
+        ['key' => 'dashboard',           'icon' => 'bi-speedometer2',  'title' => 'Shows what needs you', 'text' => 'Your own tasks and projects, in one place.'],
+        ['key' => 'low-stock',           'icon' => 'bi-bar-chart',     'title' => 'Warns on low stock',         'text' => 'Flags items below minimum stock levels.'],
         ['key' => 'calendar',            'icon' => 'bi-calendar-week', 'title' => 'Keeps the schedule',         'text' => 'Unified calendar for deliveries and project timelines.'],
         ['key' => 'material-request',    'icon' => 'bi-clipboard-check', 'title' => 'Handles site requests',    'text' => 'Submit and track field material requests.'],
         ['key' => 'physical-count',      'icon' => 'bi-search',        'title' => 'Double-checks the count',    'text' => 'Compares shelf counts with system records.'],
@@ -47,7 +52,7 @@
             return null;
         }
 
-        return $skill + ['page' => $skill['key'] === 'calendar' && auth()->user()->isAdmin() ? 'Dashboard' : $module['title']];
+        return $skill + ['page' => $skill['key'] === 'calendar' && auth()->user()->hasDashboard() ? 'Dashboard' : $module['title']];
     })->filter()->push([
         'key' => 'account', 'icon' => 'bi-shield-lock', 'title' => 'Keeps your account safe',
         'text' => 'Update your account password anytime.', 'page' => 'Change Password',

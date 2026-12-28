@@ -9,10 +9,9 @@ use App\Models\JobOrderLine;
 use App\Models\Project;
 use App\Models\Supplier;
 use App\Models\User;
-use App\Services\Bom\BomComparison;
-use App\Services\Bom\BomMatcher;
 use App\Services\Delivering\DeliveryService;
 use App\Services\JobOrders\JobOrderService;
+use App\Services\Pricelist\Pricelist;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -26,7 +25,7 @@ class JobOrderController extends Controller
 {
     private const UNITS = ['pc', 'set', 'unit', 'pair', 'pack', 'box', 'roll', 'm', 'kg', 'lot'];
 
-    public function __construct(private readonly JobOrderService $service) {}
+    public function __construct(private readonly JobOrderService $service, private readonly Pricelist $pricelist) {}
 
     public function index(Request $request): View
     {
@@ -80,7 +79,7 @@ class JobOrderController extends Controller
         return $this->saveForm($request, $jobOrder);
     }
 
-    public function show(Request $request, JobOrder $jobOrder, BomMatcher $matcher): View
+    public function show(Request $request, JobOrder $jobOrder): View
     {
         $this->visible($request, $jobOrder);
         /** @var User $user */
@@ -90,7 +89,6 @@ class JobOrderController extends Controller
         $isSecretary = $user->canUse('job_orders.book');
         $isOwner = $this->isOwner($request, $jobOrder);
         $canBuy = $user->canUse('rfqs');
-        $canLink = ($isSecretary || $isOwner) && $jobOrder->status !== JobOrder::STATUS_CANCELLED;
 
         return view('job-orders.show', [
             'jo' => $jobOrder,
@@ -100,12 +98,9 @@ class JobOrderController extends Controller
             'isWarehouse' => $user->canUse('warehouse'),
             'canBuy' => $canBuy,
             'canSeeConforme' => $isSecretary || $isOwner,
-            'canLink' => $canLink,
-            // Best guesses for lines typed by hand, so matching one is a single click.
-            'guesses' => $canLink
-                ? $jobOrder->lines->whereNull('item_id')->mapWithKeys(fn (JobOrderLine $l) => [$l->id => $matcher->candidates($l->description, $l->section, null, 1)->firstWhere('score', '>=', BomMatcher::MIN_SCORE)['item'] ?? null])
-                : collect(),
-            'items' => $canLink && $jobOrder->lines->contains(fn (JobOrderLine $l) => $l->item_id === null) ? $this->itemOptions() : collect(),
+            // The secretary and the warehouse work from the BOM; the BOQ stays with the project owner and technical.
+            'seesBoq' => $isOwner || $user->canUse('job_orders.boq'),
+            'seesPrices' => $user->seesSupplierPrices(),
             'sameClients' => $isSecretary && $jobOrder->status === JobOrder::STATUS_HANDED_OVER ? $this->clientsLike($jobOrder->client_name) : collect(),
             'projects' => $isSecretary && $jobOrder->status === JobOrder::STATUS_HANDED_OVER ? Project::query()->orderBy('name')->get(['id', 'name', 'code']) : collect(),
             'rfqs' => $canBuy ? $jobOrder->rfqs()->with(['supplier', 'lines'])->orderBy('id')->get() : collect(),
@@ -188,30 +183,10 @@ class JobOrderController extends Controller
     {
         $this->owned($request, $jobOrder);
         $data = $request->validate(['reason' => ['required', 'string', 'max:500']] + $this->lineRules(), ['reason.required' => 'Write why the BOQ changed.']);
-        $jobOrder = $this->service->revise($jobOrder, $request->user(), trim($data['reason']), $this->lines($data['lines']));
+        $jobOrder = $this->service->revise($jobOrder, $request->user(), trim($data['reason']), $this->lines($data['lines'], $jobOrder));
 
         return redirect()->route('job-orders.show', $jobOrder)
             ->with('success', "Revision {$jobOrder->revision} saved. The set-aside items and the unsent RFQs were updated.");
-    }
-
-    public function linkLine(Request $request, JobOrder $jobOrder, JobOrderLine $line, BomComparison $units): RedirectResponse
-    {
-        $this->ownedOrBooked($request, $jobOrder);
-        abort_unless($line->job_order_id === $jobOrder->id, 404);
-        $data = $request->validate(['item' => ['required', 'string', 'max:300'], 'quantity' => ['nullable', 'numeric', 'gt:0', 'max:9999999']]);
-
-        $item = Item::query()->where('is_active', true)->where('sku', trim(explode('|', $data['item'])[0]))->first();
-        if ($item === null) {
-            throw ValidationException::withMessages(['item' => 'Pick an item from the list.']);
-        }
-        // 100 meters is not 100 rolls: ask for the amount in the item's own unit.
-        $quantity = isset($data['quantity']) ? (float) $data['quantity'] : null;
-        if ($units->unitsDiffer($line->unit, $item->unit) && $quantity === null) {
-            throw ValidationException::withMessages(['quantity' => "{$line->description}: the BOQ says {$line->quantityLabel()} {$line->unit}, but {$item->name} is counted per {$item->unit}. Enter how many {$item->unit} that is."]);
-        }
-        $this->service->linkItem($jobOrder, $line, $item, $units->unitsDiffer($line->unit, $item->unit) ? $quantity : null);
-
-        return redirect()->route('job-orders.show', $jobOrder)->with('success', "Matched to {$item->sku} {$item->name}.");
     }
 
     public function checkStock(Request $request, JobOrder $jobOrder): RedirectResponse
@@ -285,16 +260,19 @@ class JobOrderController extends Controller
 
     private function form(JobOrder $jobOrder, string $mode): View
     {
+        $problem = $this->pricelist->refresh();
+
         return view('job-orders.form', [
             'jo' => $jobOrder,
             'mode' => $mode,
-            'items' => $this->itemOptions(),
+            'products' => $this->pricelist->products(),
+            'problem' => $problem,
             'units' => self::UNITS,
             'sections' => ['Main Components', 'Mounting System', 'Protection Devices', 'Wires & Conduits', 'Consumables'],
             'lines' => $jobOrder->exists
                 ? $jobOrder->lines()->with('item')->get()->map(fn (JobOrderLine $l) => [
                     'section' => $l->section,
-                    'item' => $l->item ? "{$l->item->sku} | {$l->item->name}" : $l->description,
+                    'item' => $l->item->name ?? $l->description,
                     'qty' => $l->quantityLabel(),
                     'unit' => $l->unit,
                 ])->all()
@@ -329,7 +307,7 @@ class JobOrderController extends Controller
             'conforme.max' => 'The CONFORME file is too big (15 MB max).',
         ]);
 
-        $lines = $this->lines($data['lines']);
+        $lines = $this->lines($data['lines'], $jobOrder);
         $details = array_map($this->clean(...), collect($data)->except(['lines', 'conforme'])->all());
         if ($request->hasFile('conforme')) {
             $file = $request->file('conforme');
@@ -364,23 +342,34 @@ class JobOrderController extends Controller
         ];
     }
 
-    /** @return list<array{section: ?string, item_id: ?int, description: string, unit: string, quantity: float}> */
-    private function lines(array $rows): array
+    /**
+     * Every item comes from the General Pricelist, under its title there. A line this job order already had may stay.
+     *
+     * @return list<array{section: ?string, item_id: ?int, description: string, unit: string, quantity: float}>
+     */
+    private function lines(array $rows, ?JobOrder $jobOrder): array
     {
-        $bySku = Item::query()->where('is_active', true)->get(['id', 'sku', 'name', 'unit'])->keyBy(fn (Item $i) => strtoupper($i->sku));
+        $rows = array_filter($rows, fn (array $row) => trim((string) ($row['item'] ?? '')) !== '' || filled($row['qty'] ?? null));
+        $kept = collect($jobOrder?->lines()->with('item')->get())->keyBy(fn (JobOrderLine $l) => Pricelist::titleKey($l->item->name ?? $l->description))
+            ->map(fn (JobOrderLine $l) => ['title' => $l->description, 'item_id' => $l->item_id, 'unit' => $l->unit]);
+        $known = fn (string $text) => $this->pricelist->products()->get(Pricelist::titleKey($text)) ?? $kept->get(Pricelist::titleKey($text));
+        // Perhaps it was added to the sheet a minute ago.
+        if (collect($rows)->contains(fn (array $row) => filled($row['item'] ?? null) && $known($row['item']) === null)) {
+            $this->pricelist->refresh(true);
+        }
+
         $lines = [];
         $errors = [];
         $n = 0;
         foreach ($rows as $i => $row) {
-            $text = trim((string) ($row['item'] ?? ''));
-            if ($text === '' && blank($row['qty'] ?? null)) {
-                continue;
-            }
             $n++;
-            $item = $bySku->get(strtoupper(trim(explode('|', $text)[0])));
-            $unit = $item->unit ?? trim((string) ($row['unit'] ?? ''));
+            $text = trim((string) ($row['item'] ?? ''));
+            $product = $known($text);
+            $unit = $product['unit'] ?? trim((string) ($row['unit'] ?? ''));
             if ($text === '') {
-                $errors["lines.{$i}.item"] = "Line {$n}: enter the item.";
+                $errors["lines.{$i}.item"] = "Line {$n}: choose the item.";
+            } elseif ($product === null) {
+                $errors["lines.{$i}.item"] = "Line {$n}: \"{$text}\" is not in the General Pricelist. Choose an item from the list, or add it to the General Pricelist first.";
             } elseif (blank($row['qty'] ?? null) || round((float) $row['qty'], 4) <= 0) {
                 $errors["lines.{$i}.qty"] = "Line {$n}: enter the quantity.";
             } elseif ($unit === '') {
@@ -388,8 +377,8 @@ class JobOrderController extends Controller
             } else {
                 $lines[] = [
                     'section' => $this->clean($row['section'] ?? null),
-                    'item_id' => $item?->id,
-                    'description' => $item->name ?? $text,
+                    'item_id' => $product['item_id'],
+                    'description' => $product['title'],
                     'unit' => $unit,
                     'quantity' => round((float) $row['qty'], 4),
                 ];
@@ -403,11 +392,6 @@ class JobOrderController extends Controller
         }
 
         return $lines;
-    }
-
-    private function itemOptions()
-    {
-        return Item::query()->where('is_active', true)->orderBy('sku')->get(['id', 'sku', 'name', 'unit']);
     }
 
     private function clientsLike(string $name)

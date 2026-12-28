@@ -11,6 +11,7 @@ use App\Models\SheetSyncRun;
 use App\Models\StockTransaction;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\JobOrders\JobOrderService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -107,12 +108,26 @@ class LedgerSyncService
             } else {
                 $run->save();
                 DB::commit();
+                $this->tellJobOrders();
             }
 
             return $run;
         } catch (Throwable $e) {
             DB::rollBack();
             throw $e;
+        }
+    }
+
+    /** New or renamed items may be what a job order is waiting for. A problem here must not undo the sync. */
+    private function tellJobOrders(): void
+    {
+        if ($this->counts['items_created'] + $this->counts['items_updated'] === 0) {
+            return;
+        }
+        try {
+            app(JobOrderService::class)->linkNewItems();
+        } catch (Throwable $e) {
+            report($e);
         }
     }
 

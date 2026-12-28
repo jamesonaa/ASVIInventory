@@ -24,6 +24,10 @@ class Access
             'group' => 'Projects', 'label' => 'See all job orders', 'hint' => 'Materials and status, no prices.',
             'roles' => [Role::SLUG_SECRETARY, Role::SLUG_TECHNICAL],
         ],
+        'job_orders.boq' => [
+            'group' => 'Projects', 'label' => 'See the BOQ', 'hint' => 'The approved BOQ and its revisions. Without this box, only the BOM.',
+            'roles' => [Role::SLUG_TECHNICAL], 'needs' => 'job_orders.view',
+        ],
         'job_orders.book' => [
             'group' => 'Projects', 'label' => 'Book job orders', 'hint' => 'Accept, return or cancel, open the signed CONFORME, edit clients.',
             'roles' => [Role::SLUG_SECRETARY], 'needs' => 'job_orders.view',
@@ -37,12 +41,16 @@ class Access
             'roles' => [Role::SLUG_WAREHOUSE, Role::SLUG_PROJECT_OWNER, Role::SLUG_SECRETARY, Role::SLUG_TECHNICAL],
         ],
         'rfqs' => [
-            'group' => 'Buying', 'label' => 'RFQs and supplier prices', 'hint' => 'Email suppliers, record quotations, supplier contacts.',
+            'group' => 'Buying', 'label' => 'RFQs', 'hint' => 'Make and email RFQs, supplier contacts. No prices.',
             'roles' => [Role::SLUG_SECRETARY], 'needs' => 'job_orders.view',
         ],
         'purchase_orders' => [
-            'group' => 'Buying', 'label' => 'Purchase orders', 'hint' => 'See and add POs, with prices.',
+            'group' => 'Buying', 'label' => 'Purchase orders', 'hint' => 'See and add POs. No prices.',
             'roles' => [Role::SLUG_WAREHOUSE, Role::SLUG_SECRETARY],
+        ],
+        'supplier_prices' => [
+            'group' => 'Buying', 'label' => 'Supplier prices', 'hint' => 'What each item costs: on RFQs and POs. Records quotations and compares suppliers.',
+            'roles' => [],
         ],
         'warehouse' => [
             'group' => 'Warehouse', 'label' => 'Receive and deliver', 'hint' => 'Changes stock and writes to the Google Sheet. Sees booked job orders.',
@@ -61,8 +69,8 @@ class Access
             'roles' => [Role::SLUG_STAFF, Role::SLUG_CREW_LEAD, Role::SLUG_WAREHOUSE],
         ],
         'bom_check' => [
-            'group' => 'Inventory', 'label' => 'BOM check', 'hint' => 'Compare a BOQ file with stock.',
-            'roles' => [Role::SLUG_STAFF, Role::SLUG_WAREHOUSE],
+            'group' => 'Inventory', 'label' => 'BOM check', 'hint' => 'Upload a BOQ file and compare it with stock.',
+            'roles' => [],
         ],
         'stock_records' => [
             'group' => 'Inventory', 'label' => 'Transaction history', 'hint' => 'Every stock movement.',

@@ -104,6 +104,12 @@ class User extends Authenticatable
         return array_intersect((array) $areas, $this->areas()) !== [];
     }
 
+    /** What ASVI pays its suppliers: Admin only, unless the box is ticked for the account. */
+    public function seesSupplierPrices(): bool
+    {
+        return $this->canUse('supplier_prices');
+    }
+
     /** Something to show on the Dashboard: their work, or the stock figures. */
     public function hasDashboard(): bool
     {

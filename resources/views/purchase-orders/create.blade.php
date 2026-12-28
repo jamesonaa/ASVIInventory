@@ -65,7 +65,7 @@
         @if($prefill !== [])
             <input type="hidden" name="rfq_id" value="{{ old('rfq_id', $prefill['rfq_id']) }}">
             <div class="alert alert-info small py-2">
-                Filled in from the quotation for <strong>{{ $prefill['rfq_no'] }}</strong>. Unit prices include VAT. Check everything before saving.
+                Filled in from the quotation for <strong>{{ $prefill['rfq_no'] }}</strong>. {{ $seesPrices ? 'Unit prices include VAT.' : 'The quoted prices are added when you save.' }} Check everything before saving.
                 @if($prefill['lines'] === []) <strong>There is nothing left to order from this quotation.</strong> @endif
                 @if($prefill['not_in_catalog'] !== []) <br>Not added because they are not matched to the Item List yet: {{ implode(', ', $prefill['not_in_catalog']) }}. @endif
             </div>
@@ -250,8 +250,10 @@
             <div class="row g-2 d-none d-md-flex small fw-semibold text-muted mb-1">
                 <div class="col-md">Item description</div>
                 <div class="col-md-2 text-end">Qty ordered</div>
+                @if($seesPrices)
                 <div class="col-md-2 text-end">Unit price (PHP)</div>
                 <div class="col-md-2 text-end">Amount (PHP)</div>
+                @endif
                 <div class="col-auto" style="width: 2.75rem;"></div>
             </div>
             <div id="linesBox" class="mb-2">
@@ -268,10 +270,12 @@
                                 <span class="input-group-text po-line-unit px-1 justify-content-center small">–</span>
                             </div>
                         </div>
+                        @if($seesPrices)
                         <div class="col col-md-2">
                             <input type="number" name="lines[{{ $i }}][price]" value="{{ $line['price'] ?? '' }}" min="0" step="0.01" inputmode="decimal" class="form-control text-end po-price @error('lines.'.$i.'.price') is-invalid @enderror" placeholder="Unit price" aria-label="Unit price in pesos">
                         </div>
                         <div class="col-12 col-md-2 order-last order-md-0 text-end po-amount small fw-semibold">0.00</div>
+                        @endif
                         <div class="col-auto">
                             <button type="button" class="btn btn-outline-danger remove-line" aria-label="Remove line"><i class="bi bi-x-lg"></i></button>
                         </div>
@@ -283,7 +287,7 @@
             </div>
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="addLine"><i class="bi bi-plus-lg me-1"></i>Add item</button>
-                <div>Total PO amount (PHP): <span class="po-total" id="poTotal">0.00</span></div>
+                @if($seesPrices)<div>Total PO amount (PHP): <span class="po-total" id="poTotal">0.00</span></div>@endif
             </div>
         </div>
 
@@ -330,6 +334,7 @@
 <script src="{{ asset('js/asvi-qr-scanner.js') }}"></script>
 <script>
 (function () {
+    const seesPrices = @json($seesPrices);
     const box = document.getElementById('linesBox');
     const units = {};
     document.querySelectorAll('#itemOptions option').forEach(function (o) { units[o.value] = o.dataset.unit || ''; });
@@ -338,15 +343,16 @@
     function recalc() {
         let total = 0;
         box.querySelectorAll('.po-line').forEach(function (row) {
+            const unit = units[row.querySelector('.po-item').value];
+            row.querySelector('.po-line-unit').textContent = unit || '–';
+            if (!seesPrices) return;
             const qty = parseFloat(row.querySelector('.po-qty').value) || 0;
             const price = parseFloat(row.querySelector('.po-price').value) || 0;
             const amount = Math.round(qty * price * 100) / 100;
             total += amount;
             row.querySelector('.po-amount').textContent = peso.format(amount);
-            const unit = units[row.querySelector('.po-item').value];
-            row.querySelector('.po-line-unit').textContent = unit || '–';
         });
-        document.getElementById('poTotal').textContent = peso.format(total);
+        if (seesPrices) document.getElementById('poTotal').textContent = peso.format(total);
     }
 
     let next = box.querySelectorAll('.po-line').length;
@@ -355,8 +361,8 @@
         row.className = 'row g-2 align-items-center wh-line po-line';
         row.innerHTML = '<div class="col-12 col-md"><input type="text" name="lines[' + next + '][item]" list="itemOptions" class="form-control po-item" autocomplete="off" placeholder="Item" aria-label="Item"></div>'
             + '<div class="col-5 col-md-2"><div class="input-group"><input type="number" name="lines[' + next + '][qty]" min="0" step="any" inputmode="decimal" class="form-control text-end po-qty" placeholder="Qty" aria-label="Quantity ordered"><span class="input-group-text po-line-unit px-1 justify-content-center small">–</span></div></div>'
-            + '<div class="col col-md-2"><input type="number" name="lines[' + next + '][price]" min="0" step="0.01" inputmode="decimal" class="form-control text-end po-price" placeholder="Unit price" aria-label="Unit price in pesos"></div>'
-            + '<div class="col-12 col-md-2 order-last order-md-0 text-end po-amount small fw-semibold">0.00</div>'
+            + (!seesPrices ? '' : '<div class="col col-md-2"><input type="number" name="lines[' + next + '][price]" min="0" step="0.01" inputmode="decimal" class="form-control text-end po-price" placeholder="Unit price" aria-label="Unit price in pesos"></div>'
+            + '<div class="col-12 col-md-2 order-last order-md-0 text-end po-amount small fw-semibold">0.00</div>')
             + '<div class="col-auto"><button type="button" class="btn btn-outline-danger remove-line" aria-label="Remove line"><i class="bi bi-x-lg"></i></button></div>';
         box.appendChild(row);
         next++;
@@ -404,7 +410,7 @@
             const item = row.querySelector('.po-item'), qty = row.querySelector('.po-qty'), price = row.querySelector('.po-price');
             if (l.item) { item.value = l.item; mark(item); } else { item.classList.add('is-invalid'); item.placeholder = 'Pick the item'; item.addEventListener('input', function () { item.classList.remove('is-invalid'); }, { once: true }); }
             if (l.qty) { qty.value = l.qty; mark(qty); }
-            if (l.price) { price.value = l.price; mark(price); }
+            if (l.price && price) { price.value = l.price; mark(price); }
             const note = document.createElement('div');
             note.className = 'col-12 po-readas mt-0';
             note.textContent = 'On the PO: ' + l.read_as;
@@ -566,7 +572,7 @@
         qrResult.className = 'small mt-2 text-success';
         qrResult.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>' + esc(msg) + '. Scan the next one, or press Done.';
         toast.className = 'small mb-2 text-success';
-        toast.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>' + esc(msg) + '. Enter the quantity and unit price.';
+        toast.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>' + esc(msg) + (seesPrices ? '. Enter the quantity and unit price.' : '. Enter the quantity.');
         if (!qrModal.classList.contains('show')) r.row.querySelector('.po-qty').focus();
         else qrModal.dataset.focusRow = Array.from(box.children).indexOf(r.row);
     }

@@ -46,13 +46,14 @@ class PurchaseOrderController extends Controller
     {
         return view('purchase-orders.create', [
             'prefill' => $this->fromQuotation($request),
+            'seesPrices' => $request->user()->seesSupplierPrices(),
             'scanEnabled' => $reader->isConfigured(),
             'suppliers' => Supplier::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'contact_person', 'phone', 'address']),
             'items' => Item::query()->where('is_active', true)->orderBy('sku')->get(['id', 'sku', 'name', 'unit']),
         ]);
     }
 
-    /** Form values taken from a supplier's quotation (?rfq=), for the accounts that may see supplier prices. */
+    /** Form values taken from a supplier's quotation (?rfq=), for the accounts that work with RFQs. */
     private function fromQuotation(Request $request): array
     {
         $rfq = $request->user()->canUse('rfqs')
@@ -81,7 +82,7 @@ class PurchaseOrderController extends Controller
                 ->map(fn (RfqLine $l) => [
                     'item' => "{$l->item->sku} | {$l->item->name}",
                     'qty' => (string) (float) min((float) $l->quantity, $materials->get($l->line_key)->to_order),
-                    'price' => number_format($l->unitPriceVatInc(), 2, '.', ''),
+                    'price' => $request->user()->seesSupplierPrices() ? number_format($l->unitPriceVatInc(), 2, '.', '') : '',
                 ])->values()->all(),
             'not_in_catalog' => $rfq->lines->filter(fn (RfqLine $l) => $l->unit_price !== null && $l->item === null)->pluck('description')->all(),
         ];
@@ -136,6 +137,10 @@ class PurchaseOrderController extends Controller
             'site_contact' => 'site contact (technical team)',
         ]);
 
+        $seesPrices = $request->user()->seesSupplierPrices();
+        // Without price access the price comes from the quotation, or is added later by someone who has it.
+        $quoted = $seesPrices || empty($data['rfq_id']) ? collect() : RfqLine::query()->with('rfq')->where('rfq_id', $data['rfq_id'])
+            ->whereNotNull('unit_price')->whereNotNull('item_id')->whereHas('rfq', fn ($q) => $q->where('status', Rfq::STATUS_REPLIED))->get()->keyBy('item_id');
         $bySku = Item::query()->where('is_active', true)->get(['id', 'sku', 'name', 'unit'])->keyBy(fn (Item $i) => strtoupper($i->sku));
         $lines = [];
         $errors = [];
@@ -168,13 +173,13 @@ class PurchaseOrderController extends Controller
 
                 continue;
             }
-            $price = $line['price'] ?? null;
-            if ($price === null || $price === '' || (float) $price <= 0) {
+            $price = $seesPrices ? ($line['price'] ?? null) : $quoted->get($item->id)?->unitPriceVatInc();
+            if ($seesPrices && ($price === null || $price === '' || (float) $price <= 0)) {
                 $errors["lines.{$i}.price"] = "Line {$n}: enter the unit price (PHP).";
 
                 continue;
             }
-            $lines[$item->id] = ['qty' => $qty, 'price' => round((float) $price, 2)];
+            $lines[$item->id] = ['qty' => $qty, 'price' => $price === null ? null : round((float) $price, 2)];
         }
         if ($errors === [] && $lines === []) {
             $errors['lines'] = 'Add at least one item.';
@@ -221,7 +226,7 @@ class PurchaseOrderController extends Controller
     {
         $purchaseOrder->load(['supplier', 'creator', 'items.item', 'receipts' => fn ($q) => $q->orderBy('received_date')->orderBy('id'), 'receipts.receiver', 'receipts.lines.item']);
 
-        return view('purchase-orders.show', ['po' => $purchaseOrder]);
+        return view('purchase-orders.show', ['po' => $purchaseOrder, 'seesPrices' => auth()->user()->seesSupplierPrices()]);
     }
 
     /**
@@ -254,6 +259,12 @@ class PurchaseOrderController extends Controller
             $why = $values['notes'] === [] ? '' : ' ('.rtrim($values['notes'][0], '.').'.)';
 
             return response()->json(['message' => 'Nothing could be read from this file'.$why.' Take the photo again in good light with the whole PO in the frame, or upload the PDF.'], 422);
+        }
+
+        if (! $request->user()->seesSupplierPrices()) {
+            // Notes can repeat an amount from the paper, so any note about money goes too.
+            $values['lines'] = array_map(fn (array $l) => ['price' => null] + $l, $values['lines']);
+            $values['notes'] = array_values(array_filter($values['notes'], fn (string $note) => ! preg_match('/\b(prices?|amounts?|totals?|php|pesos?|vat)\b|₱|\d[\d,]*\.\d{2}\b/iu', $note)));
         }
 
         return response()->json($values);
@@ -406,7 +417,20 @@ class PurchaseOrderController extends Controller
     {
         $purchaseOrder->load(['supplier', 'creator', 'items.item', 'receipts' => fn ($q) => $q->orderBy('received_date')->orderBy('id'), 'receipts.receiver', 'receipts.lines']);
 
-        return view('purchase-orders.print', ['po' => $purchaseOrder]);
+        return view('purchase-orders.print', ['po' => $purchaseOrder, 'seesPrices' => auth()->user()->seesSupplierPrices()]);
+    }
+
+    /** Add the prices to a PO that was entered by someone who does not see them. */
+    public function prices(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
+    {
+        $data = $request->validate(['prices' => ['required', 'array'], 'prices.*' => ['nullable', 'numeric', 'gt:0', 'max:999999999']]);
+        foreach ($purchaseOrder->items()->whereNull('unit_price')->get() as $line) {
+            if (isset($data['prices'][$line->id])) {
+                $line->update(['unit_price' => round((float) $data['prices'][$line->id], 2)]);
+            }
+        }
+
+        return redirect()->route('purchase-orders.show', $purchaseOrder)->with('success', 'The prices are saved.');
     }
 
     private function clean(?string $value): ?string

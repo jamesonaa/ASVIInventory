@@ -51,7 +51,8 @@
             'Approved by' => $po->approved_by_name,
             'Notes' => $po->notes,
         ];
-        $total = $po->totalAmount();
+        $total = $seesPrices ? $po->totalAmount() : null;
+        $unpriced = $seesPrices ? $po->items->whereNull('unit_price') : collect();
     @endphp
 
     <div class="asvi-card mb-3">
@@ -74,7 +75,7 @@
                     <div class="fw-semibold">{{ $line->item->name }}</div>
                     <div class="small text-muted">
                         Ordered {{ \App\Models\Item::formatQuantity($line->quantity_ordered, $line->item->unit) }} {{ $line->item->unit }}
-                        @if($line->unit_price !== null) &times; ₱{{ $peso($line->unit_price) }} = ₱{{ $peso($line->amount()) }} @endif
+                        @if($seesPrices && $line->unit_price !== null) &times; ₱{{ $peso($line->unit_price) }} = ₱{{ $peso($line->amount()) }} @endif
                         &middot; received {{ \App\Models\Item::formatQuantity($line->quantity_received, $line->item->unit) }}
                         @if($po->status !== 'cancelled')
                             &middot; <span class="fw-semibold">{{ \App\Models\Item::formatQuantity($line->remaining(), $line->item->unit) }} still incoming</span>
@@ -86,15 +87,17 @@
         </div>
         <div class="table-responsive d-none d-md-block">
             <table class="table asvi-table align-middle">
-                <thead><tr><th>Code</th><th>Item</th><th class="text-end">Ordered</th><th class="text-end">Unit price (PHP)</th><th class="text-end">Amount (PHP)</th><th class="text-end">Received</th><th class="text-end">Still incoming</th></tr></thead>
+                <thead><tr><th>Code</th><th>Item</th><th class="text-end">Ordered</th>@if($seesPrices)<th class="text-end">Unit price (PHP)</th><th class="text-end">Amount (PHP)</th>@endif<th class="text-end">Received</th><th class="text-end">Still incoming</th></tr></thead>
                 <tbody>
                     @foreach($po->items as $line)
                         <tr>
                             <td class="font-monospace">{{ $line->item->sku }}</td>
                             <td>{{ $line->item->name }}</td>
                             <td class="asvi-num">{{ \App\Models\Item::formatQuantity($line->quantity_ordered, $line->item->unit) }} {{ $line->item->unit }}</td>
+                            @if($seesPrices)
                             <td class="asvi-num">{{ $peso($line->unit_price) }}</td>
                             <td class="asvi-num">{{ $peso($line->amount()) }}</td>
+                            @endif
                             <td class="asvi-num">{{ \App\Models\Item::formatQuantity($line->quantity_received, $line->item->unit) }}</td>
                             <td class="asvi-num">{{ $po->status === 'cancelled' ? '—' : \App\Models\Item::formatQuantity($line->remaining(), $line->item->unit) }}</td>
                         </tr>
@@ -106,6 +109,20 @@
             </table>
         </div>
     </div>
+
+    @if($unpriced->isNotEmpty() && $po->status !== 'cancelled')
+        <form method="POST" action="{{ route('purchase-orders.prices', $po) }}" class="asvi-card mb-3">
+            @csrf @method('PUT')
+            <div class="px-3 py-2 border-bottom fw-bold small">Prices to add <span class="fw-normal text-muted">Entered by an account that does not see prices.</span></div>
+            <div class="p-3">
+                @foreach($unpriced as $line)
+                    <div class="row g-2 align-items-center mb-2"><label class="col-12 col-md small" for="price{{ $line->id }}">{{ $line->item->name }}</label>
+                        <div class="col-12 col-md-3"><input type="number" id="price{{ $line->id }}" name="prices[{{ $line->id }}]" value="{{ old('prices.'.$line->id) }}" min="0.01" step="0.01" class="form-control form-control-sm text-end" placeholder="Unit price (PHP)"></div></div>
+                @endforeach
+                <div class="text-end"><button class="btn btn-sm btn-asvi-primary">Save prices</button></div>
+            </div>
+        </form>
+    @endif
 
     <div class="asvi-card">
         <div class="px-3 py-2 border-bottom fw-bold small">Receiving record</div>

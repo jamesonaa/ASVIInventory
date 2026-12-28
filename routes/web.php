@@ -86,7 +86,6 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
     Route::middleware('access:job_orders.create,job_orders.book')->group(function (): void {
         Route::get('/job-orders/{jobOrder}/conforme', [JobOrderController::class, 'conforme'])->name('job-orders.conforme');
         Route::post('/job-orders/{jobOrder}/cancel', [JobOrderController::class, 'cancel'])->name('job-orders.cancel');
-        Route::post('/job-orders/{jobOrder}/lines/{line}/link', [JobOrderController::class, 'linkLine'])->name('job-orders.lines.link');
     });
     Route::middleware('access:job_orders.book')->group(function (): void {
         Route::post('/job-orders/{jobOrder}/book', [JobOrderController::class, 'book'])->name('job-orders.book');
@@ -95,19 +94,19 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
 
         Route::put('/clients/{client}', [ClientController::class, 'update'])->name('clients.update');
     });
-    // Requests for quotation (supplier prices)
+    // Requests for quotation. Prices show only to accounts with supplier_prices.
     Route::middleware('access:rfqs')->group(function (): void {
         Route::get('/rfqs', [RfqController::class, 'index'])->name('rfqs.index');
         Route::post('/job-orders/{jobOrder}/rfqs', [RfqController::class, 'store'])->name('rfqs.store');
         Route::get('/job-orders/{jobOrder}/auto-rfqs', [RfqController::class, 'auto'])->name('rfqs.auto');
         Route::post('/job-orders/{jobOrder}/auto-rfqs', [RfqController::class, 'autoStore'])->name('rfqs.auto.store');
-        Route::get('/job-orders/{jobOrder}/compare', [RfqController::class, 'compare'])->name('rfqs.compare');
+        Route::get('/job-orders/{jobOrder}/compare', [RfqController::class, 'compare'])->middleware('access:supplier_prices')->name('rfqs.compare');
         Route::get('/rfqs/{rfq}', [RfqController::class, 'show'])->name('rfqs.show');
         Route::put('/rfqs/{rfq}', [RfqController::class, 'update'])->name('rfqs.update');
         Route::get('/rfqs/{rfq}/pdf', [RfqController::class, 'pdf'])->name('rfqs.pdf');
         Route::post('/rfqs/{rfq}/send', [RfqController::class, 'send'])->middleware('throttle:20,1')->name('rfqs.send');
         Route::post('/rfqs/{rfq}/mark-sent', [RfqController::class, 'markSent'])->name('rfqs.mark-sent');
-        Route::post('/rfqs/{rfq}/reply', [RfqController::class, 'reply'])->name('rfqs.reply');
+        Route::post('/rfqs/{rfq}/reply', [RfqController::class, 'reply'])->middleware('access:supplier_prices')->name('rfqs.reply');
         Route::post('/rfqs/{rfq}/cancel', [RfqController::class, 'cancel'])->name('rfqs.cancel');
 
         Route::get('/supplier-contacts', [SupplierContactController::class, 'index'])->name('supplier-contacts.index');
@@ -129,6 +128,7 @@ Route::middleware(['auth', 'active', 'sheet.editable'])->group(function (): void
         Route::post('/purchase-orders/scan', [PurchaseOrderController::class, 'scan'])->middleware('throttle:20,1')->name('purchase-orders.scan');
         Route::post('/purchase-orders', [PurchaseOrderController::class, 'store'])->name('purchase-orders.store');
         Route::get('/purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'show'])->name('purchase-orders.show');
+        Route::put('/purchase-orders/{purchaseOrder}/prices', [PurchaseOrderController::class, 'prices'])->middleware('access:supplier_prices')->name('purchase-orders.prices');
         Route::get('/purchase-orders/{purchaseOrder}/print', [PurchaseOrderController::class, 'print'])->name('purchase-orders.print');
     });
 

@@ -35,9 +35,9 @@ class AccountAccessTest extends TestCase
     {
         $expected = [
             Role::SLUG_ADMIN => self::PAGES,
-            Role::SLUG_STAFF => ['items.index', 'qr.scan', 'categories.index', 'suppliers.index', 'project-materials.index', 'bom.index', 'transaction-history.index'],
+            Role::SLUG_STAFF => ['items.index', 'qr.scan', 'categories.index', 'suppliers.index', 'project-materials.index', 'transaction-history.index'],
             Role::SLUG_CREW_LEAD => ['items.index', 'qr.scan', 'project-materials.index'],
-            Role::SLUG_WAREHOUSE => ['job-orders.index', 'calendar.index', 'purchase-orders.index', 'warehouse.dashboard', 'items.index', 'qr.scan', 'project-materials.index', 'bom.index'],
+            Role::SLUG_WAREHOUSE => ['job-orders.index', 'calendar.index', 'purchase-orders.index', 'warehouse.dashboard', 'items.index', 'qr.scan', 'project-materials.index'],
             Role::SLUG_PROJECT_OWNER => ['job-orders.index', 'job-orders.create', 'clients.index', 'calendar.index'],
             Role::SLUG_SECRETARY => ['job-orders.index', 'clients.index', 'rfqs.index', 'supplier-contacts.index', 'calendar.index', 'purchase-orders.index'],
             Role::SLUG_TECHNICAL => ['job-orders.index', 'clients.index', 'calendar.index'],

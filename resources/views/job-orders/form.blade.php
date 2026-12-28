@@ -93,11 +93,12 @@
 
         <div class="asvi-card p-3 mb-3">
             <div class="jo-title">Approved BOQ</div>
-            <p class="small text-muted mb-3">Type the code or name and pick from the list. If an item is not on the list, type its full description and unit.</p>
+            <p class="small text-muted mb-3">Items come from the General Pricelist. Type part of the name and choose from the list. If an item is missing, add it to the General Pricelist first.</p>
+            @if($problem)<div class="alert alert-warning py-2 small">Could not read the General Pricelist just now: {{ $problem }} {{ $products->isEmpty() ? 'Items cannot be chosen until it can be read.' : 'The list below is from the last time it was read.' }}</div>@endif
             @error('lines')<div class="alert alert-danger py-2 small">{{ $message }}</div>@enderror
             <datalist id="itemOptions">
-                @foreach($items as $item)
-                    <option value="{{ $item->sku }} | {{ $item->name }}" data-unit="{{ $item->unit }}"></option>
+                @foreach($products as $product)
+                    <option value="{{ $product['title'] }}" data-unit="{{ $product['unit'] }}">{{ $product['about'] }}</option>
                 @endforeach
             </datalist>
             <datalist id="sectionOptions">@foreach($sections as $s)<option value="{{ $s }}"></option>@endforeach</datalist>

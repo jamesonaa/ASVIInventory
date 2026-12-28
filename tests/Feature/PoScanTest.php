@@ -79,9 +79,14 @@ class PoScanTest extends TestCase
             'notes_for_checker' => 'Cheque number is smudged.',
         ]);
 
-        $res = $this->actingAs($this->staff())->postJson(route('purchase-orders.scan'), [
+        $scan = fn (User $user) => $this->actingAs($user)->postJson(route('purchase-orders.scan'), [
             'document' => UploadedFile::fake()->create('po.pdf', 200, 'application/pdf'),
         ])->assertOk();
+        $hidden = $scan($this->staff())->assertJsonPath('lines.0.qty', 10)->assertJsonPath('lines.0.price', null)->getContent();
+        foreach (['6500', '65,000', '99,999'] as $price) {
+            $this->assertStringNotContainsString($price, $hidden, 'the warehouse does not see prices');
+        }
+        $res = $scan(User::factory()->create(['role_id' => Role::query()->where('slug', 'admin')->value('id'), 'is_active' => true]))->assertJsonPath('lines.0.price', 6500);
 
         $res->assertJsonPath('fields.po_number', 'PO-2026-0456')
             ->assertJsonPath('fields.order_date', '2026-12-09')

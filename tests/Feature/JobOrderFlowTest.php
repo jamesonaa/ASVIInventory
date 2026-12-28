@@ -13,8 +13,11 @@ use App\Models\RfqEmail;
 use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\Bom\BomComparison;
+use App\Services\Bom\BomMatcher;
 use App\Services\JobOrders\JobOrderService;
 use App\Services\Ledger\LedgerSource;
+use App\Services\Pricelist\Pricelist;
 use App\Services\Rfq\RfqMailer;
 use App\Services\Sheets\DeliveryWriter;
 use App\Services\Sheets\IssueWriter;
@@ -38,6 +41,11 @@ class JobOrderFlowTest extends TestCase
     public array $mails = [];
 
     public bool $mailFails = false;
+
+    /** @var list<string> pricelist titles that are not in the Item List */
+    public array $onlyInPricelist = ['Custom bracket', 'Special bracket', 'Tape', 'First', 'Added', 'Second'];
+
+    private User $admin;
 
     private User $owner;
 
@@ -107,6 +115,19 @@ class JobOrderFlowTest extends TestCase
             }
         });
 
+        // The General Pricelist holds every item name, as in the real sheets.
+        $this->app->bind(Pricelist::class, fn () => new Pricelist(new class($this) implements LedgerSource
+        {
+            public function __construct(private JobOrderFlowTest $test) {}
+
+            public function fetch(): array
+            {
+                return ['P' => [['Brand', 'Model', 'Description', 'Price', 'Supplier'], ...array_map(fn (string $title) => ['', '', $title, '', ''],
+                    [...Item::query()->pluck('name')->all(), ...$this->test->onlyInPricelist])]];
+            }
+        }, 'P', app(BomMatcher::class), app(BomComparison::class)));
+
+        $this->admin = $this->user(Role::SLUG_ADMIN);
         $this->owner = $this->user(Role::SLUG_PROJECT_OWNER);
         $this->secretary = $this->user(Role::SLUG_SECRETARY);
         $this->warehouse = $this->user(Role::SLUG_WAREHOUSE);
@@ -132,7 +153,7 @@ class JobOrderFlowTest extends TestCase
         return array_merge([
             'job_order_no' => JobOrder::nextJobOrderNo(), 'project_no' => JobOrder::nextProjectNo(), 'client_name' => 'Santos Residence',
             'site_address' => 'Lipa City', 'conforme' => UploadedFile::fake()->create('conforme.pdf', 20, 'application/pdf'), 'then' => 'handover',
-            'lines' => array_map(fn (array $l) => ['section' => $l[3] ?? 'Main Components', 'item' => $l[0] instanceof Item ? "{$l[0]->sku} | {$l[0]->name}" : $l[0], 'qty' => $l[1], 'unit' => $l[2] ?? ''], $lines),
+            'lines' => array_map(fn (array $l) => ['section' => $l[3] ?? 'Main Components', 'item' => $l[0] instanceof Item ? $l[0]->name : $l[0], 'qty' => $l[1], 'unit' => $l[2] ?? ''], $lines),
         ], $extra);
     }
 
@@ -369,23 +390,25 @@ class JobOrderFlowTest extends TestCase
         $rfqB = $jo->rfqs()->where('supplier_id', $this->supplierB->id)->sole();
         foreach ([[$rfqA, 'exclusive', 1000], [$rfqB, 'inclusive', 1100]] as [$rfq, $mode, $price]) {
             $this->actingAs($this->secretary)->post(route('rfqs.mark-sent', $rfq));
-            $this->actingAs($this->secretary)->post(route('rfqs.reply', $rfq), ['vat_mode' => $mode, 'quote_no' => 'Q-1', 'prices' => [$rfq->lines()->value('id') => ['unit_price' => $price, 'warranty' => '12 years']]])->assertSessionHasNoErrors();
+            $this->actingAs($this->admin)->post(route('rfqs.reply', $rfq), ['vat_mode' => $mode, 'quote_no' => 'Q-1', 'prices' => [$rfq->lines()->value('id') => ['unit_price' => $price, 'warranty' => '12 years']]])->assertSessionHasNoErrors();
         }
-        $this->actingAs($this->secretary)->get(route('rfqs.compare', $jo))->assertOk()->assertSee('1,120.00')->assertSee('1,100.00')->assertSee('12 years');
+        $this->actingAs($this->admin)->get(route('rfqs.compare', $jo))->assertOk()->assertSee('1,120.00')->assertSee('1,100.00')->assertSee('12 years');
 
-        // The PO form comes filled in; the warehouse account does not get the prices this way.
+        // The PO form comes filled in; only an account with supplier prices sees them.
+        $this->actingAs($this->admin)->get(route('purchase-orders.create', ['rfq' => $rfqB->id]))->assertOk()->assertSee('value="1100.00"', false);
         $this->actingAs($this->secretary)->get(route('purchase-orders.create', ['rfq' => $rfqB->id]))->assertOk()
-            ->assertSee('value="1100.00"', false)->assertSee('value="6"', false)->assertSee($jo->job_order_no);
+            ->assertDontSee('1100')->assertSee('value="6"', false)->assertSee($jo->job_order_no);
         $this->actingAs($this->warehouse)->get(route('purchase-orders.create', ['rfq' => $rfqB->id]))->assertOk()->assertDontSee('1100.00');
 
         $po = [
             'po_number' => 'PO-1', 'rfq_id' => $rfqB->id, 'job_order_no' => strtolower($jo->job_order_no), 'order_date' => now()->toDateString(), 'supplier_id' => $this->supplierB->id,
             'supplier_contact_person' => 'Ana', 'supplier_contact_mobile' => '09170000000', 'supplier_address' => 'Manila', 'deliver_to' => 'Lipa', 'expected_date' => now()->addDay()->toDateString(),
-            'payment_terms' => 'COD', 'site_contact' => 'Juan', 'approved_by_name' => 'President', 'lines' => [['item' => "{$this->panel->sku} | {$this->panel->name}", 'qty' => 6, 'price' => 1100]],
+            'payment_terms' => 'COD', 'site_contact' => 'Juan', 'approved_by_name' => 'President', 'lines' => [['item' => "{$this->panel->sku} | {$this->panel->name}", 'qty' => 6, 'price' => 5]],
         ];
         $this->actingAs($this->secretary)->post(route('purchase-orders.store'), $po)->assertSessionHasNoErrors();
         $order = PurchaseOrder::query()->where('po_number', 'PO-1')->sole();
         $this->assertSame($rfqB->id, $order->rfq_id);
+        $this->assertSame('1100.00', (string) $order->items()->value('unit_price'), 'the quoted price, not what a secretary posts');
         $this->assertEquals([6, 0], [$this->material($jo, $this->panel)->on_order, $this->material($jo, $this->panel)->to_order]);
 
         $this->actingAs($this->warehouse)->post(route('warehouse.receive.store', $order), [
@@ -441,18 +464,88 @@ class JobOrderFlowTest extends TestCase
         $this->assertEquals(2, (float) $jo->rfqs()->sole()->lines()->sole()->quantity);
     }
 
-    public function test_matching_a_typed_line_asks_for_the_amount_when_units_differ(): void
+    public function test_boq_items_only_come_from_the_general_pricelist(): void
     {
-        $this->sealant->forceFill(['unit' => 'roll'])->save();
-        $jo = $this->handedOver([['Black tape', 100, 'm']]);
-        $line = $jo->lines()->sole();
-        $sku = "{$this->sealant->sku} | {$this->sealant->name}";
+        $this->actingAs($this->owner)->get(route('job-orders.create'))->assertOk()
+            ->assertSee('General Pricelist')->assertSee('value="'.e($this->panel->name).'"', false)->assertSee('value="Custom bracket"', false);
 
-        $this->actingAs($this->secretary)->post(route('job-orders.lines.link', [$jo, $line]), ['item' => $sku])->assertSessionHasErrors('quantity');
-        $this->actingAs($this->secretary)->post(route('job-orders.lines.link', [$jo, $line]), ['item' => $sku, 'quantity' => 2])->assertSessionHasNoErrors();
+        $this->post(route('job-orders.store'), $this->form([['Something else', 1, 'pc']]))->assertSessionHasErrors('lines.0.item');
+        $this->assertSame(0, JobOrder::query()->count());
 
-        $this->assertEquals([2, 2], [$this->material($jo, $this->sealant)->needed, $this->material($jo, $this->sealant)->reserved]);
-        $this->assertStringContainsString('BOQ: 100 m', $line->fresh()->description);
+        // Added to the sheet a minute ago: found without waiting.
+        $this->onlyInPricelist[] = 'Something else';
+        $jo = $this->handedOver([['something  ELSE', 3, 'pc'], [$this->panel, 1]]);
+        $this->assertSame(['Something else', $this->panel->name], $jo->lines()->pluck('description')->all(), 'written as in the pricelist');
+        $this->assertSame([null, $this->panel->id], $jo->lines()->pluck('item_id')->all());
+
+        // A line the job order already had may stay when it is revised.
+        $this->onlyInPricelist = [];
+        $this->app->make('cache')->flush();
+        $this->actingAs($this->owner)->post(route('job-orders.revise', $jo), ['reason' => 'x', 'lines' => $this->form([['Something else', 4, 'pc'], ['Tape', 1, 'pc']])['lines']])->assertSessionHasErrors('lines.1.item')->assertSessionDoesntHaveErrors('lines.0.item');
+    }
+
+    public function test_an_item_added_to_the_item_list_later_is_found_without_anyone_matching_it(): void
+    {
+        $jo = $this->book($this->handedOver([['Custom bracket', 4, 'pc'], ['Tape', 2, 'pc']]));
+        $this->panel->forceFill(['name' => 'Custom Bracket'])->save();
+        $this->sealant->forceFill(['name' => 'Tape', 'unit' => 'roll'])->save();
+        app(JobOrderService::class)->linkNewItems();
+
+        $this->assertEquals([4, 0], [$this->material($jo, $this->panel)->reserved, $this->material($jo, $this->panel)->to_buy]);
+        $this->assertNull($jo->lines()->where('description', 'Tape')->value('item_id'), 'pieces are not rolls');
+    }
+
+    public function test_the_secretary_and_the_warehouse_work_from_the_bom_and_never_see_the_boq(): void
+    {
+        $jo = $this->book($this->handedOver([[$this->panel, 8], ['Custom bracket', 0.25, 'pc']]));
+        $this->actingAs($this->owner)->post(route('job-orders.revise', $jo), ['reason' => 'Bigger system', 'lines' => $this->form([[$this->panel, 9]])['lines']])->assertSessionHasNoErrors();
+
+        foreach ([$this->secretary, $this->warehouse] as $user) {
+            $this->actingAs($user)->get(route('job-orders.show', $jo))->assertOk()
+                ->assertSee('Materials (BOM)')->assertDontSee('BOQ')->assertDontSee('Bigger system')->assertDontSee('Match');
+            $this->get(route('job-orders.revise.form', $jo))->assertForbidden();
+            $this->get(route('bom.index'))->assertForbidden();
+            $this->followingRedirects()->get(route('portal.index'))->assertOk()->assertDontSee('BOQ')->assertDontSee('BOM Check');
+        }
+        foreach ([$this->owner, $this->user(Role::SLUG_TECHNICAL)] as $user) {
+            $this->actingAs($user)->get(route('job-orders.show', $jo))->assertOk()->assertSee('Approved BOQ')->assertSee('Bigger system');
+        }
+
+        // Also while it is not active, when there is no stock table to show.
+        $jo->update(['status' => JobOrder::STATUS_RETURNED]);
+        $this->actingAs($this->secretary)->get(route('job-orders.show', $jo))->assertOk()->assertDontSee('BOQ');
+    }
+
+    public function test_the_secretary_and_the_warehouse_never_see_what_an_item_costs(): void
+    {
+        $jo = $this->book($this->handedOver([[$this->panel, 16]]));
+        $rfq = $jo->rfqs()->sole();
+        $line = $rfq->lines()->sole();
+        $line->update(['list_price' => 7654.32]);
+
+        $this->actingAs($this->secretary)->get(route('rfqs.show', $rfq))->assertOk()->assertDontSee('7654')->assertDontSee('7,654')->assertDontSee('xpected price');
+        $this->put(route('rfqs.update', $rfq), ['lines' => [$line->id => ['spec' => 'x', 'list_price' => 1]]])->assertSessionHasNoErrors();
+        $this->assertSame('7654.32', $line->fresh()->list_price, 'saving the specs leaves the price alone');
+        $this->post(route('rfqs.mark-sent', $rfq));
+        $this->post(route('rfqs.reply', $rfq), ['vat_mode' => 'inclusive', 'prices' => [$line->id => ['unit_price' => 1]]])->assertForbidden();
+        $this->get(route('rfqs.compare', $jo))->assertForbidden();
+        $this->actingAs($this->admin)->post(route('rfqs.reply', $rfq), ['vat_mode' => 'inclusive', 'prices' => [$line->id => ['unit_price' => 8765.43]]])->assertSessionHasNoErrors();
+        $this->actingAs($this->secretary)->get(route('rfqs.show', $rfq))->assertOk()->assertSee('Create PO')->assertDontSee('8765')->assertDontSee('8,765');
+        $this->get(route('job-orders.show', $jo))->assertOk()->assertDontSee('Compare prices');
+
+        $po = PurchaseOrder::query()->create(['po_number' => 'PO-9', 'job_order_no' => $jo->job_order_no, 'supplier_id' => $this->supplierA->id, 'order_date' => now(), 'status' => 'open', 'created_by' => $this->admin->id]);
+        $priced = $po->items()->create(['item_id' => $this->panel->id, 'quantity_ordered' => 2, 'unit_price' => 8765.43]);
+        $blank = $po->items()->create(['item_id' => $this->sealant->id, 'quantity_ordered' => 2]);
+        foreach ([$this->secretary, $this->warehouse] as $user) {
+            foreach (['purchase-orders.show', 'purchase-orders.print'] as $page) {
+                $this->actingAs($user)->get(route($page, $po))->assertOk()->assertSee($this->panel->name)->assertDontSee('8,765')->assertDontSee('17,530')->assertDontSee('Unit price')->assertDontSee('TOTAL PO AMOUNT');
+            }
+            $this->get(route('purchase-orders.create'))->assertOk()->assertDontSee('Unit price (PHP)')->assertDontSee('Total PO amount');
+            $this->put(route('purchase-orders.prices', $po), ['prices' => [$blank->id => 5]])->assertForbidden();
+        }
+        $this->actingAs($this->admin)->get(route('purchase-orders.print', $po))->assertOk()->assertSee('8,765.43')->assertSee('17,530.86');
+        $this->put(route('purchase-orders.prices', $po), ['prices' => [$blank->id => 5, $priced->id => 1]])->assertSessionHasNoErrors();
+        $this->assertSame(['8765.43', '5.00'], [(string) $priced->fresh()->unit_price, (string) $blank->fresh()->unit_price]);
     }
 
     public function test_an_ordinary_delivery_cannot_take_stock_set_aside_for_a_job_order(): void

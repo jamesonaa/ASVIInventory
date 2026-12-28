@@ -49,7 +49,7 @@ class WorkDashboard
             $add('RFQs to send', $this->rfqsToSend()->count(), 'Check, then press Send', 'bi-envelope-paper', 'warning', route('rfqs.index', ['status' => Rfq::STATUS_DRAFT]));
             $late = $this->lateReplies()->count();
             $add('Waiting for suppliers', $this->rfqs(Rfq::STATUS_SENT)->count(), $late > 0 ? "{$late} past the reply-by date" : 'None late', 'bi-clock', $late > 0 ? 'danger' : 'info', route('rfqs.index', ['status' => Rfq::STATUS_SENT]));
-            $add('Quoted, no PO yet', $this->quotedWithoutPo()->count(), 'Compare and order', 'bi-tags', 'success', route('rfqs.index', ['status' => Rfq::STATUS_REPLIED]));
+            $add('Quoted, no PO yet', $this->quotedWithoutPo()->count(), $user->seesSupplierPrices() ? 'Compare and order' : 'Make the PO', 'bi-tags', 'success', route('rfqs.index', ['status' => Rfq::STATUS_REPLIED]));
         }
         if ($user->canUse(['purchase_orders', 'warehouse'])) {
             $late = $this->latePurchaseOrders()->count();

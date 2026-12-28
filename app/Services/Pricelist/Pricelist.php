@@ -16,10 +16,11 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Supplier prices from the General Pricelist Google Sheet (read only). The last good copy is kept, so a
- * lost connection or a changed header never leaves the secretary without prices.
+ * The General Pricelist Google Sheet (read only): the only source of item titles for a BOQ, and the supplier
+ * prices. The last good copy is kept, so a lost connection or a changed header never leaves anyone without it.
  *
  * @phpstan-type Offer array{key: string, supplier_id: int, supplier: string, product: string, price: float, compare: float, unit: ?string, vat: string, availability: ?string, in_stock: bool, fits: bool, list_date: ?string, notes: ?string}
+ * @phpstan-type Product array{title: string, about: string, item_id: ?int, unit: ?string}
  */
 class Pricelist
 {
@@ -29,7 +30,7 @@ class Pricelist
 
     public const VAT_NOT_STATED = 'VAT not stated';
 
-    private const CACHE_KEY = 'pricelist:rows';
+    private const CACHE_KEY = 'pricelist:v2';
 
     private const FRESH_MINUTES = 10;
 
@@ -41,6 +42,9 @@ class Pricelist
 
     /** @var Collection<int, array<string, mixed>>|null */
     private ?Collection $offers = null;
+
+    /** @var Collection<string, Product>|null */
+    private ?Collection $products = null;
 
     public function __construct(
         private readonly ?LedgerSource $source,
@@ -66,7 +70,7 @@ class Pricelist
             if ($this->source === null) {
                 throw new RuntimeException('The pricelist sheet is not set up (PRICELIST_SPREADSHEET_ID in .env).');
             }
-            $rows = self::parse($this->source->fetch()[$this->tab] ?? []);
+            [$rows, $products] = self::parse($this->source->fetch()[$this->tab] ?? []);
         } catch (Throwable $e) {
             report($e);
 
@@ -78,8 +82,8 @@ class Pricelist
             ->reject(fn (string $name) => $known->has(mb_strtolower($name)))
             ->each(fn (string $name) => Supplier::query()->create(['name' => $name, 'is_active' => true]));
 
-        Cache::forever(self::CACHE_KEY, ['at' => now()->toIso8601String(), 'rows' => $rows]);
-        $this->offers = null;
+        Cache::forever(self::CACHE_KEY, ['at' => now()->toIso8601String(), 'rows' => $rows, 'products' => $products]);
+        $this->offers = $this->products = null;
 
         return null;
     }
@@ -89,6 +93,31 @@ class Pricelist
         $at = Cache::get(self::CACHE_KEY)['at'] ?? null;
 
         return $at === null ? null : Carbon::parse($at);
+    }
+
+    /**
+     * Every product of the pricelist by its title, with the Item List entry that holds its stock. No prices.
+     *
+     * @return Collection<string, Product> keyed by titleKey()
+     */
+    public function products(): Collection
+    {
+        if ($this->products !== null) {
+            return $this->products;
+        }
+        $items = Item::query()->where('is_active', true)->orderBy('id')->get(['id', 'name', 'unit'])->keyBy(fn (Item $i) => self::titleKey($i->name));
+
+        return $this->products = collect(Cache::get(self::CACHE_KEY)['products'] ?? [])
+            ->keyBy(fn (array $p) => self::titleKey($p['title']))
+            ->map(fn (array $p, string $key) => [
+                'title' => $p['title'], 'about' => $p['about'],
+                'item_id' => $items->get($key)?->id, 'unit' => $items->get($key)?->unit ?? $p['unit'],
+            ]);
+    }
+
+    public static function titleKey(string $title): string
+    {
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $title)));
     }
 
     /**
@@ -167,10 +196,11 @@ class Pricelist
     }
 
     /**
-     * Rows with a supplier and a readable price. Columns are found by their title, so they can be moved.
+     * The rows with a supplier and a readable price, and every product once. Columns are found by their title,
+     * so they can be moved.
      *
      * @param  list<list<string>>  $rows
-     * @return list<array<string, mixed>>
+     * @return array{0: list<array<string, mixed>>, 1: list<array{title: string, about: string, unit: ?string}>}
      */
     private static function parse(array $rows): array
     {
@@ -181,6 +211,7 @@ class Pricelist
         }
 
         $out = [];
+        $products = [];
         foreach (array_slice($rows, 1) as $row) {
             $get = function (string $title) use ($titles, $row): ?string {
                 $i = array_search(mb_strtolower($title), $titles, true);
@@ -190,12 +221,22 @@ class Pricelist
             };
             $price = str_replace([',', '₱', ' '], '', (string) $get('Price'));
             $name = $get('Model') ?? $get('Description');
-            if ($get('Supplier') === null || $name === null || ! is_numeric($price) || (float) $price <= 0) {
+            if ($name === null) {
                 continue;
             }
 
             $notes = (string) $get('Notes');
+            $unit = preg_match('/\bUnit:\s*([A-Za-z]+)/i', $notes, $m) ? mb_strtolower($m[1]) : null;
             $product = implode(' ', array_filter([$get('Brand'), $name]));
+            // As long as an Item List name can be, so both read the same.
+            $title = Str::limit($product.($get('Model') !== null && $get('Description') !== null ? ' - '.$get('Description') : ''), 150, '');
+            $products[self::titleKey($title)] ??= [
+                'title' => $title, 'unit' => $unit, 'about' => Str::limit(implode(' · ', array_filter([$get('Category'), $get('Specification')])), 160),
+            ];
+            if ($get('Supplier') === null || ! is_numeric($price) || (float) $price <= 0) {
+                continue;
+            }
+
             $vat = match (true) {
                 (bool) preg_match('/VAT[\s-]*ex/i', $notes) => self::VAT_NOT_INCLUDED,
                 (bool) preg_match('/VAT[\s-]*inc/i', $notes) => self::VAT_INCLUDED,
@@ -206,9 +247,9 @@ class Pricelist
                 'code' => self::code($name),
                 'brand_code' => self::code($get('Brand')),
                 'supplier' => Str::limit($get('Supplier'), 150, ''),
-                'product' => Str::limit($product.($get('Model') !== null && $get('Description') !== null ? ' - '.$get('Description') : ''), 250, ''),
+                'product' => $title,
                 'price' => round((float) $price, 2),
-                'unit' => preg_match('/\bUnit:\s*([A-Za-z]+)/i', $notes, $m) ? mb_strtolower($m[1]) : null,
+                'unit' => $unit,
                 'compare' => round((float) $price / ($vat === self::VAT_INCLUDED ? 1 + Rfq::VAT_RATE : 1), 2),
                 'vat' => $vat,
                 'availability' => $get('Availability') === 'Not stated' ? null : $get('Availability'),
@@ -216,11 +257,11 @@ class Pricelist
                 'notes' => $notes === '' ? null : $notes,
             ];
         }
-        if ($out === []) {
-            throw new RuntimeException('The pricelist sheet has no prices.');
+        if ($products === []) {
+            throw new RuntimeException('The pricelist sheet has no items.');
         }
 
-        return $out;
+        return [$out, array_values($products)];
     }
 
     private static function code(?string $text): string

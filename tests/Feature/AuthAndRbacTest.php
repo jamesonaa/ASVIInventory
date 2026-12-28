@@ -83,7 +83,7 @@ class AuthAndRbacTest extends TestCase
         $titles = array_diff(array_column(PortalController::modules(), 'title'), ['Calendar']);
         $sees = [
             'admin@apollosolar.local' => $titles,
-            'staff@apollosolar.local' => ['Inventory List', 'Project Materials', 'BOM Check', 'Material Request', 'Physical Count', 'Transaction History'],
+            'staff@apollosolar.local' => ['Inventory List', 'Project Materials', 'Material Request', 'Physical Count', 'Transaction History'],
             'crewlead@apollosolar.local' => ['Inventory List', 'Project Materials', 'Material Request'],
         ];
         foreach ($sees as $email => $allowed) {

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Ledger\LedgerSource;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -24,6 +25,8 @@ class ManyUsersTest extends TestCase
     {
         parent::setUp();
         $this->seed(DemoDataSeeder::class);
+        // The kept copy of the General Pricelist, which a BOQ takes its items from.
+        Cache::forever('pricelist:v2', ['at' => now()->toIso8601String(), 'rows' => [], 'products' => [['title' => Item::query()->value('name'), 'about' => '', 'unit' => null]]]);
         Storage::fake('local');
     }
 
@@ -85,7 +88,7 @@ class ManyUsersTest extends TestCase
             [$this->account(Role::SLUG_PROJECT_OWNER), ['EV-DELIVERY']],
             [$this->account(Role::SLUG_TECHNICAL), ['EV-JOB', 'EV-DELIVERY']],
             [$this->account(Role::SLUG_SECRETARY), ['EV-JOB', 'EV-RFQ', 'EV-PO', 'EV-RECEIVED', 'EV-DELIVERY']],
-            [$this->account(Role::SLUG_WAREHOUSE), ['EV-PO', 'EV-RECEIVED', 'EV-DELIVERY', 'EV-BOM']], // the job order is not booked yet
+            [$this->account(Role::SLUG_WAREHOUSE), ['EV-PO', 'EV-RECEIVED', 'EV-DELIVERY']], // the job order is not booked yet
         ];
         foreach ($sees as [$user, $titles]) {
             $page = $this->actingAs($user)->get(route('calendar.index'))->assertOk();
@@ -100,7 +103,7 @@ class ManyUsersTest extends TestCase
     {
         [$a, $b] = [$this->account(Role::SLUG_PROJECT_OWNER), $this->account(Role::SLUG_PROJECT_OWNER)];
         $offered = ['job_order_no' => JobOrder::nextJobOrderNo(), 'project_no' => JobOrder::nextProjectNo()];
-        $form = $offered + ['offered' => $offered, 'client_name' => 'Client', 'site_address' => 'Lipa', 'lines' => [['item' => Item::query()->value('sku'), 'qty' => 1]]];
+        $form = $offered + ['offered' => $offered, 'client_name' => 'Client', 'site_address' => 'Lipa', 'lines' => [['item' => Item::query()->value('name'), 'qty' => 1]]];
 
         $this->actingAs($a)->post(route('job-orders.store'), $form)->assertSessionHasNoErrors();
         $this->actingAs($b)->post(route('job-orders.store'), $form)->assertSessionHasNoErrors()->assertSessionHas('info');
@@ -125,7 +128,7 @@ class ManyUsersTest extends TestCase
         });
         $this->actingAs($owner)->from(route('job-orders.create'))->post(route('job-orders.store'), [
             'job_order_no' => 'JO-TYPED', 'project_no' => 'P-TYPED', 'client_name' => 'Client', 'site_address' => 'Lipa',
-            'lines' => [['item' => Item::query()->value('sku'), 'qty' => 1]],
+            'lines' => [['item' => Item::query()->value('name'), 'qty' => 1]],
         ])->assertRedirect(route('job-orders.create'))->assertSessionHas('error')->assertSessionHasInput('client_name', 'Client');
     }
 

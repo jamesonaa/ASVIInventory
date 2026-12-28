@@ -21,7 +21,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-/** Secretary and Admin only: these pages show supplier prices. */
+/** What an item costs is only sent to accounts with supplier_prices; the others work without it. */
 class RfqController extends Controller
 {
     public function index(Request $request): View
@@ -70,6 +70,7 @@ class RfqController extends Controller
 
         return view('rfqs.auto', [
             'jo' => $jobOrder,
+            'seesPrices' => $request->user()->seesSupplierPrices(),
             'rows' => $jobOrder->materials()->filter(fn (object $m) => $m->to_order > 0)->values()->map(function (object $m) use ($pricelist, $asked): object {
                 $offers = $pricelist->offersFor($m);
 
@@ -95,6 +96,7 @@ class RfqController extends Controller
         if ($pricelist->readAt() === null) {
             $pricelist->refresh();
         }
+        $seesPrices = $request->user()->seesSupplierPrices();
         $suppliers = Supplier::query()->where('is_active', true)->get()->keyBy('id');
         $choices = [];
         $errors = [];
@@ -111,7 +113,8 @@ class RfqController extends Controller
 
                 continue;
             }
-            $price = isset($line['price']) ? round((float) $line['price'], 2) : null;
+            // Without price access the listed price is recorded, whatever was posted.
+            $price = $seesPrices ? (isset($line['price']) ? round((float) $line['price'], 2) : null) : ($offer['price'] ?? null);
             $details = ['list_price' => $price, 'list_price_note' => $price === null ? null : ($offer !== null && $price === $offer['price']
                 ? mb_substr(implode(', ', array_filter(['Pricelist', $offer['list_date'], $offer['vat']])), 0, 120) : RfqLine::TYPED_IN)];
             // The BOQ only says "DC MCB 20A": tell the supplier which of their products is meant.
@@ -152,6 +155,7 @@ class RfqController extends Controller
 
         return view('rfqs.show', [
             'rfq' => $rfq,
+            'seesPrices' => $request->user()->seesSupplierPrices(),
             'draft' => $sender->draftEmail($rfq, $request->user()),
             'mailReady' => $mailer->isReady(),
             'testRecipient' => config('company.rfq_test_recipient'),
@@ -174,7 +178,8 @@ class RfqController extends Controller
             return back()->with('error', 'This RFQ was already sent, so it can no longer be changed.');
         }
 
-        DB::transaction(function () use ($rfq, $data): void {
+        $seesPrices = $request->user()->seesSupplierPrices();
+        DB::transaction(function () use ($rfq, $data, $seesPrices): void {
             $rfq->update(['reply_by' => $data['reply_by'] ?? null, 'notes' => $data['notes'] ?? null]);
             foreach ($rfq->lines as $line) {
                 $row = $data['lines'][$line->id] ?? [];
@@ -183,7 +188,7 @@ class RfqController extends Controller
 
                     continue;
                 }
-                $line->fill(['spec' => $row['spec'] ?? null, 'list_price' => $row['list_price'] ?? null]);
+                $line->fill(['spec' => $row['spec'] ?? null] + ($seesPrices ? ['list_price' => $row['list_price'] ?? null] : []));
                 if ($line->isDirty('list_price')) {
                     $line->list_price_note = $line->list_price === null ? null : RfqLine::TYPED_IN;
                 }

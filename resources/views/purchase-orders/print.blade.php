@@ -14,7 +14,8 @@
     }
     $rows = max(19, $po->items->count());
     $recordRows = max(3, $receipts->count());
-    $total = $po->totalAmount();
+    $total = $seesPrices ? $po->totalAmount() : null;
+    $orderCols = $seesPrices ? 6 : 4;
     $date = fn ($d) => $d?->format('M j, Y') ?? '';
     $join = fn (...$parts) => implode(' / ', array_filter($parts, fn ($p) => $p !== null && $p !== ''));
 @endphp
@@ -118,14 +119,14 @@
         {{-- Items --}}
         <table class="sec items">
             <colgroup>
-                <col style="width:5%"><col><col style="width:6%"><col style="width:7%"><col style="width:10%"><col style="width:11%">
+                <col style="width:5%"><col><col style="width:6%"><col style="width:7%">@if($seesPrices)<col style="width:10%"><col style="width:11%">@endif
                 @for($d = 0; $d < $deliveryCols; $d++)<col style="width:{{ $deliveryCols > 3 ? 5 : 6.5 }}%">@endfor
                 <col style="width:8%">
             </colgroup>
-            <tr><th class="bar" colspan="{{ 7 + $deliveryCols }}" style="text-align:left">Items ordered and quantities received</th></tr>
-            <tr><th colspan="6">ORDER</th><th colspan="{{ $deliveryCols + 1 }}">QTY RECEIVED PER DELIVERY (file copy)</th></tr>
+            <tr><th class="bar" colspan="{{ $orderCols + 1 + $deliveryCols }}" style="text-align:left">Items ordered and quantities received</th></tr>
+            <tr><th colspan="{{ $orderCols }}">ORDER</th><th colspan="{{ $deliveryCols + 1 }}">QTY RECEIVED PER DELIVERY (file copy)</th></tr>
             <tr>
-                <th>No.</th><th>Item description</th><th>Unit</th><th>Qty ordered</th><th>Unit price (PHP)</th><th>Amount (PHP)</th>
+                <th>No.</th><th>Item description</th><th>Unit</th><th>Qty ordered</th>@if($seesPrices)<th>Unit price (PHP)</th><th>Amount (PHP)</th>@endif
                 @for($d = 0; $d < $deliveryCols; $d++)<th>{{ PurchaseOrder::ordinal($d + 1) }}</th>@endfor
                 <th>Balance</th>
             </tr>
@@ -138,24 +139,28 @@
                         <td class="desc" title="{{ $line->item->sku }} {{ $line->item->name }}">{{ $line->item->sku }} – {{ $line->item->name }}</td>
                         <td class="ctr">{{ $unit }}</td>
                         <td class="num">{{ Item::formatQuantity($line->quantity_ordered, $unit) }}</td>
+                        @if($seesPrices)
                         <td class="num">{{ $peso($line->unit_price) }}</td>
                         <td class="num">{{ $peso($line->amount()) }}</td>
+                        @endif
                         @for($d = 0; $d < $deliveryCols; $d++)
                             @php $q = $perDelivery[$line->id][$d] ?? null; @endphp
                             <td class="num">{{ $q !== null ? Item::formatQuantity($q, $unit) : '' }}</td>
                         @endfor
                         <td class="num">{{ $receipts->isNotEmpty() ? Item::formatQuantity($line->remaining(), $unit) : '' }}</td>
                     @else
-                        <td></td><td></td><td></td><td></td><td></td>
+                        @for($c = 1; $c < $orderCols; $c++)<td></td>@endfor
                         @for($d = 0; $d <= $deliveryCols; $d++)<td></td>@endfor
                     @endif
                 </tr>
             @endfor
+            @if($seesPrices)
             <tr>
                 <td colspan="5" class="num" style="border:0; font-weight:bold; padding-top:4px">TOTAL PO AMOUNT (PHP)</td>
                 <td class="num" style="font-weight:bold">{{ $peso($total) }}</td>
                 <td colspan="{{ $deliveryCols + 1 }}" style="border:0"></td>
             </tr>
+            @endif
         </table>
 
         {{-- Receiving record --}}

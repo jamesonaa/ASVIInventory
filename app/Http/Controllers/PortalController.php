@@ -38,7 +38,7 @@ class PortalController extends Controller
             [
                 'key' => 'rfqs',
                 'title' => 'RFQs',
-                'description' => 'Requests for quotation: check, email to suppliers, record replies and compare prices.',
+                'description' => 'Requests for quotation: make them, check them and email them to suppliers.',
                 'icon' => 'bi-envelope-paper',
                 'access' => 'rfqs',
                 'phase' => 'Active',

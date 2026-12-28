@@ -27,6 +27,8 @@ class PricelistRfqTest extends TestCase
     /** @var list<list<string>>|null null = no connection */
     public ?array $sheet = [];
 
+    private User $admin;
+
     private User $secretary;
 
     private Supplier $alpha;
@@ -57,6 +59,7 @@ class PricelistRfqTest extends TestCase
 
         $this->alpha = Supplier::query()->create(['name' => 'ALPHA SOLAR', 'is_active' => true]);
         $this->beta = Supplier::query()->create(['name' => 'BETA SUPPLY', 'is_active' => true]);
+        $this->admin = $this->user(Role::SLUG_ADMIN);
         $this->secretary = $this->user(Role::SLUG_SECRETARY);
         $this->inverter = Item::query()->where('is_active', true)->firstOrFail();
         $this->inverter->forceFill([
@@ -98,12 +101,12 @@ class PricelistRfqTest extends TestCase
     /** @return array<string, mixed> the page's row for a material key */
     private function onPage(string $key): object
     {
-        return $this->actingAs($this->secretary)->get(route('rfqs.auto', $this->jo))->assertOk()->viewData('rows')->firstWhere(fn (object $r) => $r->material->key === $key);
+        return $this->actingAs($this->admin)->get(route('rfqs.auto', $this->jo))->assertOk()->viewData('rows')->firstWhere(fn (object $r) => $r->material->key === $key);
     }
 
-    private function make(array $lines)
+    private function make(array $lines, ?User $user = null)
     {
-        return $this->actingAs($this->secretary)->post(route('rfqs.auto.store', $this->jo), ['lines' => array_map(fn (array $l) => $l + ['include' => 1], $lines)]);
+        return $this->actingAs($user ?? $this->admin)->post(route('rfqs.auto.store', $this->jo), ['lines' => array_map(fn (array $l) => $l + ['include' => 1], $lines)]);
     }
 
     public function test_the_cheapest_supplier_of_the_same_product_gets_the_rfq(): void
@@ -224,7 +227,22 @@ class PricelistRfqTest extends TestCase
         }
     }
 
-    public function test_only_accounts_with_supplier_prices_can_open_it(): void
+    public function test_the_secretary_gets_the_cheapest_supplier_without_seeing_any_price(): void
+    {
+        $key = 'item-'.$this->inverter->id;
+        $this->sheet[] = $this->row('SOLIS', 'S6-EH1P6K-L-PLUS', '32,123', 'GAMMA TRADING');
+        $page = $this->actingAs($this->secretary)->get(route('rfqs.auto', $this->jo))->assertOk()->assertSee('BETA SUPPLY')->assertSee('GAMMA TRADING may be cheaper')
+            ->assertDontSee('Unit price')->assertDontSee('Expected total')->assertDontSee('data-price=', false);
+        foreach (['31000', '31,000', '35000', '35,000', '32123', '32,123'] as $price) {
+            $page->assertDontSee($price);
+        }
+        $offer = $page->viewData('rows')->first()->pick;
+        $this->make([['key' => $key, 'from' => 'list:'.$offer['key'], 'price' => '1']], $this->secretary)->assertSessionHasNoErrors();
+        $rfq = $this->jo->rfqs()->sole();
+        $this->assertSame([$this->beta->id, '31000.00'], [$rfq->supplier_id, $rfq->lines()->sole()->list_price], 'the listed price, not the posted one');
+    }
+
+    public function test_only_accounts_with_rfqs_can_open_it(): void
     {
         foreach ([Role::SLUG_PROJECT_OWNER, Role::SLUG_WAREHOUSE] as $role) {
             $this->actingAs($this->user($role))->get(route('rfqs.auto', $this->jo))->assertForbidden();

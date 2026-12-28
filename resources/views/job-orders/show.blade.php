@@ -35,7 +35,7 @@
         <div>
             <div class="asvi-page-context"><a href="{{ route('job-orders.index') }}">Job Orders</a> &rsaquo; {{ $jo->job_order_no }}</div>
             <h2 class="h1 mb-1">{{ $jo->client_name }}</h2>
-            <div class="small text-muted"><span class="font-monospace">{{ $jo->job_order_no }} &middot; {{ $jo->project_no }}</span> &middot; BOQ revision {{ $jo->revision }} @include('job-orders._status')</div>
+            <div class="small text-muted"><span class="font-monospace">{{ $jo->job_order_no }} &middot; {{ $jo->project_no }}</span> &middot; {{ $seesBoq ? 'BOQ' : 'BOM' }} revision {{ $jo->revision }} @include('job-orders._status')</div>
         </div>
         <div class="d-flex flex-wrap gap-2">
             @if($isOwner && $jo->isEditable())
@@ -83,35 +83,9 @@
     </div>
     @endif
 
-    {{-- Lines typed by hand need a catalog item before they can be set aside, received or delivered --}}
-    @if($canLink && $jo->lines->contains(fn ($l) => $l->item_id === null))
-        <div class="asvi-card mb-3">
-            <div class="px-3 py-2 border-bottom"><span class="fw-bold small">Not matched to the Item List yet</span>
-                <div class="small text-muted">Match these so stock can be set aside, and so they can go on a PO. A new item must first be added in the Google Sheet.</div></div>
-            <datalist id="linkItems">@foreach($items as $item)<option value="{{ $item->sku }} | {{ $item->name }}">{{ $item->unit }}</option>@endforeach</datalist>
-            <div class="p-3">
-            @foreach($jo->lines->whereNull('item_id')->groupBy(fn ($l) => $l->sectionName()) as $section => $group)
-            <x-boq-section :title="$section" :info="$group->count().' to match'">
-            @foreach($group as $line)
-                @php $guess = $guesses[$line->id] ?? null; @endphp
-                <form method="POST" action="{{ route('job-orders.lines.link', [$jo, $line]) }}" class="row g-2 align-items-center px-3 py-2 border-bottom">
-                    @csrf
-                    <div class="col-12 col-md-4 small"><strong>{{ $line->description }}</strong><br><span class="text-muted">{{ $line->quantityLabel() }} {{ $line->unit }}</span></div>
-                    <div class="col-12 col-md-5"><input type="text" name="item" list="linkItems" value="{{ $guess ? $guess->sku.' | '.$guess->name : '' }}" required class="form-control form-control-sm" placeholder="Pick the item" aria-label="Item for {{ $line->description }}" autocomplete="off">
-                        @if($guess)<div class="form-text mt-0">Best match found. Check it before you press Match.</div>@endif</div>
-                    <div class="col-8 col-md-2"><input type="number" name="quantity" min="0" step="any" class="form-control form-control-sm" placeholder="Qty if unit differs" aria-label="Quantity in the item's unit"></div>
-                    <div class="col-4 col-md-1 text-end"><button class="btn btn-sm btn-outline-primary">Match</button></div>
-                </form>
-            @endforeach
-            </x-boq-section>
-            @endforeach
-            </div>
-        </div>
-    @endif
-
     <div class="asvi-card mb-3">
         <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
-            <span class="fw-bold small">{{ $active ? 'Materials (BOM)' : 'BOQ' }}</span>
+            <span class="fw-bold small">{{ $active || ! $seesBoq ? 'Materials (BOM)' : 'BOQ' }}</span>
             @if($isSecretary && $active && $toOrder->isNotEmpty())
                 <form method="POST" action="{{ route('job-orders.check-stock', $jo) }}">@csrf<button class="btn btn-sm btn-link p-0"><i class="bi bi-arrow-repeat me-1"></i>Check stock again</button></form>
             @endif
@@ -142,7 +116,7 @@
                 @include('job-orders._boq', ['exact' => false])
             @endif
         </div>
-        @if($active)
+        @if($active && $seesBoq)
             <details class="px-3 py-2 small"><summary>Approved BOQ, exactly as entered</summary>
                 <div class="mt-2">@include('job-orders._boq', ['exact' => true])</div>
             </details>
@@ -155,7 +129,7 @@
             <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
                 <span class="fw-bold small">Requests for quotation</span>
                 <span class="d-flex flex-wrap gap-2 justify-content-end">
-                    @if($quoted->isNotEmpty())<a href="{{ route('rfqs.compare', $jo) }}" class="btn btn-sm btn-outline-primary">Compare prices</a>@endif
+                    @if($seesPrices && $quoted->isNotEmpty())<a href="{{ route('rfqs.compare', $jo) }}" class="btn btn-sm btn-outline-primary">Compare prices</a>@endif
                     @if($active && $toOrder->isNotEmpty())<a href="{{ route('rfqs.auto', $jo) }}" class="btn btn-sm btn-asvi-primary"><i class="bi bi-magic me-1"></i>Auto-generate (cheapest)</a>@endif
                 </span>
             </div>
@@ -215,7 +189,7 @@
         </div>
     @endif
 
-    @if($jo->revisions->isNotEmpty() && ($isOwner || auth()->user()->canUse('job_orders.view')))
+    @if($jo->revisions->isNotEmpty() && $seesBoq)
         <div class="asvi-card mb-3">
             <div class="px-3 py-2 border-bottom fw-bold small">Earlier BOQ revisions</div>
             @foreach($jo->revisions as $rev)

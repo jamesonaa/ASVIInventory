@@ -10,6 +10,8 @@ use App\Models\JobOrderLine;
 use App\Models\Project;
 use App\Models\PurchaseOrder;
 use App\Models\User;
+use App\Services\Bom\BomComparison;
+use App\Services\Pricelist\Pricelist;
 use App\Services\Rfq\RfqDrafter;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +30,7 @@ use Illuminate\Validation\ValidationException;
  */
 class JobOrderService
 {
-    public function __construct(private readonly RfqDrafter $rfqs) {}
+    public function __construct(private readonly RfqDrafter $rfqs, private readonly BomComparison $units) {}
 
     /**
      * Create a draft, or change one that was not handed over yet.
@@ -77,6 +79,7 @@ class JobOrderService
             }
 
             $jobOrder->fill(['status' => JobOrder::STATUS_HANDED_OVER, 'handed_over_at' => now(), 'return_reason' => null])->save();
+            $this->linkByTitle($jobOrder);
             $this->allocate($jobOrder);
             $this->rfqs->refresh($jobOrder);
 
@@ -207,6 +210,7 @@ class JobOrderService
             }
 
             $jobOrder->increment('revision');
+            $this->linkByTitle($jobOrder);
             $this->allocate($jobOrder, $held);
             $this->rfqs->refresh($jobOrder);
 
@@ -215,40 +219,43 @@ class JobOrderService
     }
 
     /**
-     * Say which catalog item a typed BOQ line is. Allowed after handover: what was approved does not change.
-     *
-     * @param  float|null  $quantity  the same amount in the item's own unit, when the BOQ used another one (100 m = 2 rolls)
+     * Items were added to the Item List: job orders already waiting for them can now hold their stock.
+     * Called after the sheet sync, so nobody has to match anything.
      */
-    public function linkItem(JobOrder $jobOrder, JobOrderLine $line, Item $item, ?float $quantity = null): void
+    public function linkNewItems(): void
     {
-        DB::transaction(function () use ($jobOrder, $line, $item, $quantity): void {
-            $jobOrder = $this->lock($jobOrder);
-            $line = $jobOrder->lines()->whereKey($line->id)->firstOrFail();
-            if ($jobOrder->status === JobOrder::STATUS_CANCELLED || $line->item_id !== null) {
-                $this->fail('This line cannot be matched any more. Reload the page.');
-            }
+        JobOrder::query()->whereIn('status', [JobOrder::STATUS_HANDED_OVER, JobOrder::STATUS_BOOKED])
+            ->whereHas('lines', fn ($q) => $q->whereNull('item_id'))->get()
+            ->each(fn (JobOrder $waiting) => DB::transaction(function () use ($waiting): void {
+                $jobOrder = $this->lock($waiting);
+                if ($jobOrder->isActive() && $this->linkByTitle($jobOrder)) {
+                    $this->allocate($jobOrder);
+                    $this->rfqs->refresh($jobOrder);
+                }
+            }));
+    }
 
+    /** The pricelist, the Item List and the BOQ use the same titles, so a line is the item of the same name and unit. */
+    private function linkByTitle(JobOrder $jobOrder): bool
+    {
+        $lines = $jobOrder->lines()->whereNull('item_id')->get();
+        if ($lines->isEmpty()) {
+            return false;
+        }
+        $items = Item::query()->where('is_active', true)->orderBy('id')->get(['id', 'name', 'unit'])->keyBy(fn (Item $i) => Pricelist::titleKey($i->name));
+        $linked = false;
+        foreach ($lines as $line) {
+            $item = $items->get(Pricelist::titleKey($line->description));
+            if ($item === null || $this->units->unitsDiffer($line->unit, $item->unit)) {
+                continue;
+            }
             $oldKey = $line->key();
-            $factor = $quantity === null ? 1.0 : $quantity / (float) $line->quantity;
-            $same = $jobOrder->lines()->get()->filter(fn (JobOrderLine $l) => $l->key() === $oldKey);
-            foreach ($same as $twin) {
-                $converted = round((float) $twin->quantity * $factor, 4);
-                $twin->fill([
-                    'item_id' => $item->id,
-                    'description' => $quantity === null ? $twin->description
-                        : mb_substr($twin->description, 0, 200)." (BOQ: {$twin->quantityLabel()} {$twin->unit})",
-                    'unit' => $item->unit,
-                    'quantity' => $converted,
-                    'quantity_needed' => JobOrderLine::neededFor($converted, $item->unit),
-                ])->save();
-            }
+            $line->fill(['item_id' => $item->id, 'unit' => $item->unit, 'quantity_needed' => JobOrderLine::neededFor((float) $line->quantity, $item->unit)])->save();
             $this->rfqs->linkItem($jobOrder, $oldKey, $item);
+            $linked = true;
+        }
 
-            if ($jobOrder->isActive()) {
-                $this->allocate($jobOrder);
-                $this->rfqs->refresh($jobOrder);
-            }
-        });
+        return $linked;
     }
 
     /** Set aside stock that arrived or was released since the last check. */
@@ -260,6 +267,7 @@ class JobOrderService
                 $this->fail("{$jobOrder->job_order_no} is {$jobOrder->statusLabel()}.");
             }
             $before = (float) $jobOrder->lines()->sum('quantity_reserved');
+            $this->linkByTitle($jobOrder);
             $this->allocate($jobOrder);
             $this->rfqs->refresh($jobOrder);
 

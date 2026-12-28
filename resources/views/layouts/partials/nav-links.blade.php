@@ -62,12 +62,6 @@
     <span>Project Materials</span>
 </a>
 
-<a href="{{ route('bom.index') }}"
-   class="asvi-nav-link {{ request()->routeIs('bom.*') ? 'active' : '' }}">
-    <i class="bi bi-list-check"></i>
-    <span>BOM Check</span>
-</a>
-
 <a href="{{ route('qr.scan') }}"
    class="asvi-nav-link {{ request()->routeIs('qr.*') ? 'active' : '' }}">
     <i class="bi bi-qr-code-scan"></i>

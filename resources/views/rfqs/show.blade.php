@@ -43,12 +43,12 @@
             @csrf @method('PUT')
             <div class="px-3 py-2 border-bottom fw-bold small">Items to quote</div>
             <div class="table-responsive"><table class="table asvi-table align-middle">
-                <thead><tr><th>Item</th><th>Specs shown to the supplier</th><th class="text-end">Quantity</th><th class="text-end" style="width:10rem">Expected price<div class="fw-normal">not shown to the supplier</div></th><th class="text-center">Remove</th></tr></thead>
+                <thead><tr><th>Item</th><th>Specs shown to the supplier</th><th class="text-end">Quantity</th>@if($seesPrices)<th class="text-end" style="width:10rem">Expected price<div class="fw-normal">not shown to the supplier</div></th>@endif<th class="text-center">Remove</th></tr></thead>
                 <tbody>@foreach($rfq->lines as $l)
                     <tr><td>{{ $l->description }}</td>
                         <td><input type="text" name="lines[{{ $l->id }}][spec]" value="{{ old("lines.{$l->id}.spec", $l->spec) }}" maxlength="500" class="form-control form-control-sm" aria-label="Specs of {{ $l->description }}"></td>
                         <td class="asvi-num">{{ Item::formatQuantity($l->quantity, $l->unit) }} {{ $l->unit }}</td>
-                        <td><input type="number" name="lines[{{ $l->id }}][list_price]" value="{{ old("lines.{$l->id}.list_price", $l->list_price) }}" min="0.01" step="0.01" class="form-control form-control-sm text-end" aria-label="Expected price of {{ $l->description }}">@if($l->list_price_note)<div class="small text-muted text-end">{{ $l->list_price_note }}</div>@endif</td>
+                        @if($seesPrices)<td><input type="number" name="lines[{{ $l->id }}][list_price]" value="{{ old("lines.{$l->id}.list_price", $l->list_price) }}" min="0.01" step="0.01" class="form-control form-control-sm text-end" aria-label="Expected price of {{ $l->description }}">@if($l->list_price_note)<div class="small text-muted text-end">{{ $l->list_price_note }}</div>@endif</td>@endif
                         <td class="text-center"><input type="checkbox" class="form-check-input" name="lines[{{ $l->id }}][remove]" value="1" aria-label="Remove {{ $l->description }}"></td></tr>
                 @endforeach</tbody>
             </table></div>
@@ -86,7 +86,16 @@
         </div>
     @endif
 
-    @if($canReply)
+    @if($canReply && ! $seesPrices)
+        <div class="asvi-card p-3 mb-3 small">
+            <div class="fw-bold mb-1">Supplier's reply</div>
+            @if($rfq->status === 'replied')
+                Received{{ $rfq->replied_at ? ' '.$rfq->replied_at->timezone('Asia/Manila')->format('M j, Y') : '' }}. You can press Create PO; the prices are filled in by the system and are not shown.
+            @else
+                Waiting for the supplier. Forward the quotation to the Admin, who records the prices. Create PO appears here after that.
+            @endif
+        </div>
+    @elseif($canReply)
         <form method="POST" action="{{ route('rfqs.reply', $rfq) }}" class="asvi-card mb-3" id="replyForm">
             @csrf
             <div class="px-3 py-2 border-bottom fw-bold small">Supplier's reply</div>
